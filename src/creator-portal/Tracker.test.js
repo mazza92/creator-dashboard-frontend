@@ -165,3 +165,20 @@ test('a planned brand on a paused free plan opens its card (why Polly picked it)
   fireEvent.click(screen.getByRole("button", { name: /Resume my plan · \$19\/mo/ }));
   expect(screen.getByRole('dialog', { name: 'Upgrade' })).toBeInTheDocument();
 });
+
+test('kit opens: Follow up only once the follow-up is due, otherwise the day it opens', async () => {
+  apiClient.get.mockResolvedValue({ data: { ...tracker, recent_views: [
+    { brand_id: 4, brand_name: 'Rhode Skin', count: 2, when: 'today', replied: false, followup_on: 'Thu 4 Dec' },
+    { brand_id: 5, brand_name: 'Glow Recipe', count: 1, when: 'yesterday', replied: false },
+  ] } });
+  renderAt('/creator/dashboard/tracker');
+  const box = await screen.findByLabelText('Brands that opened your kit');
+  const rows = within(box).getAllByRole('listitem');
+  expect(within(rows[0]).getByText('Follow-up Thu 4 Dec')).toBeInTheDocument();
+  expect(within(rows[0]).queryByRole('link', { name: 'Follow up' })).toBeNull();
+  expect(within(rows[1]).getByRole('link', { name: 'Follow up' })).toHaveAttribute('href', expect.stringContaining('chip=draft_followup'));
+  if (process.env.WF_OUT) {
+    const css = Array.from(document.querySelectorAll('style')).map((s) => s.outerHTML).join('');
+    require('fs').writeFileSync(`${process.env.WF_OUT}/tracker-kit-opens.html`, `<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1">${css}<style>body{margin:0}</style></head><body>${box.outerHTML}</body></html>`);
+  }
+});

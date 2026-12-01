@@ -125,7 +125,10 @@ function KitOpens({ views }) {
         {views.slice(0, 3).map((v) => (
           <li key={v.brand_id}>
             <span className="t">{isHotBrand({ id: v.brand_id }, hotIds) ? <HotTag /> : null}<b>{v.brand_name}</b> opened your kit {v.when}{v.count > 1 ? ` · ${v.count}×` : ''}</span>
-            {v.replied ? <span className="ok">They wrote back</span> : (
+            {v.replied ? <span className="ok">They wrote back</span> : v.followup_on ? (
+              // Opens usually land the day of the pitch: a follow-up then reads as pushy, so say when it opens.
+              <span className="wait">Follow-up {v.followup_on}</span>
+            ) : (
               <a className="go" href={`/creator/dashboard/for-you?chip=draft_followup&brand_id=${v.brand_id}&brand_name=${encodeURIComponent(v.brand_name)}`}>
                 Follow up
               </a>
@@ -607,6 +610,7 @@ const Opens = styled.section`
     padding: 6px 14px; text-decoration: none; white-space: nowrap;
   }
   .ok { font-size: 12.5px; font-weight: 700; color: ${t.accentDeep}; }
+  .wait { flex: none; font-size: 12.5px; font-weight: 600; color: ${t.muted}; white-space: nowrap; }
 `;
 
 const Funnel = styled.div`

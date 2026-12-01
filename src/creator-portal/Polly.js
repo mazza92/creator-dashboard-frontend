@@ -485,7 +485,7 @@ function decodeURIComponentSafe(v) {
 
 // Chips under a message. A pitch card carries its own actions, so 'I sent it' / 'More brands' stay off it
 // (older saved threads still have them); finding more brands is the 'Find brands to contact' quick prompt.
-const PITCH_CARD_HIDDEN_CHIPS = new Set(['i_sent_it', 'more_brands']);
+const PITCH_CARD_HIDDEN_CHIPS = new Set(['i_sent_it', 'more_brands', 'not_a_fit']);
 export function visibleChips(msg) {
   return (msg?.task_chips || []).filter((c) => (
     !(msg.brands?.length && (c.action === 'pitch_batch' || isUnlockChip(c)))
@@ -3016,7 +3016,7 @@ export default function Polly() {
                             {free ? `Uses your ${n} free pitches. ` : ''}You check each one before anything is sent.
                           </span>
                           <button type="button" className="alt" disabled={busy}
-                            onClick={() => sendStarter({ id: 'more_brands', label: 'Show me other brands', action: 'suggest_brands' })}>
+                            onClick={() => sendStarter({ id: 'not_a_fit', label: 'Not a fit. Show me other brands', action: 'suggest_brands' })}>
                             Not a fit? Show me 3 other brands
                           </button>
                         </BatchCta>
