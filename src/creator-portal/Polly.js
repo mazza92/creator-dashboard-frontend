@@ -2433,6 +2433,18 @@ export default function Polly() {
     return () => { live = false; };
   }, [ready, creatorId, firstRun, welcomeMode, busy]);
 
+  // Open on the agent home, not mid-page: the chat would otherwise pin to its newest message, below the home.
+  // Sending a message (or a deep link sending one) pins the chat to the bottom again as before.
+  const agentTopRef = useRef(false);
+  useLayoutEffect(() => {
+    if (!showAgent || agentTopRef.current) return;
+    agentTopRef.current = true;
+    const lastIsUser = messages[messages.length - 1]?.role === 'user';
+    if (lastIsUser || busy) return;
+    stickToBottomRef.current = false;
+    if (threadRef.current) threadRef.current.scrollTop = 0;
+  }, [showAgent]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const agentAction = (act) => {
     if (!act || act.disabled) return;
     if (act.href) navigate(act.href);
@@ -2837,6 +2849,10 @@ export default function Polly() {
             onTrial={(source) => goPro(source)}
             onClose={(choice) => {
               setFirstRun(null);
+              // They saw brands matched on their signup niches: never ask "What do you post about?" again after
+              // the welcome (Dec 2026). The server records it too (POST /api/polly/first-run).
+              setWelcomeDone(true);
+              if (pitchFacts.facts) pitchFacts.setFacts({ ...pitchFacts.facts, needs_confirm: false });
               apiClient.post('/api/polly/first-run', { choice: choice || 'manual' }).catch(() => {});
               if (reloadAutopilot) reloadAutopilot();
             }}

@@ -40,6 +40,7 @@ function Status({ a, onAction }) {
       <h2>{a.headline}</h2>
       {a.matched ? <Matched><CheckCircle2 size={14} aria-hidden="true" /> {a.matched}</Matched> : null}
       {a.sub ? <p>{a.sub}</p> : null}
+      {a.note ? <Note>{a.note}</Note> : null}
       {a.live && (a.live.last || a.live.next) ? (
         <LiveRows>
           {a.live.last ? <div><CheckCircle2 size={14} aria-hidden="true" /><span>{a.live.last}</span></div> : null}
@@ -172,8 +173,11 @@ export default function AgentHome({ agent, onAction = () => {} }) {
         </Card>
       ) : null}
 
-      {a.learned ? (
-        <Learned><Sparkles size={15} aria-hidden="true" /><span><b>Learned from {a.learned.n} pitches on Newcollab.</b> {a.learned.text}</span></Learned>
+      {(a.proof || []).length ? (
+        <Learned aria-label="Why these brands">
+          <b className="t"><Sparkles size={15} aria-hidden="true" /> Why these brands</b>
+          <ul>{a.proof.map((line) => <li key={line}><CheckCircle2 size={14} aria-hidden="true" />{line}</li>)}</ul>
+        </Learned>
       ) : null}
     </Wrap>
   );
@@ -274,6 +278,9 @@ const Start = styled.button`
 const FreeAlt = styled.button`
   display: block; width: 100%; margin-top: 8px; border: 0; background: none; font: inherit; font-size: 13px;
   color: ${t.muted}; text-decoration: underline; text-underline-offset: 3px; cursor: pointer;
+`;
+const Note = styled.p`
+  && { margin: 8px 0 0; font-size: 12.5px; line-height: 1.4; color: ${t.muted}; }
 `;
 const LiveRows = styled.div`
   margin-top: 10px; display: grid; gap: 5px; font-size: 13px; color: ${t.inkSoft};
@@ -397,8 +404,10 @@ const Brand = styled.div`
   .when { font-size: 12px; color: ${t.muted}; white-space: nowrap; }
 `;
 const Learned = styled.div`
-  display: flex; gap: 9px; align-items: flex-start; padding: 12px 14px; border-radius: 14px; font-size: 13px; line-height: 1.45;
+  padding: 12px 14px; border-radius: 14px; font-size: 13.5px; line-height: 1.45;
   background: ${t.accentSoft}; border: 1px solid ${t.accentBorder}; color: ${t.inkSoft};
-  svg { flex: none; color: ${t.accent}; margin-top: 2px; }
-  b { color: ${t.accentDeep}; }
+  .t { display: flex; gap: 7px; align-items: center; color: ${t.accentDeep}; font-size: 13.5px; margin-bottom: 6px; }
+  ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 5px; }
+  li { display: flex; gap: 7px; align-items: flex-start; }
+  li svg { flex: none; margin-top: 3px; color: ${t.accent}; }
 `;
