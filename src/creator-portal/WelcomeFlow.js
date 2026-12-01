@@ -15,9 +15,11 @@ import { PitchWriting } from '../components/creator/DirectPitch';
  *   goal     their UGC plan (optional): goal, rate per video, the outreach it takes
  *   choose   "Let Polly handle the outreach" (7 days free) or "I'll pitch manually" (3 free pitches)
  *
- * Manual path, still in the flow:  pick 3 brands -> review & copy each pitch -> track (mark sent) -> upgrade.
+ * Manual path: one screen, "Your N free pitches are yours", then the app. Dec 2026: the flow used to make them pick
+ * 3 of our matches and copy all 3 pitches on the spot (a copy is what spends a free pitch), so a new creator
+ * spent everything in their first minutes and arrived in the app with nothing left to try. Now nothing is spent
+ * here: they choose their own brands in Polly / the directory, and a pitch counts only when they copy or send it.
  * Choosing manual is recorded (start-choice 'free'): from then on every paywall is the $19 plan, not the free week.
- * Only "I'll keep pitching manually" (or the close button) goes back to Polly's chat.
  *
  * Profile still being verified (data.verified === false): same flow, outreach locked. They read and edit their
  * pitch but can't copy or send it; "I'll pitch manually" opens the verify step (what the review checks) with
@@ -28,7 +30,7 @@ import { PitchWriting } from '../components/creator/DirectPitch';
  */
 
 const STEPS = ['matches', 'pitch', 'goal', 'choose'];
-const MANUAL = ['pick', 'review', 'track', 'done'];
+const MANUAL = ['free'];
 const SHOWN = 6; // fills a phone screen; "Show +N more brands" opens the rest
 // UGC creators sell content production, not reach: goals and the rate per video are plain UGC numbers, never
 // derived from follower count. The creator's own goal (set at signup) is preselected; the step shows the plan
@@ -99,7 +101,7 @@ export default function WelcomeFlow({ data, onTrial, onClose }) {
   const unverified = data?.verified === false;
   const backVerified = Boolean(data?.back_verified) && !unverified;
   const resume = backVerified ? 'verified'
-    : data?.start_pick === 'free' && !unverified ? 'pick' : data?.start_pick ? 'choose' : 'matches';
+    : data?.start_pick === 'free' && !unverified ? 'free' : data?.start_pick ? 'choose' : 'matches';
   const [step, setStep] = useState(resume);
   const [more, setMore] = useState(false);
   const [openBrand, setOpenBrand] = useState(null);
@@ -108,19 +110,10 @@ export default function WelcomeFlow({ data, onTrial, onClose }) {
   const [copied, setCopied] = useState('');
   const [goal, setGoal] = useState(null); // {options, pick, rate, reply, deal}
   const [saving, setSaving] = useState(false);
-  const [picked, setPicked] = useState(lead ? [lead.brand_id] : []);
-  const [at, setAt] = useState(0);
   const [review, setReview] = useState(null); // GET /api/creator/verification, on the verify step
-  const [sent, setSent] = useState({});
-  // Manual path: brands they look up in the directory themselves (not in their matches), added inline.
-  const [extra, setExtra] = useState([]);
-  const [q, setQ] = useState('');
-  const [found, setFound] = useState([]);
-  const [searching, setSearching] = useState(false);
-  const searchTimer = useRef(null);
   const top = useRef(null);
 
-  useEffect(() => { if (top.current) top.current.scrollTop = 0; setEditing(false); }, [step, at]);
+  useEffect(() => { if (top.current) top.current.scrollTop = 0; setEditing(false); }, [step]);
 
   const pitchFor = async (brand) => {
     if (!brand || pitches[brand.brand_id]?.status === 'ready' || pitches[brand.brand_id]?.status === 'writing') return;
@@ -143,31 +136,6 @@ export default function WelcomeFlow({ data, onTrial, onClose }) {
       setGoal({ options, pick, initial: pick, rate: DEFAULT_RATE, reply: m.reply_rate || 0.08, deal: m.deal_rate || 0.35 });
     }).catch(() => setGoal({ options: GOAL_TIERS, pick: 't400', initial: null, rate: DEFAULT_RATE, reply: 0.08, deal: 0.35 }));
   }, [step, goal]);
-
-  const allBrands = [...brands, ...extra.filter((e) => !brands.some((b) => b.brand_id === e.brand_id))];
-  const selectedBrands = picked.map((id) => allBrands.find((b) => b.brand_id === id)).filter(Boolean);
-
-  const search = (value) => {
-    setQ(value);
-    if (searchTimer.current) clearTimeout(searchTimer.current);
-    if (value.trim().length < 2) { setFound([]); setSearching(false); return; }
-    setSearching(true);
-    searchTimer.current = setTimeout(async () => {
-      try {
-        const { data: res } = await apiClient.get('/api/pr-crm/brands/search-suggestions', { params: { q: value.trim() } });
-        setFound((res?.suggestions || []).slice(0, 6).map((x) => ({
-          brand_id: Number(x.id), brand_name: x.name, logo: x.logo, category: x.category,
-          tags: x.category ? [String(x.category).replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase())] : [],
-          searched: true,
-        })).filter((x) => x.brand_id));
-      } catch (_) { setFound([]); }
-      setSearching(false);
-    }, 200);
-  };
-  useEffect(() => {
-    if (step !== 'review') return;
-    selectedBrands.forEach((b) => pitchFor(b));
-  }, [step]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const editPitch = (brandId, patch) => setPitches((p) => ({ ...p, [brandId]: { ...p[brandId], ...patch } }));
 
@@ -194,7 +162,7 @@ export default function WelcomeFlow({ data, onTrial, onClose }) {
     if (choice === 'free' && unverified) { setStep('verify'); return; }
     try { await apiClient.post('/api/subscription/start-choice', { choice }); } catch (_) { /* never block */ }
     if (choice === 'trial') { onTrial('welcome_trial'); return; }
-    setStep('pick');
+    setStep('free');
   };
 
   const saveGoal = async () => {
@@ -206,22 +174,15 @@ export default function WelcomeFlow({ data, onTrial, onClose }) {
     setStep('choose');
   };
 
-  const markSent = (brand) => {
-    if (sent[brand.brand_id]) return;
-    setSent((s) => ({ ...s, [brand.brand_id]: true }));
-    apiClient.post('/api/polly/pitch/sent-check', { brand_id: brand.brand_id, brand_name: brand.brand_name, sent: true, method: 'copy_pitch' }).catch(() => {});
-  };
-
   const manual = MANUAL.includes(step);
   const order = manual ? MANUAL : backVerified ? ['verified', 'choose'] : STEPS;
   const back = () => {
     if (step === 'verify') { setStep('choose'); return; }
-    if (step === 'review' && at > 0) { setAt(at - 1); return; }
     const i = order.indexOf(step);
     if (i > 0) setStep(order[i - 1]);
     else if (manual) setStep('choose');
   };
-  const canBack = step !== 'matches' && step !== 'done' && step !== 'verified';
+  const canBack = step !== 'matches' && step !== 'verified';
 
   let body = null;
   let foot = null;
@@ -385,113 +346,18 @@ export default function WelcomeFlow({ data, onTrial, onClose }) {
         <TextLink type="button" onClick={() => onClose('verify')}>Explore my brands meanwhile</TextLink>
       </>
     );
-  } else if (step === 'pick') {
-    const full = picked.length >= freeLeft;
-    body = (
-      <>
-        <H1>Pick {freeLeft} brand{freeLeft === 1 ? '' : 's'} to pitch</H1>
-        <Sub>You have {freeLeft} free pitch{freeLeft === 1 ? '' : 'es'}. Choose the brands you want to reach out to.</Sub>
-        <Search $top>
-          <Label htmlFor="wf-search">Looking for a specific brand?</Label>
-          <Input id="wf-search" type="search" placeholder="Search 3,000+ brands, e.g. Away" value={q}
-            onChange={(e) => search(e.target.value)} autoComplete="off" />
-          {searching ? <Muted>Searching…</Muted> : null}
-          {!searching && q.trim().length >= 2 && !found.length ? <Muted>No brand found with that name yet.</Muted> : null}
-          {found.length ? (
-            <List>
-              {found.filter((b) => !allBrands.some((x) => x.brand_id === b.brand_id)).map((b, i) => {
-                const on = picked.includes(b.brand_id);
-                return (
-                  <BrandRow key={`s${b.brand_id}`} brand={b} index={i + 3}
-                    onClick={() => {
-                      if (on) { setPicked((p) => p.filter((x) => x !== b.brand_id)); return; }
-                      if (full) return;
-                      setExtra((xs) => (xs.some((x) => x.brand_id === b.brand_id) ? xs : [...xs, b]));
-                      setPicked((p) => [...p, b.brand_id]);
-                      setQ('');
-                      setFound([]);
-                    }}
-                    right={<Box $on={on} aria-hidden="true">{on ? <Check size={15} strokeWidth={3} /> : null}</Box>} />
-                );
-              })}
-            </List>
-          ) : null}
-        </Search>
-        <List>
-          {allBrands.map((b, i) => {
-            const on = picked.includes(b.brand_id);
-            return (
-              <BrandRow key={b.brand_id} brand={b} index={i}
-                onClick={() => setPicked((p) => (on ? p.filter((x) => x !== b.brand_id) : full ? p : [...p, b.brand_id]))}
-                right={<Box $on={on} aria-hidden="true">{on ? <Check size={15} strokeWidth={3} /> : null}</Box>} />
-            );
-          })}
-        </List>
-      </>
-    );
-    foot = (
-      <>
-        <Muted $center>{picked.length} of {freeLeft} selected</Muted>
-        <Green type="button" $wide disabled={!picked.length} onClick={() => { setAt(0); setStep('review'); }}>Continue</Green>
-      </>
-    );
-  } else if (step === 'review') {
-    const brand = selectedBrands[at];
-    const p = pitches[brand?.brand_id] || { status: 'writing' };
-    const last = at >= selectedBrands.length - 1;
-    body = brand ? (
-      <>
-        <H1>Review your pitch</H1>
-        <Sub>A personalized pitch for {brand.brand_name}{niche ? `, based on your ${niche} content` : ''}.</Sub>
-        <BrandRow brand={brand} index={at} />
-        <PitchBox pitch={p} brandName={brand.brand_name} editing={editing}
-          onEdit={(patch) => editPitch(brand.brand_id, patch)} onRetry={() => { setPitches((x) => ({ ...x, [brand.brand_id]: null })); pitchFor(brand); }} />
-        {p.status === 'ready' ? (
-          <>
-            <Pair>
-              <Ghost type="button" onClick={() => setEditing((v) => !v)}><Pencil size={16} aria-hidden="true" /> {editing ? 'Done' : 'Edit'}</Ghost>
-              <Green type="button" onClick={() => copy(brand, true)}><Copy size={16} aria-hidden="true" /> {copied === String(brand.brand_id) ? 'Copied' : 'Copy pitch'}</Green>
-            </Pair>
-            {p.mailto ? <TextLink as="a" href={p.mailto} onClick={() => copy(brand, true)}>Or open it in my email app</TextLink> : null}
-          </>
-        ) : null}
-        <Pager>
-          <button type="button" aria-label="Show previous pitch" disabled={at === 0} onClick={() => setAt(at - 1)}><ChevronLeft size={18} /></button>
-          <span><b>{brand.brand_name}</b>{at + 1} of {selectedBrands.length}</span>
-          <button type="button" aria-label="Show next pitch" disabled={last} onClick={() => setAt(at + 1)}><ChevronRight size={18} /></button>
-        </Pager>
-      </>
-    ) : null;
-    foot = <Primary type="button" onClick={() => (last ? setStep('track') : setAt(at + 1))}>{last ? 'Track my outreach' : 'Next pitch'} <ArrowRight size={18} aria-hidden="true" /></Primary>;
-  } else if (step === 'track') {
-    body = (
-      <>
-        <H1>Your outreach tracker</H1>
-        <Sub>Keep track of the {selectedBrands.length} pitch{selectedBrands.length === 1 ? '' : 'es'} you&apos;re sending manually.</Sub>
-        <List>
-          {selectedBrands.map((b, i) => (
-            <TrackRow key={b.brand_id} type="button" onClick={() => markSent(b)} aria-pressed={!!sent[b.brand_id]}>
-              <BrandLogo brand={b} color={MONO_COLORS[i % MONO_COLORS.length]} size={52} />
-              <span className="tx"><b>{b.brand_name}</b><span className={sent[b.brand_id] ? 'st sent' : 'st'}>{sent[b.brand_id] ? 'Sent' : 'Ready to send'}</span></span>
-              <Box $on={!!sent[b.brand_id]} aria-hidden="true">{sent[b.brand_id] ? <Check size={15} strokeWidth={3} /> : null}</Box>
-            </TrackRow>
-          ))}
-        </List>
-        <Steps>
-          <div className="hd"><Info size={18} aria-hidden="true" /> Next steps</div>
-          <ol><li>Copy each pitch and send it from your Gmail</li><li>Mark it as &quot;Sent&quot; here</li><li>Track replies in your Tracker</li></ol>
-        </Steps>
-      </>
-    );
-    foot = <Primary type="button" onClick={() => setStep('done')}>Continue <ArrowRight size={18} aria-hidden="true" /></Primary>;
-  } else if (step === 'done') {
+  } else if (step === 'free') {
     body = (
       <Center>
         <span className="ok" aria-hidden="true"><Check size={34} strokeWidth={3} /></span>
-        <H1 $center>You&apos;ve used your {selectedBrands.length || freeLeft} free pitch{(selectedBrands.length || freeLeft) === 1 ? '' : 'es'}!</H1>
-        <Sub $center>Want to keep the momentum going? Let Polly handle your outreach, follow-ups and new brand opportunities automatically.</Sub>
+        <H1 $center>Your {freeLeft} free pitch{freeLeft === 1 ? ' is' : 'es are'} yours</H1>
+        <Sub $center>Use them on any brands you like: your {total} matches, the full directory, or a brand you already have in mind.</Sub>
         <Ticks>
-          {['Finds new relevant brands daily', 'Sends up to 20 personalized pitches', 'Follows up and tracks every reply', 'Daily summary in your inbox'].map((x) => (
+          {[
+            'Explore your matches and pick the ones you love',
+            'Polly writes each pitch for you, edit it as much as you want',
+            'A pitch only counts when you copy or send it',
+          ].map((x) => (
             <li key={x}><Check size={17} strokeWidth={3} aria-hidden="true" />{x}</li>
           ))}
         </Ticks>
@@ -499,9 +365,8 @@ export default function WelcomeFlow({ data, onTrial, onClose }) {
     );
     foot = (
       <>
-        <Green type="button" $wide onClick={() => onTrial('welcome_manual_done')}>Let Polly take over · $19/mo</Green>
-        <Fine>$19/mo. Cancel anytime.</Fine>
-        <TextLink type="button" onClick={() => onClose('manual')}>I&apos;ll keep pitching manually</TextLink>
+        <Primary type="button" onClick={() => onClose('manual')}>Explore my brands <ArrowRight size={18} aria-hidden="true" /></Primary>
+        <TextLink type="button" onClick={() => onTrial('welcome_manual')}>Or let Polly pitch for me · $19/mo</TextLink>
       </>
     );
   }

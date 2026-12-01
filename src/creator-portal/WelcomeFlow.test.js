@@ -54,7 +54,7 @@ test('outreach plan math', () => {
   expect(outreachPlan(40000, 100, 0.08, 0.32)).toEqual({ deals: 4, pitches: 157, perWeek: 37, perDay: 8 });
 });
 
-test('the whole welcome stays in the flow: matches, pitch, plan, choice, manual path, $19 upgrade', async () => {
+test('the whole welcome stays in the flow: matches, pitch, plan, choice; manual keeps the free pitches', async () => {
   const onTrial = jest.fn();
   const onClose = jest.fn();
   Object.assign(navigator, { clipboard: { writeText: jest.fn(() => Promise.resolve()) } });
@@ -81,41 +81,29 @@ test('the whole welcome stays in the flow: matches, pitch, plan, choice, manual 
   snap('4_choose');
 
   fireEvent.click(screen.getByRole('button', { name: /pitch manually/i }));
-  await screen.findByText('Pick 3 brands to pitch');
+  // Dec 2026: the welcome never spends their free pitches. No picking and copying 3 pitches on the spot: they
+  // land in the app with all 3 and choose their own brands.
+  await screen.findByText('Your 3 free pitches are yours');
   expect(mockPosts).toContainEqual(['/api/subscription/start-choice', { choice: 'free' }]);
   expect(mockPosts.some(([u]) => u === '/api/tracker/goal')).toBe(false); // their signup goal stays as it is
-  fireEvent.click(screen.getByText('Ostrichpillow'));
-  // A brand they want that isn't in their matches: looked up inline, in the same step.
-  fireEvent.change(screen.getByLabelText('Looking for a specific brand?'), { target: { value: 'Away' } });
-  fireEvent.click(await screen.findByText('Away'));
-  expect(screen.getByText('3 of 3 selected')).toBeInTheDocument();
-  snap('5_pick');
-
-  fireEvent.click(screen.getByRole('button', { name: /^continue$/i }));
-  await screen.findByText('Review your pitch');
-  await screen.findByText('UGC collaboration for Wander?', { exact: false });
-  expect(screen.getByText('1 of 3')).toBeInTheDocument();
-  await act(async () => { fireEvent.click(screen.getByRole('button', { name: /copy pitch/i })); });
-  expect(mockPosts).toContainEqual(['/api/polly/pitch/handoff', { method: 'copy_pitch', brand_id: 1, brand_name: 'Wander' }]);
-  snap('6_review');
-
-  fireEvent.click(screen.getByRole('button', { name: /^next pitch/i }));
-  fireEvent.click(screen.getByRole('button', { name: /^next pitch/i }));
-  fireEvent.click(screen.getByRole('button', { name: /track my outreach/i }));
-  await screen.findByText('Your outreach tracker');
-  fireEvent.click(screen.getByText('Wander'));
-  expect(mockPosts).toContainEqual(['/api/polly/pitch/sent-check', { brand_id: 1, brand_name: 'Wander', sent: true, method: 'copy_pitch' }]);
-  expect(screen.getByText('Away')).toBeInTheDocument(); // the searched brand is pitched and tracked too
-  snap('7_track');
-
-  fireEvent.click(screen.getByRole('button', { name: /^continue/i }));
-  await screen.findByText("You've used your 3 free pitches!");
+  expect(mockPosts.some(([u]) => u === '/api/polly/pitch/handoff')).toBe(false); // nothing spent in the welcome
+  expect(screen.getByText(/A pitch only counts when you copy or send it/)).toBeInTheDocument();
   expect(screen.queryByText(/7 days free/)).toBeNull(); // manual = the $19 plan, never the free week
-  snap('8_done');
-  fireEvent.click(screen.getByRole('button', { name: /let polly take over · \$19\/mo/i }));
-  expect(onTrial).toHaveBeenCalledWith('welcome_manual_done');
-  fireEvent.click(screen.getByRole('button', { name: /keep pitching manually/i }));
+  snap('5_free');
+  fireEvent.click(screen.getByRole('button', { name: /let polly pitch for me · \$19\/mo/i }));
+  expect(onTrial).toHaveBeenCalledWith('welcome_manual');
+  fireEvent.click(screen.getByRole('button', { name: /explore my brands/i }));
   expect(onClose).toHaveBeenCalledWith('manual');
+});
+
+test('coming back after choosing manual: straight to the free-pitches screen, nothing spent', async () => {
+  mockPosts.length = 0;
+  const onClose = jest.fn();
+  render(<WelcomeFlow data={{ ...data, start_pick: 'free' }} onTrial={() => {}} onClose={onClose} />);
+  expect(screen.getByText('Your 3 free pitches are yours')).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: /explore my brands/i }));
+  expect(onClose).toHaveBeenCalledWith('manual');
+  expect(mockPosts.some(([u]) => u === '/api/polly/pitch/handoff')).toBe(false);
 });
 
 test('autopilot choice opens the free week', async () => {
