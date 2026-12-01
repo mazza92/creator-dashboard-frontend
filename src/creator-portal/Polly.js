@@ -42,6 +42,7 @@ import PollyAtWork from './PollyAtWork';
 import PollyFirstReview from './PollyFirstReview';
 import PitchContact from './PitchContact';
 import PollyFirstWin from './PollyFirstWin';
+import AgentHome, { AgentBar } from './agent/AgentHome';
 import SentCheck from './SentCheck';
 import { TRACKER_PATH, chipHref } from './tracker/trackerModel';
 import { captureUpgradeDeeplink, dismissUpgradeDeeplink, isWinbackUpgradePending } from '../utils/upgradeDeeplink';
@@ -1605,6 +1606,10 @@ export default function Polly() {
   const [loadingMore, setLoadingMore] = useState(false);
   const [hooksBusy, setHooksBusy] = useState(false);
   const threadRef = useRef(null);
+  // Polly's home as a brand deal agent (Dec 2026): what she could do before activation, what she's doing after.
+  const [agentHome, setAgentHome] = useState(null);
+  const [agentOutOfView, setAgentOutOfView] = useState(false);
+  const agentRef = useRef(null);
   const stickToBottomRef = useRef(true);
   const inputRef = useRef(null);
   const messagesRef = useRef(messages);
@@ -2411,6 +2416,34 @@ export default function Polly() {
     }
   };
 
+  const showAgent = Boolean(agentHome) && ready && !firstRun && !welcomeMode;
+
+  // Load the agent home, and refresh it after every turn so what's said in chat shows up there (a logged reply,
+  // a paused agent, a sent pitch).
+  useEffect(() => {
+    if (!ready || !creatorId || firstRun || welcomeMode || busy) return undefined;
+    let live = true;
+    apiClient.get('/api/polly/agent')
+      .then((res) => { if (live && res?.data?.agent) setAgentHome(res.data.agent); })
+      .catch(() => {});
+    return () => { live = false; };
+  }, [ready, creatorId, firstRun, welcomeMode, busy]);
+
+  // While chatting, the home scrolls away: a slim bar keeps Polly's state pinned (tap to go back up).
+  useEffect(() => {
+    const el = agentRef.current;
+    if (!el || typeof IntersectionObserver === 'undefined') return undefined;
+    const io = new IntersectionObserver(([entry]) => setAgentOutOfView(!entry.isIntersecting), { threshold: 0.05 });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [showAgent]);
+
+  const agentAction = (act) => {
+    if (!act || act.disabled) return;
+    if (act.href) navigate(act.href);
+    else if (act.chip) sendStarter(act.chip);
+  };
+
   const sendStarter = (chip) => {
     if (busy || loadingMore || !chip) return;
     if (chip.action === 'unlock_pro' || chip.id === 'unlock_pro') {
@@ -2792,6 +2825,9 @@ export default function Polly() {
         </LiveToast>
       ) : null}
       <Thread ref={threadRef}>
+        {showAgent && agentOutOfView && messages.length ? (
+          <AgentBar agent={agentHome} onOpen={() => agentRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' })} />
+        ) : null}
         {firstRun?.start_choice === 'matches_first' ? (
           // New creators: the whole welcome (matches, pitch preview, plan, how to start, the manual path) is one
           // focused full-screen flow; the chat shows only once they leave it.
@@ -2814,6 +2850,9 @@ export default function Polly() {
             onStart={startFirstRun}
             onBrowse={() => navigate(DIRECTORY_PATH)}
           />
+        ) : null}
+        {showAgent ? (
+          <div ref={agentRef}><AgentHome agent={agentHome} onAction={agentAction} /></div>
         ) : null}
         {!firstRun && ready && creatorId && !welcomeMode ? (
           <PollyChecklist onOpenTracker={() => navigate(TRACKER_PATH)} />
@@ -2839,7 +2878,7 @@ export default function Polly() {
             <ResumeBar $w="42%" $h="36" $end />
             <ResumeBar $w="70%" $h="54" />
           </ResumePending>
-        ) : messages.length === 0 && !autoAction && !(busy && autoFiredRef.current) ? (
+        ) : messages.length === 0 && !showAgent && !autoAction && !(busy && autoFiredRef.current) ? (
           <Empty>
             <AvatarMark src={POLLY_AVATAR_URL} alt="Polly" />
             <Title>Polly</Title>
