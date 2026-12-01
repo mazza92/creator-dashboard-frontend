@@ -1615,6 +1615,9 @@ export default function Polly() {
   const [agentHome, setAgentHome] = useState(null);
   const [agentSheetOpen, setAgentSheetOpen] = useState(false);
   const stickToBottomRef = useRef(true);
+  // Set once the creator sends a message (or a link sends one) in this visit. After that the chat behaves like
+  // any LLM chat: follow new messages at the bottom, never scroll to the top by itself.
+  const chattedRef = useRef(false);
   const inputRef = useRef(null);
   const messagesRef = useRef(messages);
   const suggestedRef = useRef(suggested);
@@ -1809,7 +1812,10 @@ export default function Polly() {
   useLayoutEffect(() => {
     const el = threadRef.current;
     if (!el) return;
-    if (messages[messages.length - 1]?.role === 'user') stickToBottomRef.current = true;
+    if (messages[messages.length - 1]?.role === 'user') {
+      stickToBottomRef.current = true;
+      chattedRef.current = true; // they're chatting: never jump back to the agent home on their behalf
+    }
     if (stickToBottomRef.current) el.scrollTop = el.scrollHeight;
   }, [messages, busy, autopilotOpen]);
 
@@ -2435,12 +2441,13 @@ export default function Polly() {
 
   // Open on the agent home, not mid-page: the chat would otherwise pin to its newest message, below the home.
   // Sending a message (or a deep link sending one) pins the chat to the bottom again as before.
+  // Only when Polly opens: the home loads after the first turn if they start typing straight away, and must not
+  // throw them back to the top then (Dec 2026).
   const agentTopRef = useRef(false);
   useLayoutEffect(() => {
     if (!showAgent || agentTopRef.current) return;
     agentTopRef.current = true;
-    const lastIsUser = messages[messages.length - 1]?.role === 'user';
-    if (lastIsUser || busy) return;
+    if (chattedRef.current || busy || messages[messages.length - 1]?.role === 'user') return;
     stickToBottomRef.current = false;
     if (threadRef.current) threadRef.current.scrollTop = 0;
   }, [showAgent]); // eslint-disable-line react-hooks/exhaustive-deps
