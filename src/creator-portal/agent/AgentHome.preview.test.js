@@ -1,8 +1,8 @@
 import React from 'react';
 import fs from 'fs';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { Activity, Bell, CalendarDays, Clapperboard, LayoutGrid, Sparkles, Store, User, ArrowUp } from 'lucide-react';
-import AgentHome from './AgentHome';
+import AgentHome, { AgentBar, AgentSheet } from './AgentHome';
 
 // Mockup preview of Polly as a deal agent. Writes HTML snapshots when WF_OUT is set (screenshotted at 390px).
 
@@ -106,4 +106,40 @@ test('agent home: free creator, agent ready', () => {
   screen.getAllByRole('button', { name: /Activate my agent/ })[1].click();
   expect(onAction).toHaveBeenCalledWith(FREE.cta);
   snap('agent-free');
+});
+
+
+test('pinned bar opens the agent home as a sheet over the chat; the chat never moves', () => {
+  const chat = Array.from({ length: 8 }, (_, i) => (
+    <p key={i} style={{ background: '#fff', border: '1px solid #e4e2dc', borderRadius: 14, padding: 12, margin: '8px 0', fontSize: 14 }}>
+      {i % 2 ? 'Polly: here are 3 brands that fit you…' : 'You: show me skincare brands'}
+    </p>
+  ));
+  function Chat() {
+    const [open, setOpen] = React.useState(false);
+    return (
+      <Frame>
+        <AgentBar agent={PRO} onOpen={() => setOpen(true)} />
+        {chat}
+        {open ? <AgentSheet agent={PRO} onClose={() => setOpen(false)} onAction={() => {}} /> : null}
+      </Frame>
+    );
+  }
+  render(<Chat />);
+  fireEvent.click(screen.getByRole('button', { name: /Open Polly's agent home/ }));
+  expect(screen.getByRole('dialog', { name: /brand deal agent/ })).toBeInTheDocument();
+  snap('agent-sheet');
+  fireEvent.keyDown(document, { key: 'Escape' });
+  expect(screen.queryByRole('dialog')).toBeNull();
+});
+
+test('a button in the sheet closes it first, then runs; disabled ones do nothing', () => {
+  const order = [];
+  render(<AgentSheet agent={PRO} onClose={() => order.push('close')} onAction={(a) => order.push(a.label)} />);
+  fireEvent.click(screen.getByRole('button', { name: 'Follow-up opens Thu' }));
+  expect(order).toEqual([]);
+  fireEvent.click(screen.getByRole('button', { name: 'They contacted me' }));
+  expect(order).toEqual(['close', 'They contacted me']);
+  fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+  expect(order).toEqual(['close', 'They contacted me', 'close']);
 });

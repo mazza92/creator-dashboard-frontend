@@ -42,7 +42,7 @@ import PollyAtWork from './PollyAtWork';
 import PollyFirstReview from './PollyFirstReview';
 import PitchContact from './PitchContact';
 import PollyFirstWin from './PollyFirstWin';
-import AgentHome, { AgentBar } from './agent/AgentHome';
+import AgentHome, { AgentBar, AgentSheet } from './agent/AgentHome';
 import SentCheck from './SentCheck';
 import { TRACKER_PATH, chipHref } from './tracker/trackerModel';
 import { captureUpgradeDeeplink, dismissUpgradeDeeplink, isWinbackUpgradePending } from '../utils/upgradeDeeplink';
@@ -588,6 +588,11 @@ const Shell = styled.div`
   max-width: 768px;
   margin: 0 auto;
   font-family: ${t.fontSans};
+`;
+
+const AgentBarSlot = styled.div`
+  flex: none; width: 100%; max-width: 760px; margin: 0 auto; padding: 8px 12px 0; box-sizing: border-box;
+  > button { margin: 0; position: static; }
 `;
 
 const Thread = styled.div`
@@ -1608,8 +1613,7 @@ export default function Polly() {
   const threadRef = useRef(null);
   // Polly's home as a brand deal agent (Dec 2026): what she could do before activation, what she's doing after.
   const [agentHome, setAgentHome] = useState(null);
-  const [agentOutOfView, setAgentOutOfView] = useState(false);
-  const agentRef = useRef(null);
+  const [agentSheetOpen, setAgentSheetOpen] = useState(false);
   const stickToBottomRef = useRef(true);
   const inputRef = useRef(null);
   const messagesRef = useRef(messages);
@@ -2429,15 +2433,6 @@ export default function Polly() {
     return () => { live = false; };
   }, [ready, creatorId, firstRun, welcomeMode, busy]);
 
-  // While chatting, the home scrolls away: a slim bar keeps Polly's state pinned (tap to go back up).
-  useEffect(() => {
-    const el = agentRef.current;
-    if (!el || typeof IntersectionObserver === 'undefined') return undefined;
-    const io = new IntersectionObserver(([entry]) => setAgentOutOfView(!entry.isIntersecting), { threshold: 0.05 });
-    io.observe(el);
-    return () => io.disconnect();
-  }, [showAgent]);
-
   const agentAction = (act) => {
     if (!act || act.disabled) return;
     if (act.href) navigate(act.href);
@@ -2817,6 +2812,9 @@ export default function Polly() {
 
   return (
     <Shell>
+      {agentSheetOpen && agentHome ? (
+        <AgentSheet agent={agentHome} onClose={() => setAgentSheetOpen(false)} onAction={agentAction} />
+      ) : null}
       {liveToast ? (
         <LiveToast role="status" aria-live="polite">
           <span aria-hidden="true">{liveToast.type === 'reply' ? '🎉' : '👀'}</span>
@@ -2824,10 +2822,13 @@ export default function Polly() {
           <button type="button" aria-label="Dismiss" onClick={() => setLiveToast(null)}>×</button>
         </LiveToast>
       ) : null}
+      {showAgent && messages.length ? (
+        // Pinned outside the scrolling chat, always visible while there's a conversation (Dec 2026: tied to
+        // scroll position it stopped reappearing once the creator had scrolled back to the top). Tap: the agent
+        // home opens in a sheet over the chat, which never moves.
+        <AgentBarSlot><AgentBar agent={agentHome} onOpen={() => setAgentSheetOpen(true)} /></AgentBarSlot>
+      ) : null}
       <Thread ref={threadRef}>
-        {showAgent && agentOutOfView && messages.length ? (
-          <AgentBar agent={agentHome} onOpen={() => agentRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' })} />
-        ) : null}
         {firstRun?.start_choice === 'matches_first' ? (
           // New creators: the whole welcome (matches, pitch preview, plan, how to start, the manual path) is one
           // focused full-screen flow; the chat shows only once they leave it.
@@ -2852,7 +2853,7 @@ export default function Polly() {
           />
         ) : null}
         {showAgent ? (
-          <div ref={agentRef}><AgentHome agent={agentHome} onAction={agentAction} /></div>
+          <AgentHome agent={agentHome} onAction={agentAction} />
         ) : null}
         {!firstRun && ready && creatorId && !welcomeMode ? (
           <PollyChecklist onOpenTracker={() => navigate(TRACKER_PATH)} />

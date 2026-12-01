@@ -1,7 +1,7 @@
 import React from 'react';
 import styled from 'styled-components';
 import {
-  ArrowRight, CheckCircle2, Clock, CornerUpRight, Eye, MessageCircle, Search, Send, ShieldCheck, Sparkles,
+  ArrowRight, CheckCircle2, ChevronDown, Clock, CornerUpRight, Eye, MessageCircle, Search, Send, ShieldCheck, Sparkles,
 } from 'lucide-react';
 import { creatorTokens as t } from '../../theme/creatorTokens';
 import { POLLY_AVATAR_URL } from '../../config/pollyAvatar';
@@ -179,18 +179,48 @@ export default function AgentHome({ agent, onAction = () => {} }) {
   );
 }
 
-/** Pinned while chatting: Polly's state in one line; tap to go back to the agent home. */
+/** Pinned while chatting: Polly's state in one line; tap to open the agent home in a sheet (the chat stays put). */
 export function AgentBar({ agent, onOpen }) {
   const a = agent || {};
   const f = a.funnel || [];
   const ready = a.state === 'ready';
   return (
-    <Bar type="button" onClick={onOpen} aria-label="Back to Polly's agent home">
+    <Bar type="button" onClick={onOpen} aria-label="Open Polly's agent home" aria-haspopup="dialog">
       <img src={POLLY_AVATAR_URL} alt="" />
       <b>Polly</b>
       <Live className={ready ? 'ready' : a.state === 'paused' ? 'paused' : ''}><i />{ready ? 'Ready' : a.state === 'paused' ? 'Paused' : 'Working'}</Live>
       <span className="nums">{f.slice(0, 2).map((x) => `${x.value} ${x.label}`).join(' · ')}</span>
+      <ChevronDown size={16} aria-hidden="true" className="chev" />
     </Bar>
+  );
+}
+
+/**
+ * The agent home over the chat (Dec 2026): opening it from the pinned bar never moves the conversation, so a
+ * long chat isn't scrolled to the top and back. Bottom sheet on phones (close always reachable), centred panel on
+ * desktop; × / Escape / tap outside closes. A button inside closes the sheet first, then runs the action, so its
+ * chat turn lands at the bottom of the conversation where the creator already is.
+ */
+export function AgentSheet({ agent, onClose, onAction = () => {} }) {
+  React.useEffect(() => {
+    const esc = (e) => { if (e.key === 'Escape') onClose(); };
+    document.addEventListener('keydown', esc);
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => { document.removeEventListener('keydown', esc); document.body.style.overflow = prev; };
+  }, [onClose]);
+  if (!agent) return null;
+  return (
+    <Backdrop onClick={onClose}>
+      <SheetBox role="dialog" aria-modal="true" aria-label="Polly, your brand deal agent" onClick={(e) => e.stopPropagation()}>
+        <div className="top">
+          <span className="grab" aria-hidden="true" />
+          <b>Your agent</b>
+          <button type="button" className="x" aria-label="Close" onClick={onClose}>×</button>
+        </div>
+        <AgentHome agent={agent} onAction={(act) => { if (act?.disabled) return; onClose(); onAction(act); }} />
+      </SheetBox>
+    </Backdrop>
   );
 }
 
@@ -281,6 +311,33 @@ const Bar = styled.button`
   font: inherit; font-size: 13px; color: ${t.ink}; cursor: pointer; box-shadow: 0 4px 14px rgba(18,20,26,0.06);
   img { width: 24px; height: 24px; border-radius: 50%; object-fit: cover; }
   .nums { margin-left: auto; color: ${t.muted}; font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .chev { flex: none; color: ${t.muted}; }
+`;
+const Backdrop = styled.div`
+  position: fixed; inset: 0; z-index: 1200; background: rgba(18, 20, 26, 0.45);
+  display: flex; align-items: flex-start; justify-content: center; overflow-y: auto; padding: 40px 16px;
+  @media (max-width: 600px) { padding: 0; align-items: flex-end; overflow: hidden; }
+`;
+const SheetBox = styled.div`
+  width: 100%; max-width: 560px; background: ${t.bg}; border-radius: 22px; padding: 0 14px 16px; box-sizing: border-box;
+  .top {
+    position: sticky; top: 0; z-index: 2; background: ${t.bg}; padding: 14px 0 10px;
+    display: flex; align-items: center; gap: 12px; font-size: 16px;
+  }
+  .top b { font-weight: 800; }
+  .grab { display: none; }
+  .x {
+    margin-left: auto; flex: none; width: 40px; height: 40px; border: 0; border-radius: 999px; background: #efece6;
+    color: #374151; font-size: 24px; line-height: 1; cursor: pointer; display: grid; place-items: center;
+  }
+  @media (max-width: 600px) {
+    border-radius: 22px 22px 0 0; max-height: 92vh; max-height: 92dvh; overflow-y: auto;
+    overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
+    padding-bottom: calc(16px + env(safe-area-inset-bottom));
+    .top { padding-top: 18px; }
+    .grab { display: block; position: absolute; top: 7px; left: 50%; transform: translateX(-50%);
+      width: 38px; height: 4px; border-radius: 99px; background: #d9d5cc; }
+  }
 `;
 const Kicker = styled.div`
   display: flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 700; letter-spacing: 0.06em;
