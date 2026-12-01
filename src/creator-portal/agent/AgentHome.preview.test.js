@@ -36,15 +36,18 @@ const PRO = {
     { brand_id: 3, initials: 'HE', name: 'HEIRÉE', why: 'Fits your niche, and their inbox checks out', evidence: false, who: 'Named contact · verified', when: 'Tomorrow' },
   ],
   next_more: 34,
-  learned: { n: '10,900', text: 'Brands with a creator-team inbox reply almost 3× more than info@ addresses, so I pitch those first.' },
+  proof: ['2 of your 3 brands: a direct line to their creator, marketing or PR team (2 verified)',
+    '2 of them replied to, gifted or looked at creators like you recently',
+    '1 in 6 brands Polly pitched in the last 60 days opened the creator’s kit'],
 };
 
 const FREE = {
-  state: 'ready', niches: 'fitness, wellness',
+  state: 'ready', niches: 'travel, home, tech',
   headline: 'Let Polly find your next brand deal',
-  matched: '14 brands matched to your fitness niche, your audience size and the brands that answer creators like you.',
-  sub: 'Once activated, I’ll send up to 4 personalised pitches a day from your Gmail (starting with 2 a day while it warms up), follow up automatically and tell you when brands show interest.',
-  funnel: [{ value: 14, label: 'lined up', hot: true }, { value: 4, label: 'a day' }, { value: 2, label: 'follow-ups' }, { value: 0, label: 'for you to do' }],
+  matched: '40 brands lined up for your first week, matched to your travel niche and your audience size.',
+  sub: 'Your $1,000 goal needs about 87 pitches a week. Once activated, I send up to 8 a day from your Gmail, follow up for you and tell you when brands show interest.',
+  note: '8 a day covers 40 a week. Switch to 20 a day in Autopilot settings for your full goal.',
+  funnel: [{ value: 40, label: 'lined up', hot: true }, { value: 87, label: 'a week for your goal' }, { value: 8, label: 'a day' }, { value: 0, label: 'for you to do' }],
   cta: { label: 'Activate my agent · $19/month', chip: { id: 'unlock_pro', action: 'unlock_pro' } },
   free_alt: { label: 'or send 3 pitches yourself, free', chip: { id: 'first_matches' } },
   next_title: 'Who I’d pitch first',
@@ -53,8 +56,10 @@ const FREE = {
     { brand_id: 2, initials: 'MP', name: 'Myprotein', why: 'Confirmed gifting to fitness creators in the last 60 days', evidence: true, who: 'Partnerships inbox · verified', when: '' },
     { brand_id: 3, initials: 'TA', name: 'TALA', why: 'Opened the kits of 6 creators in the last 30 days', evidence: true, who: 'Marketing inbox · verified', when: '' },
   ],
-  next_more: 11,
-  learned: { n: '10,900', text: 'Brands with a creator-team inbox reply almost 3× more than info@ addresses. That’s who I lined up first.' },
+  next_more: 37,
+  proof: ['31 of your 40 brands: a direct line to their creator, marketing or PR team (24 verified)',
+    '12 of them replied to, gifted or looked at creators like you recently',
+    '1 in 6 brands Polly pitched in the last 60 days opened the creator’s kit'],
 };
 
 function Frame({ children }) {
