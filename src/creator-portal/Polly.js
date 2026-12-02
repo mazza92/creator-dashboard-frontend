@@ -2441,13 +2441,16 @@ export default function Polly() {
 
   // Open on the agent home, not mid-page: the chat would otherwise pin to its newest message, below the home.
   // Sending a message (or a deep link sending one) pins the chat to the bottom again as before.
-  // Only when Polly opens: the home loads after the first turn if they start typing straight away, and must not
-  // throw them back to the top then (Dec 2026).
+  // Only when Polly opens with no conversation yet: the home loads after the first turn if they start typing
+  // straight away, and must not throw them back to the top then; an ongoing thread opens at the bottom (Dec 2026).
   const agentTopRef = useRef(false);
   useLayoutEffect(() => {
     if (!showAgent || agentTopRef.current) return;
     agentTopRef.current = true;
     if (chattedRef.current || busy || messages[messages.length - 1]?.role === 'user') return;
+    // An ongoing conversation opens on its latest messages, like any chat; the pinned bar has the overview.
+    // Only a creator with no conversation yet lands on the agent home.
+    if (messages.some((m) => m.role === 'user')) return;
     stickToBottomRef.current = false;
     if (threadRef.current) threadRef.current.scrollTop = 0;
   }, [showAgent]); // eslint-disable-line react-hooks/exhaustive-deps
