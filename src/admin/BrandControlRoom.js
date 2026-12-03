@@ -1,9 +1,13 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import styled from 'styled-components';
-import { Badge, Button, Drawer, Empty, Segmented, Space, Spin, Tag, Tooltip, message } from 'antd';
+import {
+  Badge, Button, Drawer, Empty, Form, Input, Popconfirm, Segmented, Select, Space, Spin, Tag, Tooltip, message,
+} from 'antd';
 import { ReloadOutlined } from '@ant-design/icons';
 import api from '../config/api';
 import BrandAdmin from './BrandAdmin';
+import BrandList from './BrandList';
+import { CATEGORY_OPTIONS } from '../constants/brandCategories';
 import { adminHeaders, adminLogout, hasAdminToken } from './adminAuth';
 
 /**
@@ -63,6 +67,8 @@ const BrandControlRoom = () => {
   const [review, setReview] = useState(null);
   const [loading, setLoading] = useState(false);
   const [brandId, setBrandId] = useState(null);
+  const [refreshKey, setRefreshKey] = useState(0);
+  const [spreadsheet, setSpreadsheet] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -90,6 +96,7 @@ const BrandControlRoom = () => {
       await api.post(`${BASE}/brand/${id}/decide`, { action }, { headers: adminHeaders() });
       message.success(action === 'approve' ? 'Published' : action === 'reject' ? 'Hidden' : 'Override cleared');
       load();
+      setRefreshKey((k) => k + 1);
     } catch {
       message.error('That did not save, try again');
     }
@@ -132,8 +139,15 @@ const BrandControlRoom = () => {
         />
       </TabsBar>
 
-      {tab === 'brands' ? (
-        <BrandAdmin embedded />
+      {tab === 'brands' && spreadsheet ? (
+        <>
+          <Button type="link" onClick={() => setSpreadsheet(false)} style={{ padding: 0, marginBottom: 12 }}>
+            ← Back to the brand list
+          </Button>
+          <BrandAdmin embedded />
+        </>
+      ) : tab === 'brands' ? (
+        <BrandList open={setBrandId} refreshKey={refreshKey} onSpreadsheet={() => setSpreadsheet(true)} />
       ) : !overview ? (
         <Center><Spin /></Center>
       ) : tab === 'overview' ? (
@@ -144,7 +158,8 @@ const BrandControlRoom = () => {
         <Sources data={overview} />
       )}
 
-      <BrandDrawer id={brandId} onClose={() => setBrandId(null)} decide={decide} />
+      <BrandDrawer id={brandId} onClose={() => setBrandId(null)} decide={decide}
+        onChanged={() => { setRefreshKey((k) => k + 1); load(); }} />
     </Page>
   );
 };
@@ -458,14 +473,36 @@ const EVENT = {
   pr_received: 'Product received',
 };
 
-export const BrandDrawer = ({ id, onClose, decide }) => {
+export const BrandDrawer = ({ id, onClose, decide, onChanged = () => {} }) => {
   const [data, setData] = useState(null);
-  useEffect(() => {
+  const fetchBrand = useCallback(() => {
     if (!id) { setData(null); return; }
     api.get(`${BASE}/brand/${id}`, { headers: adminHeaders() })
       .then((r) => setData(r.data))
       .catch(() => message.error('Could not load this brand'));
   }, [id]);
+  useEffect(() => { fetchBrand(); }, [fetchBrand]);
+  const act = async (action) => { await decide(id, action); fetchBrand(); };
+  const setStatus = async (status) => {
+    try {
+      await api.patch(`/api/admin/brands/${id}`, { status }, { headers: adminHeaders() });
+      message.success(status === 'published' ? 'Published' : 'Moved to drafts');
+      fetchBrand();
+      onChanged();
+    } catch {
+      message.error('That did not save, try again');
+    }
+  };
+  const remove = async () => {
+    try {
+      await api.delete(`/api/admin/brands/${id}`, { headers: adminHeaders() });
+      message.success('Brand deleted');
+      onChanged();
+      onClose();
+    } catch {
+      message.error('Could not delete this brand');
+    }
+  };
   const b = data?.brand;
   const level = data?.atlas?.level;
   return (
@@ -478,15 +515,14 @@ export const BrandDrawer = ({ id, onClose, decide }) => {
             <Tag>{SOURCE[b.source] || b.source}</Tag>
             {data.override?.override && <Tag color="purple">You {data.override.override}</Tag>}
           </Space>
-          {b.website && <a href={b.website} target="_blank" rel="noreferrer">{b.website}</a>}
-          {b.description && <p>{b.description}</p>}
+
+          <BrandEditor key={`${b.id}${b.updated_at}`} brand={b} onSaved={() => { fetchBrand(); onChanged(); }} />
 
           <h4>Atlas</h4>
           <Rows>
-            <li><span>Contact</span><b>{b.contact_email || 'none'}</b></li>
             <li><span>Contact type</span><b>{KIND[data.atlas?.contact_kind] || '–'}</b></li>
             <li><span>Inbox check</span><b>{b.email_status || 'not checked'}</b></li>
-            {(data.atlas?.reasons || []).map((r) => <li key={r}><span>Why</span><b>{r}</b></li>)}
+            {(data.atlas?.reasons || []).map((r) => <li key={r}><span>Why not pitchable</span><b>{r}</b></li>)}
             {data.atlas?.duplicate_of && <li><span>Duplicate of</span><b>#{data.atlas.duplicate_of}</b></li>}
           </Rows>
 
@@ -547,13 +583,119 @@ export const BrandDrawer = ({ id, onClose, decide }) => {
           )}
 
           <Actions>
-            {b.status === 'draft' && <Button type="primary" onClick={() => decide(b.id, 'approve')}>Publish</Button>}
-            {level !== 'hidden' && <Button danger onClick={() => decide(b.id, 'reject')}>Hide</Button>}
-            {data.override?.override && <Button onClick={() => decide(b.id, 'clear')}>Clear my decision</Button>}
+            {b.status === 'draft' && <Button type="primary" onClick={() => act('approve')}>Publish</Button>}
+            {b.status === 'published' && <Button onClick={() => setStatus('draft')}>Unpublish</Button>}
+            {level !== 'hidden' && <Button danger onClick={() => act('reject')}>Hide from creators</Button>}
+            {data.override?.override && <Button onClick={() => act('clear')}>Clear my decision</Button>}
+            <Popconfirm title="Delete this brand for good?" onConfirm={remove} okText="Delete">
+              <Button type="link" danger>Delete</Button>
+            </Popconfirm>
           </Actions>
         </DrawerBody>
       )}
     </Drawer>
+  );
+};
+
+// The fields that matter for UGC pitching. PR-era fields (PR form, Open PR, roundup, application method) are
+// gone from the editor; the spreadsheet view still has every column.
+const EDIT_FIELDS = ['name', 'website', 'category', 'description', 'hero_product', 'logo', 'contact_email',
+  'instagram', 'tiktok'];
+
+export const editPayload = (brand, values) => {
+  const before = {
+    name: brand.brand_name || '', website: brand.website || '', category: brand.category || '',
+    description: brand.description || '', hero_product: brand.hero_product || '', logo: brand.logo_url || '',
+    contact_email: brand.contact_email || '', instagram: brand.instagram_handle || '', tiktok: brand.tiktok_handle || '',
+  };
+  const out = {};
+  EDIT_FIELDS.forEach((k) => {
+    const v = typeof values[k] === 'string' ? values[k].trim() : (values[k] ?? '');
+    if (v !== before[k]) out[k] = v;
+  });
+  return out;
+};
+
+const BrandEditor = ({ brand, onSaved }) => {
+  const [form] = Form.useForm();
+  const [saving, setSaving] = useState(false);
+  const [filling, setFilling] = useState(false);
+  const [dirty, setDirty] = useState(false);
+  const save = async (values) => {
+    const changes = editPayload(brand, values);
+    if (!Object.keys(changes).length) { setDirty(false); return; }
+    setSaving(true);
+    try {
+      const r = await api.patch(`/api/admin/brands/${brand.id}`, changes, { headers: adminHeaders() });
+      const check = r.data?.email_check;
+      if (check?.message) {
+        if (check.status === 'valid' || check.status === 'catch-all') message.success(check.message, 5);
+        else message.warning(check.message, 6);
+      } else {
+        message.success('Saved');
+      }
+      setDirty(false);
+      onSaved();
+    } catch {
+      message.error('That did not save, try again');
+    } finally {
+      setSaving(false);
+    }
+  };
+  const fill = async () => {
+    setFilling(true);
+    try {
+      const r = await api.post(`/api/admin/brands/${brand.id}/enrich`, {}, { headers: adminHeaders() });
+      if (r.data?.success === false) message.warning(r.data.error || 'Nothing found to fill in');
+      else message.success('Filled in from the brand\'s website');
+      onSaved();
+    } catch {
+      message.error('Could not fill this brand in');
+    } finally {
+      setFilling(false);
+    }
+  };
+  return (
+    <Editor>
+      <Form
+        form={form}
+        layout="vertical"
+        size="middle"
+        onFinish={save}
+        onValuesChange={() => setDirty(true)}
+        initialValues={{
+          name: brand.brand_name, website: brand.website, category: brand.category || undefined,
+          description: brand.description, hero_product: brand.hero_product, logo: brand.logo_url,
+          contact_email: brand.contact_email, instagram: brand.instagram_handle, tiktok: brand.tiktok_handle,
+        }}
+      >
+        <h4>Basics</h4>
+        <div className="two">
+          <Form.Item name="name" label="Name" rules={[{ required: true }]}><Input /></Form.Item>
+          <Form.Item name="category" label="Category"><Select options={CATEGORY_OPTIONS} showSearch allowClear /></Form.Item>
+        </div>
+        <Form.Item name="website" label="Website"><Input placeholder="https://" /></Form.Item>
+        <Form.Item name="description" label="Description"><Input.TextArea autoSize={{ minRows: 2, maxRows: 5 }} /></Form.Item>
+        <div className="two">
+          <Form.Item name="hero_product" label="Hero product"><Input /></Form.Item>
+          <Form.Item name="logo" label="Logo URL">
+            <Input prefix={brand.logo_url ? <img src={brand.logo_url} alt="" /> : null} />
+          </Form.Item>
+        </div>
+        <h4>Contact</h4>
+        <Form.Item name="contact_email" label="Email" extra="Checked with Hunter as soon as you save.">
+          <Input placeholder="creators@brand.com" />
+        </Form.Item>
+        <div className="two">
+          <Form.Item name="instagram" label="Instagram"><Input prefix="@" /></Form.Item>
+          <Form.Item name="tiktok" label="TikTok"><Input prefix="@" /></Form.Item>
+        </div>
+        <Space wrap>
+          <Button type="primary" htmlType="submit" loading={saving} disabled={!dirty}>Save changes</Button>
+          <Button onClick={fill} loading={filling}>Fill in with AI</Button>
+        </Space>
+      </Form>
+    </Editor>
   );
 };
 
@@ -684,6 +826,15 @@ const BrandCard = styled.div`
   small { color: #888; overflow-wrap: anywhere; }
 `;
 const Actions = styled.div`display: flex; gap: 8px; flex-wrap: wrap; margin-top: 4px;`;
+const Editor = styled.div`
+  background: #fafbfc; border: 1px solid #f0f0f0; border-radius: 8px; padding: 12px 14px;
+  h4 { margin: 4px 0 8px !important; }
+  .ant-form-item { margin-bottom: 10px; }
+  .ant-form-item-label { padding-bottom: 2px; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; }
+  .ant-input-prefix img { width: 18px; height: 18px; object-fit: contain; }
+  @media (max-width: 600px) { .two { grid-template-columns: 1fr; } }
+`;
 const DrawerBody = styled.div`
   display: flex; flex-direction: column; gap: 10px;
   p { margin: 0; color: #444; }
