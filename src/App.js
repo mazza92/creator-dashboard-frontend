@@ -115,7 +115,7 @@ const PRPipeline = lazy(() => import('./creator-portal/PRPipeline'));
 const UnifiedBrandDirectory = lazy(() => import('./cra-pages/UnifiedBrandDirectory'));
 
 // Admin pages - rarely accessed, lazy load
-const BrandAdmin = lazy(() => import('./admin/BrandAdmin'));
+const BrandControlRoom = lazy(() => import('./admin/BrandControlRoom'));
 const AdminReports = lazy(() => import('./admin/AdminReports'));
 const AdminEmail = lazy(() => import('./admin/AdminEmail'));
 const AdminOpportunities = lazy(() => import('./admin/AdminOpportunities'));
@@ -528,7 +528,7 @@ function AppContent() {
 
             {/* PR Hunter - Internal Tool (has its own login) */}
             <Route path='/supply' element={<PRHunter />} />
-            <Route path='/admin/brands' element={<LazyRoute><BrandAdmin /></LazyRoute>} />
+            <Route path='/admin/brands' element={<LazyRoute><BrandControlRoom /></LazyRoute>} />
             <Route path='/admin/ugc-supply' element={<LazyRoute><UgcSupplyAdmin /></LazyRoute>} />
             <Route path='/admin/creators' element={<LazyRoute><CreatorsAdmin /></LazyRoute>} />
             <Route path='/admin/reports' element={<LazyRoute><AdminReports /></LazyRoute>} />

@@ -136,7 +136,9 @@ const formatBulkValueForDisplay = (conf, value) => {
   return String(value);
 };
 
-const BrandAdmin = () => {
+// embedded: shown as the Brands tab of the brand control room (BrandControlRoom), which owns the header,
+// login and logout. onAuthenticated tells the control room a login just succeeded.
+const BrandAdmin = ({ embedded = false, onAuthenticated } = {}) => {
   const gridRef = useRef();
   const isReverting = useRef(false);
   const [rowData, setRowData] = useState([]);
@@ -292,6 +294,7 @@ const BrandAdmin = () => {
       sessionStorage.setItem('brandAdminAuth', 'true');
       setIsAuthenticated(true);
       message.success('Welcome to Brand Admin!');
+      if (onAuthenticated) onAuthenticated();
     } else {
       message.error('Invalid credentials');
     }
@@ -1526,7 +1529,8 @@ const BrandAdmin = () => {
   }
 
   return (
-    <Container onPaste={handlePaste}>
+    <Container onPaste={handlePaste} $embedded={embedded}>
+      {!embedded && (<>
       <Header>
         <div>
           <h1>Brand Admin</h1>
@@ -1573,6 +1577,7 @@ const BrandAdmin = () => {
           </Card>
         </Col>
       </StatsRow>
+      </>)}
 
       {/* Toolbar */}
       <Toolbar>
@@ -2055,9 +2060,9 @@ const BrandAdmin = () => {
 
 // Styled Components
 const Container = styled.div`
-  padding: 24px;
+  padding: ${(p) => (p.$embedded ? '0' : '24px')};
   background: #f5f7fa;
-  min-height: 100vh;
+  min-height: ${(p) => (p.$embedded ? '0' : '100vh')};
 `;
 
 const Header = styled.div`
