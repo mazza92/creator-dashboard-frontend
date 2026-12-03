@@ -555,6 +555,13 @@ export function useAutopilot(active) {
   return { state, setState, reload };
 }
 
+/** Dec 2026: a creator whose Newcollab email is iCloud / Outlook / Yahoo can't connect it as Gmail, so the panel
+ * leads with Send without Gmail for them. */
+export function isGmailAddress(email) {
+  const domain = String(email || '').trim().toLowerCase().split('@').pop();
+  return domain === 'gmail.com' || domain === 'googlemail.com';
+}
+
 /** Who sends the pitches: the creator's Gmail, or Newcollab on their behalf (for creators without Gmail). */
 export function senderOf(state) {
   const gmail = state?.gmail || {};
@@ -805,6 +812,29 @@ export function AutopilotCard({
           </Btn>
           <LinkBtn type="button" onClick={onClose}>Not now, I&apos;ll send them myself</LinkBtn>
         </Actions>
+      </>
+    );
+  } else if (!gmail.connected && !gmail.needs_reconnect && state?.relay?.available && state.relay.reply_to
+    && !isGmailAddress(state.relay.reply_to)) {
+    body = (
+      <>
+        <p className="say">Let me run your brand outreach. Here&apos;s how it works:</p>
+        {steps}
+        <NoGmail>
+          <b>Your email is {state.relay.reply_to}, so you don&apos;t need Gmail</b>
+          <span>
+            I send your pitches as <strong>you via Newcollab</strong>, and when a brand replies it lands straight
+            in <strong>{state.relay.reply_to}</strong>. Nothing to connect.
+          </span>
+        </NoGmail>
+        <Actions>
+          <Btn $primary type="button" onClick={useNewcollab} disabled={busy}>Start sending my pitches</Btn>
+          <LinkBtn type="button" onClick={onClose}>Not now, I&apos;ll send them myself</LinkBtn>
+        </Actions>
+        <p className="muted" style={{ marginTop: 10 }}>
+          Have a Gmail address too?{' '}
+          <LinkBtn type="button" onClick={connect} disabled={busy}>Connect Gmail instead</LinkBtn>
+        </p>
       </>
     );
   } else if (!gmail.connected) {

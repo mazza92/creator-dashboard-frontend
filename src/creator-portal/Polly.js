@@ -73,6 +73,8 @@ const AUTOPILOT_NOTICES = {
   trial_started: "Your free week has started. Connect Gmail and I'll pitch the brands that fit you, follow up and brief you every morning. Your first pitches go out within the hour.",
   connect_gmail: "Connect Gmail and I'll send your waiting pitches on your next send day.",
   no_gmail: "No Gmail, or rather not connect it? Tap Send without Gmail below: I send as you via Newcollab and brands reply to your own inbox.",
+  // One tap from an email (backend /api/polly/autopilot/relay-optin): already switched to Send without Gmail.
+  relay_on: "Done ✓ I'm sending your pitches as you via Newcollab, and brands reply straight to your own inbox. The first ones go out on your next send day.",
   resume: "Autopilot is paused. Switch it back on and I'll pick up on your next send day.",
   gmail_denied: 'Gmail was not connected. You can try again any time.',
   gmail_failed: "Gmail didn't connect. Try again in a moment.",
