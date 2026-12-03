@@ -385,6 +385,16 @@ export const Sources = ({ data }) => {
     });
     return Object.entries(out);
   }, [sources.by_source]);
+  const publishedBySource = useMemo(() => {
+    const today = new Date().toISOString().slice(0, 10);
+    const out = {};
+    (publishing.published_by_day || []).forEach((r) => {
+      out[r.source] = out[r.source] || { today: 0, week: 0 };
+      out[r.source].week += Number(r.n);
+      if (String(r.day).slice(0, 10) === today) out[r.source].today += Number(r.n);
+    });
+    return Object.entries(out);
+  }, [publishing.published_by_day]);
   const spent = budget.spent_today || {};
   const allowance = Number(budget.allowance || 0);
   return (
@@ -429,6 +439,18 @@ export const Sources = ({ data }) => {
           <Muted>Creator sends always come first. Better contacts and new brands only use spare credits.</Muted>
         </Card>
       </Grid2>
+
+      <Card>
+        <h3>Published from each source</h3>
+        {publishedBySource.length ? (
+          <Rows>
+            {publishedBySource.map(([src, r]) => (
+              <li key={src}><span>{SOURCE[src] || src}</span><b>{num(r.today)} today · {num(r.week)} in 7 days</b></li>
+            ))}
+          </Rows>
+        ) : <Empty description="No brand published in the last 7 days" />}
+        <Muted>Meta Ads and TikTok Radar brands publish on their own once Atlas passes them. Curated waits for you in To review.</Muted>
+      </Card>
 
       <Card>
         <h3>Publishing</h3>
