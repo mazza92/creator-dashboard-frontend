@@ -278,6 +278,11 @@ export const Overview = ({ data, go }) => {
 };
 
 const LEVEL_BG = { pitchable: '#52c41a', directory: '#faad14', hidden: '#ff4d4f' };
+const REQUEST = {
+  pending: { color: 'blue', label: 'Looking it up' },
+  added: { color: 'green', label: 'Added' },
+  not_found: { color: 'default', label: 'Not found yet' },
+};
 
 // ---------------------------------------------------------------------------
 // To review
@@ -286,6 +291,7 @@ const LEVEL_BG = { pitchable: '#52c41a', directory: '#faad14', hidden: '#ff4d4f'
 export const Review = ({ data, open, decide }) => {
   if (!data) return <Center><Spin /></Center>;
   const { leads = [], ready = [], unsafe = [], duplicates = [] } = data;
+  const requests = data.requests?.open || [];
   return (
     <>
       <SectionTitle>Brands that said yes <Count>{leads.length}</Count></SectionTitle>
@@ -333,6 +339,22 @@ export const Review = ({ data, open, decide }) => {
           ))}
         </Cards>
       ) : <Card><Empty description="Nothing ready yet. Atlas reviews about 24 curated brands a day." /></Card>}
+
+      <SectionTitle>Brands creators asked for <Count>{requests.length}</Count></SectionTitle>
+      <Muted style={{ marginTop: -6 }}>Polly records every brand a creator asks for that we don&apos;t have. The daily brand job looks each one up and adds it, then Polly tells the creators who asked.</Muted>
+      {requests.length ? (
+        <List>
+          {requests.map((r) => (
+            <ListRow key={`${r.name}${r.status}`} onClick={() => r.brand_id && open(r.brand_id)}>
+              <div>
+                <strong>{r.name}</strong>
+                <small>{r.asks} {Number(r.asks) === 1 ? 'creator' : 'creators'} asked · last {ago(r.last_asked)}</small>
+              </div>
+              <Tag color={REQUEST[r.status]?.color}>{REQUEST[r.status]?.label || r.status}</Tag>
+            </ListRow>
+          ))}
+        </List>
+      ) : <Card><Empty description="No brand requests yet" /></Card>}
 
       <SectionTitle>Published but hidden by Atlas <Count>{unsafe.length}</Count></SectionTitle>
       {unsafe.length ? (
