@@ -82,5 +82,5 @@ export function creatorHomePath(user) {
   if (creatorNeedsOnboarding(user)) return '/onboarding';
   if (user?.role === 'creator' && needsWaitlistGate(user.approval_status)) return WAITLIST_PATH;
   if (user?.role === 'brand') return '/brand/workspace';
-  return '/creator/dashboard/for-you';
+  return '/creator/dashboard/matches';
 }

@@ -97,6 +97,7 @@ import NotFound from './cra-pages/NotFound';
 // These load on-demand when the route is accessed
 const BrandPRHome = lazy(() => import('./cra-pages/BrandPRHome'));
 const Polly = lazy(() => import('./creator-portal/Polly'));
+const Matches = lazy(() => import('./creator-portal/matches/Matches'));
 const Tracker = lazy(() => import('./creator-portal/Tracker'));
 const Pulse = lazy(() => import('./creator-portal/Pulse'));
 const PaidGigs = lazy(() => import('./creator-portal/PaidGigs'));
@@ -600,6 +601,7 @@ function AppContent() {
                 <Route path='dashboard/paid-gigs' element={<LazyRoute skeleton={<ForYouSkeleton />}><PaidGigs /></LazyRoute>} />
                 <Route path='dashboard/promote' element={<LazyRoute skeleton={<ForYouSkeleton />}><PromoteNewcollab /></LazyRoute>} />
                 <Route path='dashboard/payments' element={<PaymentsPage />} />
+                <Route path='dashboard/matches' element={<LazyRoute skeleton={<ForYouSkeleton />}><Matches /></LazyRoute>} />
                 <Route path='dashboard/for-you' element={<LazyRoute skeleton={<ForYouSkeleton />}><Polly /></LazyRoute>} />
                 <Route path='dashboard/polly' element={<Navigate to="/creator/dashboard/for-you" replace />} />
                 <Route path='dashboard/tracker/:brandId' element={<LazyRoute skeleton={<ForYouSkeleton />}><Tracker /></LazyRoute>} />

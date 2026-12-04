@@ -1827,6 +1827,13 @@ export default function Polly() {
     reloadAutopilot();
   }, [reloadAutopilot]);
 
+  // The matches home's "Activate assistant" opens Polly's side chat on the autopilot panel.
+  useEffect(() => {
+    const onOpen = () => openAutopilot();
+    window.addEventListener('nc-polly-autopilot', onOpen);
+    return () => window.removeEventListener('nc-polly-autopilot', onOpen);
+  }, [openAutopilot]);
+
   // Free-week signups (?ref=polly_trial7 from the creator cold email). The server remembers the offer, so it
   // survives approval delays and new devices; the stored ref is a fallback for the first load.
   const trialOffer = useTrialOffer(Boolean(serverReady && creatorId));
