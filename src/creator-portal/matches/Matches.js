@@ -281,7 +281,9 @@ export default function Matches() {
 
       {drawer ? (
         <PitchDrawer card={drawer.card} tab={drawer.tab} onTab={(tab) => setDrawer((d) => ({ ...d, tab }))}
-          onClose={() => setDrawer(null)} onTargeted={(id) => setTargeted(id, true)} />
+          onClose={() => setDrawer(null)} onTargeted={(id) => setTargeted(id, true)}
+          onOpenBrand={(b) => setDrawer({ tab: 'email', card: cards.find((c) => c.brand.id === b.id)
+            || { brand: { id: b.id, name: b.name }, posts: [], signals: [], why: '', description: '' } })} />
       ) : null}
     </Page>
   );
