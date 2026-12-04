@@ -668,7 +668,7 @@ export default function CreatorSignup() {
     setLastLoginMethod('google');
     persistLoggedInUser(setUser, response.data);
     const redirectUrl = response.data?.redirect_url ||
-      (response.data?.needs_onboarding ? '/onboarding' : '/creator/dashboard/for-you');
+      (response.data?.needs_onboarding ? '/onboarding' : '/creator/dashboard/matches');
     doRedirect(redirectUrl);
   }, [doRedirect, setUser, signupContext]);
 

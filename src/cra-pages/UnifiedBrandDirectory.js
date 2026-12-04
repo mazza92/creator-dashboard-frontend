@@ -1634,7 +1634,7 @@ const UnifiedBrandDirectory = ({ collectionMode, collectionTitle, collectionDesc
               sessionStorage.setItem('foryouTabPicked', '1');
               setShowPitchModal(false);
               setSelectedBrandForPitch(null);
-              navigate('/creator/dashboard/for-you');
+              navigate('/creator/dashboard/matches');
             }}
             isPro={subscriptionTier === 'pro'}
             onUpgrade={() => {

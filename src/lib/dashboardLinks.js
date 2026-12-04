@@ -21,7 +21,7 @@ export function signupHref() {
 export function dashboardHomeHref(role) {
   const origin = appOrigin();
   if (role === 'brand') return `${origin}/brand/workspace`;
-  return `${origin}/creator/dashboard/for-you`;
+  return `${origin}/creator/dashboard/matches`;
 }
 
 export function editProfileHref(role) {

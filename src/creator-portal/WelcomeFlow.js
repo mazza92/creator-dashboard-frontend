@@ -300,14 +300,14 @@ export default function WelcomeFlow({ data, onTrial, onClose }) {
         <Sub>Get brand deals on your terms.</Sub>
         <Rec>
           <span className="badge">Recommended</span>
-          <div className="head"><span className="ic" aria-hidden="true"><Zap size={20} /></span><div><b>Let Polly handle the outreach</b><span>Automated pitching, follow-ups and new brand opportunities every day.</span></div></div>
+          <div className="head"><span className="ic" aria-hidden="true"><Zap size={20} /></span><div><b>🔥 Activate your assistant</b><span>It finds fresh brands, sends your pitches and follows up, every day.</span></div></div>
           <Primary type="button" onClick={() => choose('trial')}>{unverified ? 'Skip the wait · $19/mo' : 'Start 7 days free'} <ArrowRight size={18} aria-hidden="true" /></Primary>
           <Fine>{unverified ? 'Skips the profile review: Polly starts sending today. $19/month, cancel anytime.' : '$0 today, then $19/month. Cancel anytime.'}</Fine>
         </Rec>
         <Or><span>or</span></Or>
         <ManualRow type="button" onClick={() => choose('free')}>
           <Pencil size={20} aria-hidden="true" />
-          <span><b>I&apos;ll pitch manually</b><span>{unverified ? 'Unlocks once your profile is verified.' : `Get ${freeLeft} free pitches and try it yourself.`}</span></span>
+          <span><b>I&apos;ll pitch manually</b><span>{unverified ? 'Unlocks once your profile is verified.' : `Get ${freeLeft} free pitches and send emails yourself from your matches.`}</span></span>
           <ChevronRight size={18} aria-hidden="true" />
         </ManualRow>
       </>
@@ -354,8 +354,8 @@ export default function WelcomeFlow({ data, onTrial, onClose }) {
         <Sub $center>Use them on any brands you like: your {total} matches, the full directory, or a brand you already have in mind.</Sub>
         <Ticks>
           {[
-            'Explore your matches and pick the ones you love',
-            'Polly writes each pitch for you, edit it as much as you want',
+            'Your brand matches are waiting on your home screen',
+            'Tap Send email: Polly writes the pitch, make it yours',
             'A pitch only counts when you copy or send it',
           ].map((x) => (
             <li key={x}><Check size={17} strokeWidth={3} aria-hidden="true" />{x}</li>
@@ -366,7 +366,7 @@ export default function WelcomeFlow({ data, onTrial, onClose }) {
     foot = (
       <>
         <Primary type="button" onClick={() => onClose('manual')}>Explore my brands <ArrowRight size={18} aria-hidden="true" /></Primary>
-        <TextLink type="button" onClick={() => onTrial('welcome_manual')}>Or let Polly pitch for me · $19/mo</TextLink>
+        <TextLink type="button" onClick={() => onTrial('welcome_manual')}>Or activate my assistant · $19/mo</TextLink>
       </>
     );
   }

@@ -8,6 +8,8 @@ import DealDrawer from './tracker/DealDrawer';
 import HotTag from './HotTag';
 import { isHotBrand, useHotBrandIds } from './hotBrands';
 import GoalModal from './tracker/GoalModal';
+import { AgentBar, GoalPath } from './agent/AgentHome';
+import { openPolly } from './matches/PollyDock';
 import { Flame, KindIcon, KIND_LABEL, HOT_COLOR, LineIcon } from './tracker/TrackerIcons';
 import {
   TRACKER_PATH, agendaDays, allCards, cardMatches, dayLabel, findCard, localIso, mondayOf, money, monthName, monthWeeks, parseIso, paywallGoal, weekGroups, weekTarget,
@@ -324,11 +326,25 @@ function PlanStrip({ free, goalCents, onUpgrade }) {
   );
 }
 
+/** Polly's goal tracker (GET /api/polly/agent): the same pinned bar and goal path the chat shows. */
+export function usePollyAgent() {
+  const [agent, setAgent] = useState(null);
+  useEffect(() => {
+    let live = true;
+    Promise.resolve(apiClient.get('/api/polly/agent'))
+      .then((res) => { if (live && res?.data?.agent?.goal) setAgent(res.data.agent); })
+      .catch(() => {});
+    return () => { live = false; };
+  }, []);
+  return agent;
+}
+
 export default function Tracker() {
   const navigate = useNavigate();
   const { brandId: routeBrandId } = useParams();
   const [searchParams] = useSearchParams();
   const { data, loading, error, reload } = useTracker();
+  const agent = usePollyAgent();
   const [filter, setFilter] = useState('all');
   const [goalOpen, setGoalOpen] = useState(false);
   const [paywall, setPaywall] = useState(false);
@@ -401,12 +417,21 @@ export default function Tracker() {
       </TitleRow>
 
       <App>
-        <Top>
-          <GoalHeader tracker={data} onEditGoal={() => setGoalOpen(true)} />
-          <FunnelStrip funnel={data.funnel} />
-          <KitOpens views={data.recent_views} />
-          {free ? <PlanStrip free={free} goalCents={data.goal?.amount_cents} onUpgrade={() => setPaywall(true)} /> : null}
-        </Top>
+        {agent ? <AgentBar agent={agent} onOpen={() => openPolly()} /> : null}
+        {agent ? (
+          <PollyGoal>
+            <GoalPath goal={agent.goal} />
+            <EditGoalLink type="button" onClick={() => setGoalOpen(true)}>{data.goal?.set ? 'Edit my goal' : 'Set my goal'}</EditGoalLink>
+            {free ? <PlanStrip free={free} goalCents={data.goal?.amount_cents} onUpgrade={() => setPaywall(true)} /> : null}
+          </PollyGoal>
+        ) : (
+          <Top>
+            <GoalHeader tracker={data} onEditGoal={() => setGoalOpen(true)} />
+            <FunnelStrip funnel={data.funnel} />
+            <KitOpens views={data.recent_views} />
+            {free ? <PlanStrip free={free} goalCents={data.goal?.amount_cents} onUpgrade={() => setPaywall(true)} /> : null}
+          </Top>
+        )}
 
         <Toolbar>
           <Filters role="group" aria-label="Filter">
@@ -420,8 +445,8 @@ export default function Tracker() {
           {!totalCards && filter === 'all' ? (
             <EmptyBox $inline>
               <h2>Polly lines up brands here</h2>
-              <p>Pick brands in Polly and they show up here: lined up, pitched, wrote back, confirmed, then paid.</p>
-              <button type="button" onClick={() => navigate('/creator/dashboard/for-you')}>Find brands with Polly</button>
+              <p>Pitch brands from your matches and they show up here: pitched, wrote back, confirmed, then paid.</p>
+              <button type="button" onClick={() => navigate('/creator/dashboard/matches')}>See my brand matches</button>
             </EmptyBox>
           ) : (
             <CalendarView events={events} onOpen={openCard}
@@ -907,3 +932,10 @@ const Skeleton = styled.div`
   div:last-child { height: 320px; }
 `;
 
+const PollyGoal = styled.div`
+  display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px;
+`;
+const EditGoalLink = styled.button`
+  align-self: flex-end; border: 0; background: none; padding: 2px 0; font: inherit; font-size: 13px; font-weight: 600;
+  color: ${t.accentDeep}; cursor: pointer; text-decoration: underline;
+`;

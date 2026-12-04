@@ -67,7 +67,7 @@ function Status({ a, onAction }) {
   );
 }
 
-function GoalPath({ goal }) {
+export function GoalPath({ goal }) {
   if (!goal) return null;
   return (
     <Card aria-label={goal.goal}>

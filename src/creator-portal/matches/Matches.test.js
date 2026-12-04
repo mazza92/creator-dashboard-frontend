@@ -1,0 +1,144 @@
+import React from 'react';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import api from '../../config/api';
+import Matches, { FILTERS, normalizeCards, whyLine } from './Matches';
+import { assistantMode } from './PitchDrawer';
+
+jest.mock('../../config/api', () => ({ __esModule: true, default: { get: jest.fn(), post: jest.fn(), delete: jest.fn() } }));
+jest.mock('../../utils/startProCheckout', () => ({ startProCheckout: jest.fn() }));
+jest.mock('../WelcomeFlow', () => (p) => (
+  <div role="region" aria-label="Welcome">
+    <button type="button" onClick={() => p.onClose('manual')}>Explore my brands</button>
+  </div>
+));
+
+const cards = [
+  { brand: { id: 1, name: 'Rhode', category: 'skincare', creators_30d: 4, has_email: true },
+    description: 'Peptide lip care and glazing skincare.',
+    signals: [{ id: 'active', label: 'Active this week' }, { id: 'paid', label: 'Pays for UGC' }],
+    posts: [{ url: 'https://tt/1', cover_url: '', signal: 'paid', creator_handle: 'maya' },
+      { url: 'https://tt/2', cover_url: '', signal: 'gifted', creator_handle: 'ana' }] },
+  { brand: { id: 2, name: 'Kosas', category: 'makeup', targeted: true }, signals: ['Verified contact'], posts: [],
+    why: 'Replies to creators fast' },
+];
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  api.get.mockImplementation((url) => {
+    if (url === '/api/pr-crm/matches') return Promise.resolve({ data: { success: true, brands: cards, has_more: false } });
+    if (url === '/api/polly/autopilot/status') return Promise.resolve({ data: { is_pro: false } });
+    return Promise.resolve({ data: {} });
+  });
+  api.post.mockImplementation(function mockPost(url) {
+    if (url === '/api/polly/pitch/draft') {
+      const body = JSON.stringify(arguments[1] || {});
+      return Promise.resolve({ data: {
+        pitch: { subject: 'UGC idea for Rhode', body: body.includes('playful') ? 'Fair warning, Rhode team' : 'Hi Rhode team', email: 'm@rhode.co' },
+        gmail_connected: true,
+        style: { tone: body.includes('playful') ? 'playful' : 'brief', angle: 'idea_first',
+          tones: [{ id: 'brief', label: 'Brief & direct', emoji: '✂️' }, { id: 'playful', label: 'Playful', emoji: '😄' }],
+          angles: [{ id: 'idea_first', label: 'Lead with my idea', emoji: '💡' }, { id: 'fan_first', label: 'Why it fits me', emoji: '💛' }] },
+      } });
+    }
+    return Promise.resolve({ data: { success: true } });
+  });
+});
+
+test('older string signals map to typed badges; verified contact is not a badge', () => {
+  const { normalizeSignals } = require('./Matches');
+  expect(normalizeSignals(['Worked with a creator this week', 'Verified contact', '3 creators this month', { id: 'paid', label: 'Pays for UGC' }]))
+    .toEqual([{ id: 'active', label: 'Active this week' }, { id: 'creators', label: '3 creators this month' }, { id: 'paid', label: 'Pays for UGC' }]);
+});
+
+test('helpers: cards normalise, filters and the why line', () => {
+  const n = normalizeCards([...cards, { brand: null }]);
+  expect(n).toHaveLength(2);
+  const paid = FILTERS.find((f) => f.id === 'paid');
+  expect(n.filter(paid.test).map((c) => c.brand.name)).toEqual(['Rhode']);
+  const saved = FILTERS.find((f) => f.id === 'saved');
+  expect(n.filter(saved.test).map((c) => c.brand.name)).toEqual(['Kosas']);
+  expect(whyLine(n[0])).toBe('Skincare brand that works with creators.');
+  expect(whyLine(n[1])).toBe('Replies to creators fast');
+});
+
+test('assistant button adapts to plan and sender', () => {
+  expect(assistantMode(null)).toBe('loading');
+  expect(assistantMode({ is_pro: false })).toBe('upgrade');
+  expect(assistantMode({ is_pro: true, gmail: { connected: false } })).toBe('connect');
+  expect(assistantMode({ is_pro: true, send_via: 'newcollab', enabled: false })).toBe('enable');
+  expect(assistantMode({ is_pro: true, gmail: { connected: true }, enabled: true })).toBe('add');
+});
+
+test('grid shows brand cards with signals; Send email drafts the pitch in the drawer and sends from Gmail', async () => {
+  render(<Matches />);
+  expect(await screen.findByRole('heading', { name: 'Rhode' })).toBeInTheDocument();
+  expect(screen.getByText('Peptide lip care and glazing skincare.')).toBeInTheDocument();
+  expect(screen.getAllByText('✓ Verified contact', { exact: false }).length).toBe(1);
+  const badge = screen.getByText((_, el) => el.tagName === 'LI' && el.textContent === '💸Pays for UGC');
+  expect(badge).toHaveStyle({ color: '#0b5a47' });
+  expect(screen.getByText('Replies to creators fast')).toBeInTheDocument();
+  expect(screen.getByRole('link', { name: /maya's paid ugc post for Rhode/i })).toHaveAttribute('href', 'https://tt/1');
+
+  fireEvent.click(screen.getAllByRole('button', { name: 'Send email' })[0]);
+  expect(await screen.findByDisplayValue('UGC idea for Rhode')).toBeInTheDocument();
+  expect(api.post).toHaveBeenCalledWith('/api/polly/pitch/draft', expect.objectContaining({ brand_id: 1, source: 'matches' }), expect.anything());
+
+  const { within } = require('@testing-library/react');
+  fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Send email' }));
+  expect(await screen.findByText('Pitch sent to Rhode')).toBeInTheDocument();
+  expect(api.post).toHaveBeenCalledWith('/api/polly/pitch/send', { brand_id: 1, subject: 'UGC idea for Rhode', body: 'Hi Rhode team' }, expect.anything());
+});
+
+test('Activate assistant shows the 5-step flow and sends a free creator to Pro after saving the brand', async () => {
+  const { startProCheckout } = require('../../utils/startProCheckout');
+  render(<Matches />);
+  fireEvent.click((await screen.findAllByRole('button', { name: 'Activate assistant' }))[0]);
+  expect(screen.getByRole('tab', { name: '🔥 Activate assistant' })).toHaveAttribute('aria-selected', 'true');
+  expect(screen.getByText('Fresh brands daily')).toBeInTheDocument();
+  expect(screen.getByText('Daily report + UGC trends')).toBeInTheDocument();
+  const cta = await screen.findByRole('button', { name: '🔥 Start my assistant' });
+  await waitFor(() => expect(cta).not.toBeDisabled());
+  fireEvent.click(cta);
+  await waitFor(() => expect(startProCheckout).toHaveBeenCalledWith('matches_assistant'));
+  expect(api.post).toHaveBeenCalledWith('/api/pr-crm/targets/1', { source: 'matches_assistant' });
+});
+
+test('filter chips narrow the grid', async () => {
+  render(<Matches />);
+  await screen.findByRole('heading', { name: 'Kosas' });
+  fireEvent.click(screen.getByRole('button', { name: 'Pays for UGC' }));
+  expect(screen.queryByRole('heading', { name: 'Kosas' })).not.toBeInTheDocument();
+  expect(screen.getByRole('heading', { name: 'Rhode' })).toBeInTheDocument();
+});
+
+test('Make it yours: picking a tone rewrites the pitch with that tone, no new draft screen', async () => {
+  const { within } = require('@testing-library/react');
+  render(<Matches />);
+  fireEvent.click((await screen.findAllByRole('button', { name: 'Send email' }))[0]);
+  const dialog = await screen.findByRole('dialog');
+  expect(await within(dialog).findByRole('button', { name: '✂️ Brief & direct' })).toHaveAttribute('aria-pressed', 'true');
+  fireEvent.click(within(dialog).getByRole('button', { name: '😄 Playful' }));
+  expect(await screen.findByDisplayValue('Fair warning, Rhode team')).toBeInTheDocument();
+  expect(api.post).toHaveBeenLastCalledWith('/api/polly/pitch/draft',
+    expect.objectContaining({ brand_id: 1, tone: 'playful', angle: 'idea_first' }), expect.anything());
+  expect(within(dialog).getByRole('button', { name: '😄 Playful' })).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('new creators get the welcome on the home, the goal prompt waits, and closing it records the choice', async () => {
+  const events = [];
+  const onReady = (e) => events.push(e.detail);
+  window.addEventListener('nc-home-ready', onReady);
+  api.get.mockImplementation((url) => {
+    if (url === '/api/polly/first-run') return Promise.resolve({ data: { success: true, first_run: { brands: [{ brand_id: 1 }] } } });
+    if (url === '/api/pr-crm/matches') return Promise.resolve({ data: { success: true, brands: cards } });
+    return Promise.resolve({ data: {} });
+  });
+  render(<Matches />);
+  expect(await screen.findByRole('region', { name: 'Welcome' })).toBeInTheDocument();
+  expect(events).toEqual([{ welcome: true }]);
+  fireEvent.click(screen.getByRole('button', { name: 'Explore my brands' }));
+  await waitFor(() => expect(screen.queryByRole('region', { name: 'Welcome' })).not.toBeInTheDocument());
+  expect(api.post).toHaveBeenCalledWith('/api/polly/first-run', { choice: 'manual' });
+  expect(await screen.findByRole('heading', { name: 'Rhode' })).toBeInTheDocument();
+  window.removeEventListener('nc-home-ready', onReady);
+});

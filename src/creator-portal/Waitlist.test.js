@@ -33,7 +33,7 @@ test('shows a review tracker, never a queue number or day count', async () => {
   expect(screen.getByText('Liv')).toBeInTheDocument();
   expect(screen.getByText(/Sending unlocks once your profile is verified/)).toBeInTheDocument();
   expect(screen.queryByText(/24 hours/)).not.toBeInTheDocument();
-  expect(screen.getByText('Explore my brands')).toHaveAttribute('href', '/creator/dashboard/for-you');
+  expect(screen.getByText('Explore my brands')).toHaveAttribute('href', '/creator/dashboard/matches');
   expect(screen.getByText('liv***@gmail.com')).toBeInTheDocument();
   expect(screen.getAllByText('Profile check').length).toBeGreaterThan(0);
   expect(screen.getByText('In review')).toBeInTheDocument();

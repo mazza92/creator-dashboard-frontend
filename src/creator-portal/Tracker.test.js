@@ -182,3 +182,24 @@ test('kit opens: Follow up only once the follow-up is due, otherwise the day it 
     require('fs').writeFileSync(`${process.env.WF_OUT}/tracker-kit-opens.html`, `<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1">${css}<style>body{margin:0}</style></head><body>${box.outerHTML}</body></html>`);
   }
 });
+
+test("Polly's goal tracker replaces the overview when the agent has a goal; the calendar stays", async () => {
+  const agent = {
+    state: 'working',
+    funnel: [{ value: 12, label: 'pitched' }, { value: 2, label: 'replies' }],
+    goal: { goal: '$500 in December', stages: [
+      { key: 'discover', label: 'Found', count: 30 }, { key: 'pitch', label: 'Pitched', count: 12, current: true },
+    ], next_action: 'Pitch 3 more skincare brands this week' },
+  };
+  apiClient.get.mockImplementation((url) => {
+    if (url === '/api/tracker') return Promise.resolve({ data: tracker });
+    if (url === '/api/polly/agent') return Promise.resolve({ data: { agent } });
+    return Promise.resolve({ data: {} });
+  });
+  renderAt('/creator/dashboard/tracker');
+  expect(await screen.findByText('$500 in December')).toBeInTheDocument();
+  expect(screen.getByText('Pitch 3 more skincare brands this week')).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: "Open Polly's agent home" })).toBeInTheDocument();
+  expect(screen.queryByText(/November goal/)).not.toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Edit my goal' })).toBeInTheDocument();
+});

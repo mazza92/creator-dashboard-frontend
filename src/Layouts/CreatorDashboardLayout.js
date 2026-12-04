@@ -2,6 +2,7 @@ import React, { useState, useContext, useEffect, useRef, useCallback } from 'rea
 import styled, { keyframes } from 'styled-components';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { Sparkles, Bell, CalendarDays, Activity, Store, Clapperboard, LayoutGrid } from 'lucide-react';
+import PollyDock from '../creator-portal/matches/PollyDock';
 import UpgradeModal from '../creator-portal/UpgradeModal';
 import { message, Avatar } from 'antd';
 import { UserOutlined, LogoutOutlined, CheckCircleOutlined, SettingOutlined } from '@ant-design/icons';
@@ -490,7 +491,7 @@ const MenuDivider = styled.div`
 // ============================================================
 
 const navItems = [
-  { label: 'Polly', icon: Sparkles, path: '/creator/dashboard/for-you' },
+  { label: 'Matches', icon: Sparkles, path: '/creator/dashboard/matches' },
   { label: 'Tracker', icon: CalendarDays, path: '/creator/dashboard/tracker' },
   { label: 'Pulse', icon: Activity, path: '/creator/dashboard/pulse' },
   { label: 'Brands', icon: Store, path: '/creator/dashboard/pr-brands' },
@@ -499,9 +500,7 @@ const navItems = [
 ];
 
 function navActive(pathname, path) {
-  if (pathname === path || pathname.startsWith(`${path}/`)) return true;
-  // Polly lives at /for-you and /polly
-  return path === '/creator/dashboard/for-you' && /^\/creator\/dashboard\/polly(\/|$)/.test(pathname);
+  return pathname === path || pathname.startsWith(`${path}/`);
 }
 
 const moreNavItems = [];
@@ -776,7 +775,7 @@ const CreatorDashboardLayout = () => {
             >
               <Icon />
               {label}
-              {label === 'Polly' && matchedRemaining > 0 && (
+              {label === 'Matches' && matchedRemaining > 0 && (
                 <ForYouDesktopBadge>{matchedRemaining}</ForYouDesktopBadge>
               )}
               {label === 'Tracker' && yourMove > 0 && (
@@ -928,12 +927,15 @@ const CreatorDashboardLayout = () => {
             <Icon aria-hidden="true" />
             <span className="l">{label}</span>
             {label === 'Tracker' && yourMove > 0 && <TabDot>{yourMove > 9 ? '9+' : yourMove}</TabDot>}
-            {label === 'Polly' && matchedRemaining > 0 && <TabDot>{matchedRemaining > 9 ? '9+' : matchedRemaining}</TabDot>}
+            {label === 'Matches' && matchedRemaining > 0 && <TabDot>{matchedRemaining > 9 ? '9+' : matchedRemaining}</TabDot>}
             {label === 'Pulse' && pulseFresh && <TabFreshDot aria-label="New today" />}
             {label === 'UGC gigs' && gigsBadge > 0 && <TabDot>{gigsBadge > 9 ? '9+' : gigsBadge}</TabDot>}
           </TabItem>
         ))}
       </TabBar>
+
+      {/* Polly is a side chat on every tab; its own page (/for-you) stays for deep links. */}
+      <PollyDock hidden={onPolly} />
 
       <UpgradeModal isOpen={skipReview} onClose={() => setSkipReview(false)} feature="waitlist_skip" />
       <UpgradeModal

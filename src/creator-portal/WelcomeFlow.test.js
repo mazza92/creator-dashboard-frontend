@@ -90,7 +90,7 @@ test('the whole welcome stays in the flow: matches, pitch, plan, choice; manual 
   expect(screen.getByText(/A pitch only counts when you copy or send it/)).toBeInTheDocument();
   expect(screen.queryByText(/7 days free/)).toBeNull(); // manual = the $19 plan, never the free week
   snap('5_free');
-  fireEvent.click(screen.getByRole('button', { name: /let polly pitch for me · \$19\/mo/i }));
+  fireEvent.click(screen.getByRole('button', { name: /activate my assistant · \$19\/mo/i }));
   expect(onTrial).toHaveBeenCalledWith('welcome_manual');
   fireEvent.click(screen.getByRole('button', { name: /explore my brands/i }));
   expect(onClose).toHaveBeenCalledWith('manual');

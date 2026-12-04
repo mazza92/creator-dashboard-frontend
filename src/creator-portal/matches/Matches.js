@@ -1,0 +1,385 @@
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import styled from 'styled-components';
+import { Bookmark, Play } from 'lucide-react';
+import api from '../../config/api';
+import { creatorTokens as t } from '../../theme/creatorTokens';
+import PitchDrawer from './PitchDrawer';
+import WelcomeFlow from '../WelcomeFlow';
+import { startProCheckout } from '../../utils/startProCheckout';
+import { snooze as snoozeGoalPrompt } from '../tracker/GoalModal';
+
+const PAGE = 12;
+
+export const FILTERS = [
+  { id: 'all', label: 'All picks', test: () => true },
+  { id: 'paid', label: 'Pays for UGC', test: (c) => hasSignal(c, 'paid') },
+  { id: 'fresh', label: 'Active this week', test: (c) => hasSignal(c, 'active') },
+  { id: 'gifting', label: 'Gifting now', test: (c) => hasSignal(c, 'creators') || hasSignal(c, 'gifting') },
+  { id: 'saved', label: 'Saved', test: (c) => Boolean(c.brand.targeted) },
+];
+
+// Each badge kind has its own look, so a card reads at a glance (Dec 2026: they were all the same beige).
+export const SIGNAL_STYLE = {
+  active: { emoji: '🔥', bg: '#fff1e6', fg: '#9a3412' },
+  paid: { emoji: '💸', bg: '#e7f6ee', fg: '#0b5a47' },
+  creators: { emoji: '👥', bg: '#eaf1fb', fg: '#1e4e8c' },
+  gifting: { emoji: '🎁', bg: '#fcebf2', fg: '#9d174d' },
+};
+
+const LEGACY_SIGNALS = [
+  [/this week/i, 'active', 'Active this week'], [/pays/i, 'paid', 'Pays for UGC'],
+  [/creators this month/i, 'creators', null], [/gifting/i, 'gifting', 'Gifting now'],
+];
+
+/** Signals arrive as {id, label}; plain strings (older API) are mapped, and "Verified contact" is dropped. */
+export function normalizeSignals(list) {
+  return (list || []).map((s) => {
+    if (s && typeof s === 'object') return s.id && s.label ? s : null;
+    const hit = LEGACY_SIGNALS.find(([re]) => re.test(String(s)));
+    return hit ? { id: hit[1], label: hit[2] || String(s) } : null;
+  }).filter(Boolean);
+}
+
+function hasSignal(card, id) {
+  return card.signals.some((s) => s.id === id);
+}
+
+export function normalizeCards(list) {
+  return (list || []).filter((c) => c && c.brand && c.brand.id).map((c) => ({
+    brand: c.brand,
+    posts: (c.posts || []).slice(0, 3),
+    signals: normalizeSignals(c.signals),
+    description: c.description || '',
+    why: c.why || '',
+  }));
+}
+
+function initials(name) {
+  const parts = String(name || '?').trim().split(/\s+/);
+  return ((parts[0] || '?')[0] + ((parts[1] || '')[0] || '')).toUpperCase();
+}
+
+function cap(text) {
+  const s = String(text || '');
+  return s ? s[0].toUpperCase() + s.slice(1) : s;
+}
+
+export function whyLine(card) {
+  const b = card.brand;
+  if (card.why) return card.why;
+  if (b.hero_product) return `Known for ${b.hero_product}.`;
+  return b.category ? `${cap(b.category)} brand that works with creators.` : 'Works with creators like you.';
+}
+
+const TONES = ['#e9e1d6', '#dfe6e1', '#e6dfe8', '#e2e6ee', '#efe3dc'];
+
+function PostTile({ post, brand, index }) {
+  const [ok, setOk] = useState(Boolean(post.cover_url));
+  const label = post.signal === 'paid' ? 'Paid UGC' : 'Gifted';
+  const body = (
+    <>
+      {ok ? <img src={post.cover_url} alt="" loading="lazy" onError={() => setOk(false)} /> : null}
+      <span className="play" aria-hidden="true"><Play size={12} fill="#fff" /></span>
+      <span className="tag">{label}</span>
+    </>
+  );
+  return post.url ? (
+    <Tile as="a" href={post.url} target="_blank" rel="noopener noreferrer" $tone={TONES[index % TONES.length]}
+      aria-label={`Watch @${post.creator_handle || 'creator'}'s ${label.toLowerCase()} post for ${brand.name}`}>
+      {body}
+    </Tile>
+  ) : <Tile $tone={TONES[index % TONES.length]}>{body}</Tile>;
+}
+
+function Logo({ brand }) {
+  const [broken, setBroken] = useState(false);
+  return (
+    <LogoBox>
+      {brand.logo_url && !broken ? <img src={brand.logo_url} alt="" onError={() => setBroken(true)} /> : initials(brand.name)}
+    </LogoBox>
+  );
+}
+
+function MatchCard({ card, onPitch, onSave, saving }) {
+  const { brand, posts } = card;
+  return (
+    <Card>
+      <Strip $n={Math.max(posts.length, 1)}>
+        {posts.length ? posts.map((p, i) => <PostTile key={p.url || i} post={p} brand={brand} index={i} />) : (
+          <Hero><Logo brand={brand} /><span>{cap(brand.category) || 'Brand'}</span></Hero>
+        )}
+        <SaveBtn type="button" aria-pressed={Boolean(brand.targeted)} disabled={saving}
+          aria-label={brand.targeted ? `Saved ${brand.name}` : `Save ${brand.name}`} onClick={() => onSave(card)}>
+          <Bookmark size={16} fill={brand.targeted ? t.ink : 'none'} aria-hidden="true" />
+        </SaveBtn>
+      </Strip>
+      <CardBody>
+        <Head>
+          <Logo brand={brand} />
+          <div className="txt">
+            <h2>{brand.name}</h2>
+            <span>
+              {[cap(brand.category), brand.regions].filter(Boolean).join(' · ')}
+              {brand.has_email ? <em className="ok"> · ✓ Verified contact</em> : null}
+            </span>
+          </div>
+        </Head>
+        {card.description ? <Desc>{card.description}</Desc> : null}
+        {card.signals.length ? (
+          <Signals>
+            {card.signals.map((s) => {
+              const st = SIGNAL_STYLE[s.id] || {};
+              return <li key={s.id} style={{ background: st.bg, color: st.fg }}><span aria-hidden="true">{st.emoji}</span>{s.label}</li>;
+            })}
+          </Signals>
+        ) : null}
+        {card.why ? <Why><span aria-hidden="true">✨</span>{card.why}</Why> : (!card.description ? <Why className="plain">{whyLine(card)}</Why> : null)}
+        <Actions>
+          <button type="button" className="send" onClick={() => onPitch(card, 'email')}>Send email</button>
+          <button type="button" className="auto" onClick={() => onPitch(card, 'assistant')}>Activate assistant</button>
+        </Actions>
+      </CardBody>
+    </Card>
+  );
+}
+
+/**
+ * Creator home (Dec 2026): the brands we picked for them, as a clean grid. Each card shows real posts of creators
+ * the brand gifted or paid, the signals we flagged and two ways to reach out: one email now, or the assistant.
+ */
+export default function Matches() {
+  const [cards, setCards] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [hasMore, setHasMore] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [filter, setFilter] = useState('all');
+  const [saving, setSaving] = useState(null);
+  const [drawer, setDrawer] = useState(null);
+  const [welcome, setWelcome] = useState(null);
+  const req = useRef(0);
+
+  // New creators: the welcome (matches, first pitch, goal, how to start) runs here, on the home it leads to.
+  useEffect(() => {
+    let live = true;
+    const ready = (isWelcome) => {
+      try { window.__ncHomeReady = isWelcome ? 'welcome' : 'ready'; } catch (_) { /* ignore */ }
+      try { window.dispatchEvent(new CustomEvent('nc-home-ready', { detail: { welcome: isWelcome } })); } catch (_) { /* ignore */ }
+    };
+    api.get('/api/polly/first-run', { timeout: 30000 })
+      .then(({ data }) => {
+        if (!live) return;
+        const fr = data?.first_run || null;
+        if (fr) { snoozeGoalPrompt(); setWelcome(fr); }
+        ready(Boolean(fr));
+      })
+      .catch(() => { if (live) ready(false); });
+    return () => { live = false; };
+  }, []);
+
+  const closeWelcome = (choice) => {
+    setWelcome(null);
+    api.post('/api/polly/first-run', { choice: choice || 'manual' }).catch(() => {});
+    load();
+  };
+
+  const load = useCallback(async () => {
+    const id = ++req.current;
+    setLoading(true);
+    setError('');
+    try {
+      const { data } = await api.get('/api/pr-crm/matches', { params: { size: PAGE }, timeout: 30000 });
+      if (id !== req.current) return;
+      if (!data?.success) throw new Error('matches');
+      setCards(normalizeCards(data.brands));
+      setHasMore(Boolean(data.has_more));
+    } catch (_) {
+      if (id === req.current) setError('Your matches did not load. Try again in a moment.');
+    } finally {
+      if (id === req.current) setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => { load(); }, [load]);
+
+  const loadMore = async () => {
+    if (loadingMore) return;
+    setLoadingMore(true);
+    try {
+      const exclude = cards.map((c) => c.brand.id).join(',');
+      const { data } = await api.get('/api/pr-crm/matches', { params: { size: PAGE, exclude }, timeout: 30000 });
+      const known = new Set(cards.map((c) => c.brand.id));
+      const fresh = normalizeCards(data?.brands).filter((c) => !known.has(c.brand.id));
+      setCards((prev) => [...prev, ...fresh]);
+      setHasMore(Boolean(data?.has_more) && fresh.length > 0);
+    } catch (_) {
+      // keep what's on screen
+    } finally {
+      setLoadingMore(false);
+    }
+  };
+
+  const setTargeted = (brandId, on) => setCards((prev) => prev.map((c) => (
+    c.brand.id === brandId ? { ...c, brand: { ...c.brand, targeted: on } } : c)));
+
+  const onSave = async (card) => {
+    const on = !card.brand.targeted;
+    setSaving(card.brand.id);
+    setTargeted(card.brand.id, on);
+    try {
+      if (on) await api.post(`/api/pr-crm/targets/${card.brand.id}`, { source: 'matches' });
+      else await api.delete(`/api/pr-crm/targets/${card.brand.id}`);
+    } catch (_) {
+      setTargeted(card.brand.id, !on);
+    } finally {
+      setSaving(null);
+    }
+  };
+
+  const shown = useMemo(() => {
+    const f = FILTERS.find((x) => x.id === filter) || FILTERS[0];
+    return cards.filter(f.test);
+  }, [cards, filter]);
+
+  return (
+    <Page>
+      <Top>
+        <div>
+          <h1>Brands picked for you</h1>
+          <p>Brands working with UGC creators in your niche right now. New picks every morning.</p>
+        </div>
+      </Top>
+
+      <Filters role="toolbar" aria-label="Filter matches">
+        {FILTERS.map((f) => (
+          <button key={f.id} type="button" aria-pressed={filter === f.id} onClick={() => setFilter(f.id)}>{f.label}</button>
+        ))}
+      </Filters>
+
+      {loading ? (
+        <Grid aria-busy="true">{Array.from({ length: 6 }).map((_, i) => <Ghost key={i} />)}</Grid>
+      ) : error ? (
+        <Empty><p>{error}</p><button type="button" onClick={load}>Try again</button></Empty>
+      ) : shown.length ? (
+        <Grid>
+          {shown.map((c) => (
+            <MatchCard key={c.brand.id} card={c} saving={saving === c.brand.id} onSave={onSave}
+              onPitch={(card, tab) => setDrawer({ card, tab })} />
+          ))}
+        </Grid>
+      ) : (
+        <Empty><p>{filter === 'saved' ? 'Save brands with the bookmark to keep them here.' : 'No brands match this filter yet.'}</p></Empty>
+      )}
+
+      {!loading && !error && hasMore && filter === 'all' ? (
+        <More type="button" onClick={loadMore} disabled={loadingMore}>{loadingMore ? 'Loading…' : 'Show more brands'}</More>
+      ) : null}
+
+      {welcome ? (
+        <WelcomeFlow data={welcome} onTrial={(source) => startProCheckout(source)} onClose={closeWelcome} />
+      ) : null}
+
+      {drawer ? (
+        <PitchDrawer card={drawer.card} tab={drawer.tab} onTab={(tab) => setDrawer((d) => ({ ...d, tab }))}
+          onClose={() => setDrawer(null)} onTargeted={(id) => setTargeted(id, true)} />
+      ) : null}
+    </Page>
+  );
+}
+
+const Page = styled.div`
+  width: 100%; max-width: 1200px; margin: 0 auto; padding: 24px 24px 120px; box-sizing: border-box;
+  font-family: ${t.fontSans}; color: ${t.ink};
+  @media (max-width: 600px) { padding: 16px 16px 120px; }
+`;
+const Top = styled.div`
+  display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; margin-bottom: 14px;
+  h1 { margin: 0; font-size: 28px; line-height: 1.15; letter-spacing: -0.02em; }
+  p { margin: 4px 0 0; color: ${t.muted}; font-size: 14px; }
+  @media (max-width: 600px) { h1 { font-size: 23px; } }
+`;
+const Filters = styled.div`
+  display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 18px;
+  button {
+    min-height: 40px; padding: 0 14px; border-radius: 999px; border: 1px solid ${t.line}; background: ${t.white};
+    color: ${t.ink}; font: inherit; font-size: 13px; cursor: pointer;
+  }
+  button[aria-pressed='true'] { background: ${t.ink}; border-color: ${t.ink}; color: #fff; font-weight: 600; }
+`;
+const Grid = styled.div`
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 16px;
+`;
+const Card = styled.article`
+  background: ${t.white}; border: 1px solid ${t.line}; border-radius: 18px; overflow: hidden;
+  display: flex; flex-direction: column; min-width: 0;
+`;
+const Strip = styled.div`
+  position: relative; display: grid; grid-template-columns: repeat(${({ $n }) => $n}, minmax(0, 1fr)); gap: 3px;
+  height: 168px; background: ${t.subtle};
+`;
+const Tile = styled.div`
+  position: relative; overflow: hidden; background: ${({ $tone }) => $tone}; display: block;
+  img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .play {
+    position: absolute; top: 8px; left: 8px; width: 24px; height: 24px; border-radius: 50%;
+    background: rgba(0, 0, 0, 0.45); display: flex; align-items: center; justify-content: center;
+  }
+  .tag {
+    position: absolute; left: 6px; bottom: 6px; font-size: 11px; font-weight: 600; color: #fff;
+    background: rgba(0, 0, 0, 0.55); padding: 2px 6px; border-radius: 6px;
+  }
+`;
+const Hero = styled.div`
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
+  font-size: 12px; color: ${t.muted};
+`;
+const SaveBtn = styled.button`
+  position: absolute; top: 8px; right: 8px; width: 36px; height: 36px; border-radius: 50%; border: 0;
+  background: rgba(255, 255, 255, 0.94); color: ${t.ink}; display: flex; align-items: center; justify-content: center;
+  cursor: pointer; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
+`;
+const CardBody = styled.div`
+  padding: 14px 16px 16px; display: flex; flex-direction: column; gap: 10px; flex: 1;
+`;
+const LogoBox = styled.div`
+  width: 38px; height: 38px; flex: none; border-radius: 10px; background: ${t.subtle}; overflow: hidden;
+  display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 14px; color: ${t.ink};
+  img { width: 100%; height: 100%; object-fit: cover; }
+`;
+const Head = styled.div`
+  display: flex; align-items: center; gap: 10px; min-width: 0;
+  .txt { min-width: 0; }
+  h2 { margin: 0; font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  span { font-size: 12px; color: ${t.muted}; }
+  em.ok { font-style: normal; color: ${t.accentDeep}; font-weight: 600; }
+`;
+const Signals = styled.ul`
+  list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px;
+  li {
+    display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 600;
+    padding: 4px 9px; border-radius: 999px; background: ${t.subtle}; color: ${t.ink};
+  }
+`;
+const Desc = styled.p`
+  margin: 0; font-size: 13.5px; line-height: 1.45; color: ${t.inkSoft};
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+`;
+const Why = styled.p`
+  margin: 0; display: flex; gap: 6px; align-items: baseline; font-size: 12.5px; font-weight: 600; color: ${t.accentDeep};
+  &.plain { font-weight: 400; color: ${t.inkSoft}; }
+`;
+const Actions = styled.div`
+  display: flex; gap: 8px; margin-top: auto; flex-wrap: wrap;
+  button { flex: 1 1 110px; min-height: 44px; border-radius: 12px; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+  .send { border: 0; background: ${t.ink}; color: #fff; }
+  .auto { border: 1px solid #12b886; background: #eaf7f2; color: #0b5a47; }
+`;
+const Ghost = styled.div`height: 380px; border-radius: 18px; background: ${t.subtle};`;
+const Empty = styled.div`
+  padding: 40px 16px; text-align: center; color: ${t.muted};
+  button { margin-top: 10px; min-height: 44px; padding: 0 18px; border-radius: 12px; border: 1px solid ${t.line}; background: ${t.white}; cursor: pointer; }
+`;
+const More = styled.button`
+  display: block; margin: 24px auto 0; min-height: 44px; padding: 0 22px; border-radius: 12px;
+  border: 1px solid ${t.line}; background: ${t.white}; font: inherit; font-size: 14px; cursor: pointer;
+`;

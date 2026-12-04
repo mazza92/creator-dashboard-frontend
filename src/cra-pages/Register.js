@@ -517,7 +517,7 @@ export default function Register() {
     const data = response.data;
     setLastLoginMethod('google');
     persistLoggedInUser(setUser, data);
-    const redirectUrl = data.redirect_url || (data.needs_onboarding ? '/onboarding' : '/creator/dashboard/for-you');
+    const redirectUrl = data.redirect_url || (data.needs_onboarding ? '/onboarding' : '/creator/dashboard/matches');
     try {
       const urlObj = new URL(redirectUrl, window.location.origin);
       navigate(urlObj.pathname + urlObj.search + urlObj.hash);

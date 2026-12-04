@@ -12,7 +12,7 @@ import { creatorTokens as t } from '../theme/creatorTokens';
 // themselves. The dashboard sends them here once (CreatorDashboardLayout); the choice is saved either way.
 
 export const START_CHOICE_PATH = '/creator/dashboard/start';
-const DASHBOARD = '/creator/dashboard/for-you';
+const DASHBOARD = '/creator/dashboard/matches';
 
 const TRIAL_POINTS = [
   ['Finds hot brands daily.', 'Scans brands running UGC ads and new UGC gigs that fit you'],

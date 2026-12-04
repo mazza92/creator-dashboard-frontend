@@ -111,7 +111,7 @@ export default function Waitlist() {
           api.post('/api/user/track-waitlist-view').catch((err) => console.error('Failed to track waitlist view:', err));
         }
         if (data.status === 'approved' || data.status === 'pro_approved') {
-          window.location.href = '/creator/dashboard/for-you?approved=true';
+          window.location.href = '/creator/dashboard/matches?approved=true';
         }
       } catch (err) {
         console.error('Failed to fetch approval status:', err);
@@ -153,7 +153,7 @@ export default function Waitlist() {
         <Header>
           <Logo><img src={BRAND_ICON} alt="" width={30} height={30} />newcollab</Logo>
           <HeadLinks>
-            <BackLink href="/creator/dashboard/for-you">← My brands</BackLink>
+            <BackLink href="/creator/dashboard/matches">← My brands</BackLink>
             <Ghost type="button" onClick={handleLogout}>Sign out</Ghost>
           </HeadLinks>
         </Header>
@@ -180,7 +180,7 @@ export default function Waitlist() {
                   who are ready. We’ll email you the moment it’s done.</>
               )}
             </Lede>
-            <Explore href="/creator/dashboard/for-you">Explore my brands</Explore>
+            <Explore href="/creator/dashboard/matches">Explore my brands</Explore>
 
             {!rejected && (
               <Status>
