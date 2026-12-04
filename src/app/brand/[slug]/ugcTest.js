@@ -57,6 +57,7 @@ const SWAPS = [
   [/\bPR team\b/g, 'creator partnerships team'],
   [/\bPR form\b/g, 'creator application form'],
   [/\bPR Contact Email\b/g, 'Creator Contact Email'],
+  [/\bDirect creator partnerships team access\b/g, 'Direct creator team access'],
   [/\bAccepting PR\b/g, 'Working with creators'],
 ];
 

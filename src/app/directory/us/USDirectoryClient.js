@@ -26,8 +26,8 @@ export default function USDirectoryClient() {
 
   return (
     <DirectoryClient
-      collectionTitle="US Brand PR Application Forms"
-      collectionDescription="Access direct PR application forms for US brands sending PR packages to micro-influencers. Find requirements, contact information, and top American beauty, fashion, and lifestyle brands open to creator partnerships."
+      collectionTitle="US Brands Hiring UGC Creators"
+      collectionDescription="US brands working with UGC creators: creator programs and verified creator contacts for American beauty, fashion and lifestyle brands, with requirements and response rates."
       initialCountry="US"
     />
   );

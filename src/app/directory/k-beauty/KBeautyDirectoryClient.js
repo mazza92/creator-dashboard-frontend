@@ -22,8 +22,8 @@ export default function KBeautyDirectoryClient() {
 
   return (
     <DirectoryClient
-      collectionTitle="K-Beauty & Korean Beauty PR Application Forms"
-      collectionDescription="Access direct PR application forms for Korean beauty, K-beauty, and Asian beauty brands. Find requirements, contact information, and brands that send PR to micro-influencers."
+      collectionTitle="K-Beauty Brands Hiring UGC Creators"
+      collectionDescription="Korean and K-beauty brands working with UGC creators: creator programs, verified creator contacts and requirements for nano and micro creators."
       initialCategory="Beauty"
     />
   );

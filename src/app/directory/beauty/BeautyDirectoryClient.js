@@ -16,8 +16,8 @@ export default function BeautyDirectoryClient({ initialBrands, initialTotal }) {
 
   return (
     <DirectoryClient
-      collectionTitle="Beauty Brand PR Application Forms"
-      collectionDescription="Apply directly to beauty brand PR lists. Browse application forms, response rates, and follower requirements for 100+ beauty brands — nano and micro-influencer friendly options included."
+      collectionTitle="Beauty Brands Hiring UGC Creators"
+      collectionDescription="Beauty brands working with UGC creators: paid UGC, gifted collabs and creator programs, with verified creator contacts, response rates and follower requirements for 100+ brands — nano and micro creators welcome."
       initialCategory="Beauty"
       initialBrands={initialBrands}
       initialTotal={initialTotal}

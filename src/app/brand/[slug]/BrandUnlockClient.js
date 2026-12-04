@@ -305,7 +305,7 @@ export default function BrandUnlockClient({ slug, brandName, brandId, hasDirectL
             Why sign up?
           </div>
           <div style={{ fontSize: '13px', color: '#6B7280', lineHeight: '1.6' }}>
-            Access verified PR contacts for 3,000+ brands. Join thousands of creators securing PR packages and paid collaborations.
+            Access verified creator contacts for 3,000+ brands. Join thousands of creators landing paid UGC and gifted collabs.
           </div>
         </div>
       )}

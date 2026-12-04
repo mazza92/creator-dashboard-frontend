@@ -259,7 +259,7 @@ export default function BrandPublicClient({ brand }) {
         <Box>
           <BoxTitle>Apply / Contact</BoxTitle>
           <div style={{ color: '#64748b', lineHeight: 1.6 }}>
-            Unlock the PR application link (and email if available).
+            Unlock the creator program link (and contact email if available).
           </div>
 
           <div style={{ marginTop: 12 }}>
@@ -287,7 +287,7 @@ export default function BrandPublicClient({ brand }) {
               <AccessItem>
                 <Left>
                   <MailOutlined />
-                  PR email
+                  Creator contact email
                 </Left>
                 <Right>
                   {unlocked?.contactEmail ? (
