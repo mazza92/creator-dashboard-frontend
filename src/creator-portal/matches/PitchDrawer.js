@@ -32,7 +32,29 @@ export function Md({ text }) {
   return String(text || '').split(/\*\*(.+?)\*\*/g).map((part, i) => (i % 2 ? <b key={i}>{part}</b> : part));
 }
 
-function EmailTab({ card, onOpenBrand }) {
+const PRO_PERKS = [
+  ['✉️', 'Pitch every brand you like', 'Up to 20 pitches a day, each written for that brand'],
+  ['🔁', 'Follow-ups on autopilot', 'One polite nudge if they don\'t reply'],
+  ['📊', 'A daily report', 'Replies, trending hooks and fresh brands every morning'],
+];
+
+/** Out of free pitches: one clear card, not a wall of chat text. */
+export function Paywall({ brandName }) {
+  return (
+    <Pay>
+      <span className="ic" aria-hidden="true">🔥</span>
+      <h3>Pitch {brandName} with Pro</h3>
+      <p>You've sent your free pitches this month. Pro keeps you pitching every day.</p>
+      <ul>
+        {PRO_PERKS.map(([e, b, x]) => <li key={b}><span aria-hidden="true">{e}</span><span><b>{b}</b><small>{x}</small></span></li>)}
+      </ul>
+      <Primary type="button" onClick={() => startProCheckout('matches_pitch')}>Go Pro · $19/mo</Primary>
+      <small className="fine">Cancel anytime. Your free pitches come back next month.</small>
+    </Pay>
+  );
+}
+
+function EmailTab({ card, onOpenBrand, onSent = () => {} }) {
   const brand = card.brand;
   const [draft, setDraft] = useState({ status: 'writing' });
   const [subject, setSubject] = useState('');
@@ -55,8 +77,9 @@ function EmailTab({ card, onOpenBrand }) {
       if (data.style) setStyle(data.style);
       if (data.balance) emitCredits(data.balance);
       if (data.verification_locked) return setDraft({ status: 'locked' });
+      // Written-but-unsent pitches hold the credits: show those first, even when the server also says paywall.
+      if (data.waiting && (data.waiting.brands || []).length) return setDraft({ status: 'waiting', waiting: data.waiting });
       if (data.paywall) return setDraft({ status: 'paywall', message: data.message || '' });
-      if (data.waiting) return setDraft({ status: 'waiting', waiting: data.waiting });
       if (data.pitch) {
         setSubject(data.pitch.subject || '');
         setBody(data.pitch.body || '');
@@ -89,6 +112,7 @@ function EmailTab({ card, onOpenBrand }) {
 
   const done = (method) => {
     setDraft((d) => ({ ...d, status: 'sent', method }));
+    onSent();
     try { window.dispatchEvent(new Event('nc-tracker-changed')); } catch (_) { /* ignore */ }
   };
 
@@ -126,42 +150,44 @@ function EmailTab({ card, onOpenBrand }) {
       </Done>
     );
   }
-  if (draft.status === 'paywall') {
-    return (
-      <Box>
-        <p>{draft.message ? <Md text={draft.message} /> : "You've used your free pitches. Go Pro to keep pitching brands like this one."}</p>
-        <Primary type="button" onClick={() => startProCheckout('matches_pitch')}>Go Pro</Primary>
-      </Box>
-    );
-  }
   if (draft.status === 'waiting') {
     const list = draft.waiting.brands || [];
-    const names = list.map((b) => b.name);
-    const named = names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : names[0];
+    const one = list.length === 1;
     return (
-      <Box>
+      <Hold>
+        <span className="ic" aria-hidden="true">✉️</span>
+        <h3>{one ? `Your pitch to ${list[0].name} is ready to go` : `${list.length} pitches are ready to go`}</h3>
         <p>
-          {names.length
-            ? <>Your free pitches are already written for <b>{named}</b>. Send those first: a pitch only counts when it goes out.</>
-            : <>Your free pitches are written and waiting to go out. Send those first.</>}
+          {one ? 'Your last free pitch is already written for this brand. It only counts once you send it, so send it first.'
+            : 'Your free pitches are already written for these brands. They only count once sent, so send them first.'}
         </p>
-        <Waiting>
+        <ul>
           {list.map((b) => (
             <li key={b.id}>
-              <span>{b.name}</span>
-              <span className="acts">
-                <button type="button" className="open" onClick={() => onOpenBrand(b)}>Open pitch</button>
-                {draft.waiting.can_swap ? (
-                  <button type="button" className="swap" onClick={() => write({ swapOut: b.id })}>Swap for {brand.name}</button>
-                ) : null}
-              </span>
+              <span className="name">{b.name}<small>Written · not sent</small></span>
+              <Primary type="button" className="sm" onClick={() => onOpenBrand(b)}>Send it</Primary>
             </li>
           ))}
-        </Waiting>
-        {draft.waiting.can_swap ? <small className="hint">Swapping drops that pitch and writes {brand.name} instead. One free swap a month.</small> : null}
-        <Ghost type="button" onClick={() => startProCheckout('matches_waiting')}>Go Pro to pitch every brand</Ghost>
-      </Box>
+        </ul>
+        {draft.waiting.can_swap && list.length ? (
+          <Alt>
+            <b>Rather pitch {brand.name}?</b>
+            <span>Swap one written pitch for this brand. You can swap once a month.</span>
+            <div className="row">
+              {list.map((b) => (
+                <Ghost key={b.id} type="button" onClick={() => write({ swapOut: b.id })}>
+                  {list.length === 1 ? `Use it for ${brand.name} instead` : `Swap ${b.name} for ${brand.name}`}
+                </Ghost>
+              ))}
+            </div>
+          </Alt>
+        ) : null}
+        <ProNote>Want to pitch {brand.name} too? <button type="button" onClick={() => startProCheckout('matches_waiting')}>Go Pro · $19/mo</button></ProNote>
+      </Hold>
     );
+  }
+  if (draft.status === 'paywall') {
+    return <Paywall brandName={brand.name} />;
   }
   if (draft.status === 'locked') {
     return <Box><p>Your profile is being reviewed. You can pitch as soon as it's approved, usually within a day.</p></Box>;
@@ -313,7 +339,7 @@ function AssistantTab({ card, onTargeted, onClose }) {
 }
 
 /** Right-hand drawer from a brand card: write one email now, or hand the brand to the assistant. */
-export default function PitchDrawer({ card, tab = 'email', onTab, onClose, onTargeted = () => {}, onOpenBrand = () => {} }) {
+export default function PitchDrawer({ card, tab = 'email', onTab, onClose, onTargeted = () => {}, onOpenBrand = () => {}, onSent = () => {} }) {
   const brand = card.brand;
   useEffect(() => {
     const esc = (e) => { if (e.key === 'Escape') onClose(); };
@@ -340,7 +366,7 @@ export default function PitchDrawer({ card, tab = 'email', onTab, onClose, onTar
           {why ? <WhyNow><b>Why this brand</b><span>{why}</span></WhyNow> : null}
           {tab === 'assistant'
             ? <AssistantTab card={card} onTargeted={onTargeted} onClose={onClose} />
-            : <EmailTab key={brand.id} card={card} onOpenBrand={onOpenBrand} />}
+            : <EmailTab key={brand.id} card={card} onOpenBrand={onOpenBrand} onSent={onSent} />}
         </Scroll>
       </Panel>
     </Backdrop>
@@ -407,16 +433,36 @@ const Style = styled.div`
   .chips button:disabled { cursor: default; opacity: 0.7; }
   &[aria-busy='true'] ~ textarea { opacity: 0.5; }
 `;
-const Waiting = styled.ul`
-  list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px;
-  li {
-    display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
-    padding: 10px 12px; border: 1px solid ${t.line}; border-radius: 12px; font-weight: 600;
-  }
-  .acts { display: flex; gap: 6px; flex-wrap: wrap; }
-  button { min-height: 40px; padding: 0 12px; border-radius: 10px; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
-  .open { border: 0; background: ${t.ink}; color: #fff; }
-  .swap { border: 1px solid ${t.line}; background: ${t.white}; color: ${t.ink}; }
+const Hold = styled.div`
+  display: flex; flex-direction: column; gap: 12px;
+  .ic { font-size: 32px; }
+  h3 { margin: 0; font-size: 20px; }
+  p { margin: 0; font-size: 14px; line-height: 1.5; color: ${t.inkSoft}; }
+  ul { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+  li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; border: 1px solid #f2ddb0; background: #fff8e8; border-radius: 14px; }
+  .name { display: flex; flex-direction: column; font-weight: 700; font-size: 15px; }
+  .name small { font-weight: 500; font-size: 12px; color: #7a4b00; }
+  .sm { width: auto; min-height: 44px; padding: 0 18px; font-size: 14px; }
+`;
+const Alt = styled.div`
+  display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; border: 1px solid ${t.line}; border-radius: 14px;
+  b { font-size: 14px; } span { font-size: 13px; color: ${t.muted}; }
+  .row { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+`;
+const ProNote = styled.p`
+  margin: 4px 0 0 !important; font-size: 13px !important;
+  button { border: 0; background: none; padding: 0; font: inherit; font-weight: 700; color: ${t.accentDeep}; text-decoration: underline; cursor: pointer; }
+`;
+const Pay = styled.div`
+  display: flex; flex-direction: column; gap: 12px;
+  .ic { font-size: 32px; }
+  h3 { margin: 0; font-size: 22px; letter-spacing: -0.01em; }
+  p { margin: 0; font-size: 14px; color: ${t.inkSoft}; }
+  ul { list-style: none; margin: 4px 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+  li { display: flex; gap: 12px; align-items: flex-start; font-size: 14px; }
+  li > span:first-child { font-size: 20px; line-height: 1.2; }
+  li b { display: block; } li small { color: ${t.muted}; font-size: 13px; }
+  .fine { text-align: center; font-size: 12px; color: ${t.muted}; }
 `;
 const Box = styled.div`display: flex; flex-direction: column; gap: 12px; font-size: 14px; p { margin: 0; line-height: 1.5; } .hint { font-size: 12px; color: ${t.muted}; }`;
 const Row = styled.div`display: flex; gap: 8px;`;

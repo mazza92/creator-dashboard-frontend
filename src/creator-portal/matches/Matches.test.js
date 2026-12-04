@@ -159,10 +159,11 @@ test('free creator with every pitch waiting: names them, opens one, or swaps (no
   await screen.findByRole('heading', { name: 'Kosas' });
   fireEvent.click(screen.getAllByRole('button', { name: 'Send email' })[1]);
   const dialog = await screen.findByRole('dialog');
-  expect(await within(dialog).findByText('Rhode and Byoma')).toBeInTheDocument();
+  expect(await within(dialog).findByText('2 pitches are ready to go')).toBeInTheDocument();
+  expect(within(dialog).getAllByText('Written · not sent')).toHaveLength(2);
   expect(within(dialog).queryByText(/\*\*/)).not.toBeInTheDocument();
 
-  fireEvent.click(within(dialog).getAllByRole('button', { name: 'Swap for Kosas' })[1]);
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Swap Byoma for Kosas' }));
   expect(await screen.findByDisplayValue('Idea for 2')).toBeInTheDocument();
   expect(api.post).toHaveBeenCalledWith('/api/polly/pitch/draft', expect.objectContaining({ brand_id: 2, swap_out: 9 }), expect.anything());
 });
@@ -179,8 +180,39 @@ test('Open pitch moves the drawer to the waiting brand', async () => {
   await screen.findByRole('heading', { name: 'Kosas' });
   fireEvent.click(screen.getAllByRole('button', { name: 'Send email' })[1]);
   const dialog = await screen.findByRole('dialog');
-  expect(within(dialog).queryByRole('button', { name: /Swap for/ })).not.toBeInTheDocument();
-  fireEvent.click(await within(dialog).findByRole('button', { name: 'Open pitch' }));
+  expect(await within(dialog).findByText('Your pitch to Rhode is ready to go')).toBeInTheDocument();
+  expect(within(dialog).queryByRole('button', { name: /instead/ })).not.toBeInTheDocument();
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Send it' }));
   expect(await screen.findByRole('dialog', { name: 'Pitch Rhode' })).toBeInTheDocument();
   expect(await screen.findByDisplayValue('Rhode idea')).toBeInTheDocument();
+});
+
+test('the home names unsent pitches, marks their cards and opens them; paywall is a clear card', async () => {
+  const { within } = require('@testing-library/react');
+  api.get.mockImplementation((url) => {
+    if (url === '/api/pr-crm/matches') return Promise.resolve({ data: { success: true, brands: cards, waiting: [{ id: 1, name: 'Rhode' }] } });
+    return Promise.resolve({ data: {} });
+  });
+  api.post.mockImplementation((url, body) => {
+    if (url === '/api/polly/pitch/draft' && body.brand_id === 2) return Promise.resolve({ data: { paywall: true, message: 'Free pitches are used **this month**' } });
+    return Promise.resolve({ data: { pitch: { subject: 'Rhode idea', body: 'Hi Rhode' } } });
+  });
+  render(<Matches />);
+  expect(await screen.findByText('Your pitch to Rhode is written but not sent')).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Send my pitch' })).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Send it now' }));
+  expect(await screen.findByDisplayValue('Rhode idea')).toBeInTheDocument();
+  fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Close' }));
+  fireEvent.click(screen.getAllByRole('button', { name: 'Send email' })[0]);
+  const dialog = await screen.findByRole('dialog', { name: 'Pitch Kosas' });
+  expect(await within(dialog).findByRole('heading', { name: 'Pitch Kosas with Pro' })).toBeInTheDocument();
+  expect(within(dialog).getByRole('button', { name: 'Go Pro · $19/mo' })).toBeInTheDocument();
+});
+
+test('credits held by unsent pitches are not "credits left"', () => {
+  const { heldCredits } = require('../../utils/heldCredits');
+  expect(heldCredits({ remaining: 1, waiting: 1 })).toBe(1);
+  expect(heldCredits({ remaining: 2, waiting: 1 })).toBe(0);
+  expect(heldCredits({ remaining: 0, waiting: 1 })).toBe(0);
+  expect(heldCredits({ is_unlimited: true, waiting: 3 })).toBe(0);
 });
