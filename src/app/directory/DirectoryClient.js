@@ -610,7 +610,7 @@ const Center = styled.div`
   padding: 34px 0;
 `;
 
-// Open PR Applications Featured Section
+// Open creator programs featured section
 const OpenPRSection = styled.section`
   margin: 28px 0 32px;
   padding: 24px;
@@ -822,8 +822,8 @@ const formatCategoryLabel = (category) => categoryLabel(category);
 
 const CONTACT_FILTER_OPTIONS = [
   { value: '', label: 'All brands', icon: null },
-  { value: 'application', label: 'PR application form', icon: LinkOutlined },
-  { value: 'email', label: 'PR email contact', icon: MailOutlined },
+  { value: 'application', label: 'Creator program form', icon: LinkOutlined },
+  { value: 'email', label: 'Creator contact email', icon: MailOutlined },
 ];
 
 // Helper to generate favicon URL from website
@@ -1136,7 +1136,7 @@ export default function DirectoryClient({
             </ContactFilterBar>
           </Filters>
 
-          {/* Open PR Applications - Featured Section */}
+          {/* Open creator programs - featured section */}
           {!search && !category && !initialCountry && openPrBrands.length > 0 && (
             <OpenPRSection>
               <OpenPRHeader>
@@ -1194,7 +1194,7 @@ export default function DirectoryClient({
                 <DiscoveryIcon>🔍</DiscoveryIcon>
                 <DiscoveryTitle>"{search}" not in our directory yet</DiscoveryTitle>
                 <DiscoveryText>
-                  Sign up free to search for any brand's PR contact. We can find emails for brands not in our curated list.
+                  Sign up free to search for any brand's creator contact. We can find emails for brands not in our curated list.
                 </DiscoveryText>
                 <DiscoveryButton
                   as="a"
@@ -1205,7 +1205,7 @@ export default function DirectoryClient({
                   <svg fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
                   </svg>
-                  Sign up to find {search}'s PR contact
+                  Sign up to find {search}'s creator contact
                 </DiscoveryButton>
               </DiscoveryFallback>
             ) : (
@@ -1234,8 +1234,8 @@ export default function DirectoryClient({
                         locked={0}
                         location="directory_unlock"
                         fade={false}
-                        title="Unlock every brand's verified PR contact — free"
-                        body={`A free account shows the PR email or application link for ${
+                        title="Unlock every brand's verified creator contact — free"
+                        body={`A free account shows the creator contact email or creator program link for ${
                           (total || initialTotal) >= 100
                             ? `all ${(total || initialTotal).toLocaleString('en-US')} brands here`
                             : 'every brand here'

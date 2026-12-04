@@ -16,8 +16,8 @@ export default function LifestyleDirectoryClient({ initialBrands, initialTotal }
 
   return (
     <DirectoryClient
-      collectionTitle="Lifestyle Brand PR Application Forms"
-      collectionDescription="Apply directly to lifestyle brand PR lists. Browse PR application forms, response rates, and follower requirements for home, travel, and lifestyle brands — open to micro and nano creators."
+      collectionTitle="Lifestyle Brands Hiring UGC Creators"
+      collectionDescription="Lifestyle brands working with UGC creators: creator programs, verified creator contacts, response rates and follower requirements for home, travel and lifestyle brands."
       initialCategory="Lifestyle"
       initialBrands={initialBrands}
       initialTotal={initialTotal}

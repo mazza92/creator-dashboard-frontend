@@ -14,9 +14,9 @@ function useCountry() {
   return country;
 }
 
-const headline = (country) => `Get brands that ship PR to ${countryLabel(country)}, matched to your niche`;
+const headline = (country) => `Get brands hiring UGC creators in ${countryLabel(country)}, matched to your niche`;
 const BODY =
-  'Free account: a weekly shortlist of brands gifting creators where you live, each with its verified PR contact, plus a pitch Polly drafts for you.';
+  'Free account: a weekly shortlist of brands working with UGC creators where you live, each with its verified creator contact, plus a pitch Polly drafts for you.';
 
 /** End-of-article lead card (server-rendered, so it never shifts the page). */
 export function WeeklyBrandsCard({ ctx, signedIn }) {
@@ -38,7 +38,7 @@ export function WeeklyBrandsCard({ ctx, signedIn }) {
 
   return (
     <EndCard ref={ref} className="nc-weekly-card" aria-labelledby="nc-weekly-title">
-      <Kicker>Weekly PR shortlist</Kicker>
+      <Kicker>Weekly UGC brand shortlist</Kicker>
       <Heading id="nc-weekly-title">{signedIn ? 'Your brand matches are waiting' : headline(country)}</Heading>
       <Text>{signedIn ? 'See this week’s brands that fit your niche and send a pitch with Polly.' : BODY}</Text>
       <SignupButtons ctx={{ ...ctx, country }} location="end_of_article" signedIn={signedIn} />

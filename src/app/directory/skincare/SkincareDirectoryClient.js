@@ -22,8 +22,8 @@ export default function SkincareDirectoryClient() {
 
   return (
     <DirectoryClient
-      collectionTitle="Skincare Brand PR Application Forms"
-      collectionDescription="Access direct PR application forms for skincare and beauty brands. Find requirements, contact information, and brands that send PR to micro-influencers."
+      collectionTitle="Skincare Brands Hiring UGC Creators"
+      collectionDescription="Skincare brands working with UGC creators: creator programs, verified creator contacts and requirements for nano and micro creators."
       initialCategory="Skincare"
     />
   );

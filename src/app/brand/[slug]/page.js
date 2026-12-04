@@ -501,6 +501,8 @@ export default async function BrandPage({ params }) {
   const ugc = ugcFacts(brand);
   const ugcOn = isUgcTest(brand.slug);
   const W = (text) => ugcWording(text, ugcOn);
+  // Labels, CTAs and links speak UGC on every page; only Google-facing copy waits for the Dec 22 test.
+  const L = (text) => ugcWording(text, true);
   const baseFaqs = brandFaqs(brand, { minFollowers, regions, applicationMethod, collab: collabType, avgResponseTime, answer });
   // UGC test pages: UGC questions first, PR wording reframed for creators (see ./ugcTest.js).
   const faqs = !ugcOn ? baseFaqs : [
@@ -1344,7 +1346,7 @@ export default async function BrandPage({ params }) {
               {isAcceptingPR ? (
                 <div className="bp-status-pill bp-status-open">
                   <span className="bp-status-dot"></span>
-                  {W('Accepting PR')}
+                  {L('Accepting PR')}
                 </div>
               ) : null}
               <BrandPitchCta
@@ -1433,7 +1435,7 @@ export default async function BrandPage({ params }) {
                       <div className="bp-fact"><dt>Hero product</dt><dd>{brand.heroProduct}</dd></div>
                     )}
                     {brand.estimatedValue && (
-                      <div className="bp-fact"><dt>{W('Typical PR package value')}</dt><dd>~${brand.estimatedValue}</dd></div>
+                      <div className="bp-fact"><dt>{L('Typical PR package value')}</dt><dd>~${brand.estimatedValue}</dd></div>
                     )}
                     {brand.pricePoint && (
                       <div className="bp-fact"><dt>Average retail price</dt><dd>~${brand.pricePoint}</dd></div>
@@ -1620,7 +1622,7 @@ export default async function BrandPage({ params }) {
                     </div>
                     <div>
                       <div className="bp-cta-brand-name">Contact {brand.name}</div>
-                      <div className="bp-cta-brand-sub">{W('Direct PR team access')}</div>
+                      <div className="bp-cta-brand-sub">{L('Direct PR team access')}</div>
                     </div>
                   </div>
 
@@ -1632,7 +1634,7 @@ export default async function BrandPage({ params }) {
                       </svg>
                     </div>
                     <div className="bp-email-wrap">
-                      <div className="bp-email-label">{W('PR Contact Email')}</div>
+                      <div className="bp-email-label">{L('PR Contact Email')}</div>
                       <div className="bp-email-blurred">pr@{domain || 'brandname'}.com</div>
                     </div>
                     <span className="bp-unlock-badge">Unlock</span>
@@ -1670,7 +1672,7 @@ export default async function BrandPage({ params }) {
                         </svg>
                       </div>
                       <div>
-                        <div className="bp-vp-title">{W('Direct PR team contact')}</div>
+                        <div className="bp-vp-title">{L('Direct PR team contact')}</div>
                         <div className="bp-vp-sub">Not a generic form — real email access</div>
                       </div>
                     </div>
@@ -1779,8 +1781,8 @@ export default async function BrandPage({ params }) {
               {applicationMethod === 'form'
                 ? `Applications go through ${brand.name}'s own creator form, so have your stats, niche and one content idea ready before you open it.`
                 : applicationMethod === 'email'
-                ? W(`The best route is an email pitch to their PR team: keep it to five sentences, attach your media kit and lead with one specific content idea.`)
-                : W(`Unlock the contact details above to reach their PR team directly.`)}
+                ? L(`The best route is an email pitch to their PR team: keep it to five sentences, attach your media kit and lead with one specific content idea.`)
+                : L(`Unlock the contact details above to reach their PR team directly.`)}
             </p>
 
             <h2 style={{ marginTop: '20px' }}>Pitch ideas for {brand.name}</h2>
@@ -1801,13 +1803,13 @@ export default async function BrandPage({ params }) {
             )}
 
             <p style={{ marginTop: '16px' }}>
-              Discover more {categoryLabel ? categoryLabel.toLowerCase() : ''} brands with {ugcOn ? 'open creator programmes' : 'open PR applications'} on the{' '}
+              Discover more {categoryLabel ? categoryLabel.toLowerCase() : ''} brands with open creator programmes on the{' '}
               <a href={categoryDirectoryUrl(brand.category)} style={{ color: '#E11D48', fontWeight: 600, textDecoration: 'none' }}>
                 {categoryLabel || 'brand'} directory
               </a>
               , or browse the full{' '}
               <a href="/directory" style={{ color: '#E11D48', fontWeight: 600, textDecoration: 'none' }}>
-                PR forms directory
+                UGC brand directory
               </a>{' '}
               to find your next collaboration.
             </p>

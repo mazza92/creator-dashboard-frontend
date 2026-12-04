@@ -26,8 +26,8 @@ export default function UKDirectoryClient() {
 
   return (
     <DirectoryClient
-      collectionTitle="UK Brand PR Application Forms"
-      collectionDescription="Access direct PR application forms for UK brands sending PR packages to micro-influencers. Find requirements, contact information, and top British beauty, fashion, and lifestyle brands open to creator partnerships."
+      collectionTitle="UK Brands Hiring UGC Creators"
+      collectionDescription="UK brands working with UGC creators: creator programs and verified creator contacts for British beauty, fashion and lifestyle brands, with requirements and response rates."
       initialCountry="UK"
     />
   );

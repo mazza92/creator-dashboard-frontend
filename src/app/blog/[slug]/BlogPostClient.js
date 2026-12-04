@@ -551,7 +551,7 @@ export default function BlogPostClient({ post, article, topic, author, relatedPo
               </ol>
               {!signedIn ? (
                 <div className="cta">
-                  <b>Find brands that send PR to creators your size</b>
+                  <b>Find brands hiring UGC creators your size</b>
                   <span>Free plan · No follower minimum</span>
                   <a href={signupHref}>Start free</a>
                 </div>

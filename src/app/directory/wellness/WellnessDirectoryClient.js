@@ -16,8 +16,8 @@ export default function WellnessDirectoryClient({ initialBrands, initialTotal })
 
   return (
     <DirectoryClient
-      collectionTitle="Wellness Brand PR Application Forms"
-      collectionDescription="Apply directly to wellness brand PR lists. Browse PR application forms, response rates, and follower requirements for fitness, health, and wellness brands — including options for nano and micro creators."
+      collectionTitle="Wellness Brands Hiring UGC Creators"
+      collectionDescription="Wellness and fitness brands working with UGC creators: creator programs, verified creator contacts, response rates and follower requirements — nano and micro creators welcome."
       initialCategory="Wellness"
       initialBrands={initialBrands}
       initialTotal={initialTotal}

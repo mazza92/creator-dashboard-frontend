@@ -124,7 +124,7 @@ const BlogSeoStyles = createGlobalStyle`
     cursor: pointer;
   }
   .nc-gated .nc-chip::before {
-    content: '\\1F512\\00a0 PR contact';
+    content: '\\1F512\\00a0 Creator contact';
   }
   .nc-gated .nc-chip:hover {
     background: #FFE4E9;

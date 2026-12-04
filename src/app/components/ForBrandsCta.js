@@ -75,7 +75,7 @@ export default function ForBrandsCta() {
         <p className="eyebrow">For brands</p>
         <h2>Find vetted UGC creators for your brand.</h2>
         <p>
-          Gift a PR package, lock shipping, get 5–10 ad-ready videos with 6-month
+          Send creators your product, lock shipping, get 5–10 ad-ready videos with 6-month
           commercial use. First campaign free, then $299/month if you opt in.
         </p>
       </Copy>

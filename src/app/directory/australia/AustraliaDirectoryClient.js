@@ -25,8 +25,8 @@ export default function AustraliaDirectoryClient() {
 
   return (
     <DirectoryClient
-      collectionTitle="Australian Brand PR Application Forms"
-      collectionDescription="Access direct PR application forms for brands sending PR packages to Australia. Find requirements, contact information, and both local Australian brands and international brands shipping to AU."
+      collectionTitle="Australian Brands Hiring UGC Creators"
+      collectionDescription="Brands working with UGC creators in Australia: creator programs and verified creator contacts for local Australian brands and international brands shipping to AU."
       initialCountry="Australia"
     />
   );

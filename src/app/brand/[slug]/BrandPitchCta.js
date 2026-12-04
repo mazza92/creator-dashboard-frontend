@@ -41,8 +41,8 @@ export default function BrandPitchCta({ slug, brandName, similarCount, similarHr
   const onPrimary = (location) => () => trackCtaClick({ location, page, brand: slug });
 
   const similarLabel = similarCount > 1
-    ? `See ${similarCount.toLocaleString('en-US')} similar brands that send PR`
-    : `See similar ${categoryLabel ? `${categoryLabel.toLowerCase()} ` : ''}brands that send PR`;
+    ? `See ${similarCount.toLocaleString('en-US')} similar brands working with UGC creators`
+    : `See similar ${categoryLabel ? `${categoryLabel.toLowerCase()} ` : ''}brands working with UGC creators`;
 
   return (
     <Wrap>

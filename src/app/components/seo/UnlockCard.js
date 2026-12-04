@@ -30,12 +30,12 @@ export default function UnlockCard({ ctx, locked, location = 'unlock_gate', titl
     <Card ref={ref} className="nc-unlock-card" $fade={fade} aria-labelledby={`${location}-title`}>
       <Kicker>
         <LockIcon />
-        {locked > 0 ? `${locked} more brands with locked contacts` : 'Verified PR contacts'}
+        {locked > 0 ? `${locked} more brands with locked contacts` : 'Verified creator contacts'}
       </Kicker>
-      <Title id={`${location}-title`}>{title || 'Unlock the full list with verified PR contacts — free'}</Title>
+      <Title id={`${location}-title`}>{title || 'Unlock the full list with verified creator contacts — free'}</Title>
       <Body>
         {body ||
-          'Create a free account to see the PR email or application link for every brand below, save the ones you like and let Polly draft your pitch.'}
+          'Create a free account to see the creator contact email or creator program link for every brand below, save the ones you like and let Polly draft your pitch.'}
       </Body>
       <SignupButtons ctx={ctx} location={location} />
       <Trust>

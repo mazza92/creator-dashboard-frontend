@@ -16,8 +16,8 @@ export default function FashionDirectoryClient({ initialBrands, initialTotal }) 
 
   return (
     <DirectoryClient
-      collectionTitle="Fashion Brand PR Application Forms"
-      collectionDescription="Apply directly to fashion brand PR lists. Browse PR application forms, response rates, and follower requirements for fashion brands — including options for micro and nano influencers."
+      collectionTitle="Fashion Brands Hiring UGC Creators"
+      collectionDescription="Fashion brands working with UGC creators: creator programs, verified creator contacts, response rates and follower requirements — micro and nano creators welcome."
       initialCategory="Fashion"
       initialBrands={initialBrands}
       initialTotal={initialTotal}

@@ -26,8 +26,8 @@ export default function CanadaDirectoryClient() {
 
   return (
     <DirectoryClient
-      collectionTitle="Canadian Brand PR Application Forms"
-      collectionDescription="Access direct PR application forms for Canadian brands sending PR packages to micro-influencers. Find requirements, contact information, and top Canadian beauty, skincare, and lifestyle brands open to creator partnerships."
+      collectionTitle="Canadian Brands Hiring UGC Creators"
+      collectionDescription="Canadian brands working with UGC creators: creator programs and verified creator contacts for beauty, skincare and lifestyle brands, with requirements and response rates."
       initialCountry="Canada"
     />
   );
