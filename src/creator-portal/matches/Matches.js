@@ -5,6 +5,7 @@ import api from '../../config/api';
 import { creatorTokens as t } from '../../theme/creatorTokens';
 import PitchDrawer from './PitchDrawer';
 import WelcomeFlow from '../WelcomeFlow';
+import { GigSheet, gigTitles, payText } from '../PaidGigs';
 import { startProCheckout } from '../../utils/startProCheckout';
 import { snooze as snoozeGoalPrompt } from '../tracker/GoalModal';
 
@@ -102,6 +103,36 @@ function Logo({ brand }) {
   );
 }
 
+function GigCard({ gig, onOpen }) {
+  const { title, subtitle } = gigTitles(gig);
+  return (
+    <Card>
+      <GigTop>
+        <span className="kicker">💸 Paid UGC gig</span>
+        <span className="pay">{payText(gig)}</span>
+      </GigTop>
+      <CardBody>
+        <Head>
+          <div className="txt">
+            <h2>{gig.locked ? 'A brand is hiring creators' : title}</h2>
+            {!gig.locked && subtitle ? <span>{subtitle}</span> : null}
+          </div>
+        </Head>
+        <Signals>
+          {gig.deliverable ? <li style={{ background: '#e7f6ee', color: '#0b5a47' }}>{gig.deliverable}</li> : null}
+          {gig.location ? <li>{gig.location}</li> : null}
+          {gig.is_match ? <li style={{ background: '#eaf1fb', color: '#1e4e8c' }}>Your niche</li> : null}
+        </Signals>
+        <Actions>
+          <button type="button" className="send" onClick={() => onOpen(gig)}>
+            {gig.locked ? 'Unlock this gig' : gig.already_applied ? 'Applied · view' : 'See the gig'}
+          </button>
+        </Actions>
+      </CardBody>
+    </Card>
+  );
+}
+
 function MatchCard({ card, onPitch, onSave, saving, unsent }) {
   const { brand, posts } = card;
   const signals = unsent ? [{ id: 'unsent', label: 'Written, not sent' }, ...card.signals].slice(0, 3) : card.signals;
@@ -161,6 +192,8 @@ export default function Matches() {
   const [drawer, setDrawer] = useState(null);
   const [welcome, setWelcome] = useState(null);
   const [unsent, setUnsent] = useState([]);
+  const [gigs, setGigs] = useState([]);
+  const [openGig, setOpenGig] = useState(null);
   const askedUnsent = useRef(/[?&]unsent=1/.test(typeof window !== 'undefined' ? window.location.search : ''));
   const req = useRef(0);
 
@@ -207,6 +240,15 @@ export default function Matches() {
   }, []);
 
   useEffect(() => { load(); }, [load]);
+
+  // Paid UGC gigs (same list as the UGC gigs tab) fill "Pays for UGC" next to the brands that pay.
+  useEffect(() => {
+    let live = true;
+    api.get('/api/opportunities/paid-gigs', { params: { view: 'for_you', limit: 12 }, timeout: 30000 })
+      .then(({ data }) => { if (live) setGigs(Array.isArray(data?.gigs) ? data.gigs : []); })
+      .catch(() => {});
+    return () => { live = false; };
+  }, []);
 
   const openBrand = useCallback((b, tab = 'email') => {
     setDrawer({ tab, card: cards.find((c) => c.brand.id === b.id)
@@ -299,17 +341,33 @@ export default function Matches() {
         <Grid aria-busy="true">{Array.from({ length: 6 }).map((_, i) => <Ghost key={i} />)}</Grid>
       ) : error ? (
         <Empty><p>{error}</p><button type="button" onClick={load}>Try again</button></Empty>
-      ) : shown.length ? (
+      ) : shown.length || (filter === 'paid' && gigs.length) ? (
         <Grid>
           {shown.map((c) => (
             <MatchCard key={c.brand.id} card={c} saving={saving === c.brand.id} onSave={onSave}
               unsent={unsent.some((u) => u.id === c.brand.id)}
               onPitch={(card, tab) => setDrawer({ card, tab })} />
           ))}
+          {filter === 'paid' ? gigs.map((g) => (
+            <GigCard key={`gig-${g.id}`} gig={g}
+              onOpen={(gig) => (gig.locked ? startProCheckout('matches_gig') : setOpenGig(gig))} />
+          )) : null}
         </Grid>
       ) : (
-        <Empty><p>{filter === 'saved' ? 'Save brands with the bookmark to keep them here.' : 'No brands match this filter yet.'}</p></Empty>
+        <Empty>
+          <p>{filter === 'saved' ? 'Save brands with the bookmark to keep them here.' : 'Nothing here today. New picks land every morning.'}</p>
+          {filter !== 'all' ? <button type="button" onClick={() => setFilter('all')}>See all picks</button> : null}
+        </Empty>
       )}
+
+      {openGig ? (
+        <GigSheet
+          gig={openGig}
+          onClose={() => setOpenGig(null)}
+          onApplied={(id) => setGigs((prev) => prev.map((g) => (g.id === id ? { ...g, already_applied: true } : g)))}
+          onUpgrade={() => { setOpenGig(null); startProCheckout('matches_gig'); }}
+        />
+      ) : null}
 
       {!loading && !error && hasMore && filter === 'all' ? (
         <More type="button" onClick={loadMore} disabled={loadingMore}>{loadingMore ? 'Loading…' : 'Show more brands'}</More>
@@ -382,6 +440,12 @@ const Tile = styled.div`
     position: absolute; left: 6px; bottom: 6px; font-size: 11px; font-weight: 600; color: #fff;
     background: rgba(0, 0, 0, 0.55); padding: 2px 6px; border-radius: 6px;
   }
+`;
+const GigTop = styled.div`
+  height: 120px; padding: 16px; box-sizing: border-box; display: flex; flex-direction: column; justify-content: space-between;
+  background: #e7f6ee; color: #0b5a47;
+  .kicker { font-size: 12px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; }
+  .pay { font-size: 26px; font-weight: 800; letter-spacing: -0.02em; color: ${t.ink}; }
 `;
 const Hero = styled.div`
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
