@@ -20,7 +20,9 @@ export const FILTERS = [
 
 // Each badge kind has its own look, so a card reads at a glance (Dec 2026: they were all the same beige).
 export const SIGNAL_STYLE = {
-  active: { emoji: '🔥', bg: '#fff1e6', fg: '#9a3412' },
+  hot: { emoji: '🔥', bg: '#fdecea', fg: '#a1221a' },
+  unsent: { emoji: '✉️', bg: '#fff4d6', fg: '#7a4b00' },
+  active: { emoji: '⚡', bg: '#fff1e6', fg: '#9a3412' },
   paid: { emoji: '💸', bg: '#e7f6ee', fg: '#0b5a47' },
   creators: { emoji: '👥', bg: '#eaf1fb', fg: '#1e4e8c' },
   gifting: { emoji: '🎁', bg: '#fcebf2', fg: '#9d174d' },
@@ -100,8 +102,9 @@ function Logo({ brand }) {
   );
 }
 
-function MatchCard({ card, onPitch, onSave, saving }) {
+function MatchCard({ card, onPitch, onSave, saving, unsent }) {
   const { brand, posts } = card;
+  const signals = unsent ? [{ id: 'unsent', label: 'Written, not sent' }, ...card.signals].slice(0, 3) : card.signals;
   return (
     <Card>
       <Strip $n={Math.max(posts.length, 1)}>
@@ -125,9 +128,9 @@ function MatchCard({ card, onPitch, onSave, saving }) {
           </div>
         </Head>
         {card.description ? <Desc>{card.description}</Desc> : null}
-        {card.signals.length ? (
+        {signals.length ? (
           <Signals>
-            {card.signals.map((s) => {
+            {signals.map((s) => {
               const st = SIGNAL_STYLE[s.id] || {};
               return <li key={s.id} style={{ background: st.bg, color: st.fg }}><span aria-hidden="true">{st.emoji}</span>{s.label}</li>;
             })}
@@ -135,7 +138,7 @@ function MatchCard({ card, onPitch, onSave, saving }) {
         ) : null}
         {card.why ? <Why><span aria-hidden="true">✨</span>{card.why}</Why> : (!card.description ? <Why className="plain">{whyLine(card)}</Why> : null)}
         <Actions>
-          <button type="button" className="send" onClick={() => onPitch(card, 'email')}>Send email</button>
+          <button type="button" className="send" onClick={() => onPitch(card, 'email')}>{unsent ? 'Send my pitch' : 'Send email'}</button>
           <button type="button" className="auto" onClick={() => onPitch(card, 'assistant')}>Activate assistant</button>
         </Actions>
       </CardBody>
@@ -157,6 +160,8 @@ export default function Matches() {
   const [saving, setSaving] = useState(null);
   const [drawer, setDrawer] = useState(null);
   const [welcome, setWelcome] = useState(null);
+  const [unsent, setUnsent] = useState([]);
+  const askedUnsent = useRef(/[?&]unsent=1/.test(typeof window !== 'undefined' ? window.location.search : ''));
   const req = useRef(0);
 
   // New creators: the welcome (matches, first pitch, goal, how to start) runs here, on the home it leads to.
@@ -192,6 +197,7 @@ export default function Matches() {
       if (id !== req.current) return;
       if (!data?.success) throw new Error('matches');
       setCards(normalizeCards(data.brands));
+      setUnsent(Array.isArray(data.waiting) ? data.waiting : []);
       setHasMore(Boolean(data.has_more));
     } catch (_) {
       if (id === req.current) setError('Your matches did not load. Try again in a moment.');
@@ -201,6 +207,23 @@ export default function Matches() {
   }, []);
 
   useEffect(() => { load(); }, [load]);
+
+  const openBrand = useCallback((b, tab = 'email') => {
+    setDrawer({ tab, card: cards.find((c) => c.brand.id === b.id)
+      || { brand: { id: b.id, name: b.name, logo_url: b.logo_url }, posts: [], signals: [], why: '', description: '' } });
+  }, [cards]);
+
+  // From the credits pill ("1 pitch ready to send"): open the written pitch straight away.
+  useEffect(() => {
+    if (!askedUnsent.current || !unsent.length) return;
+    askedUnsent.current = false;
+    openBrand(unsent[0]);
+  }, [unsent, openBrand]);
+
+  const afterSend = () => {
+    load();
+    try { window.dispatchEvent(new Event('nc-credits-changed')); } catch (_) { /* ignore */ }
+  };
 
   const loadMore = async () => {
     if (loadingMore) return;
@@ -250,6 +273,22 @@ export default function Matches() {
         </div>
       </Top>
 
+      {unsent.length ? (
+        <Unsent role="status">
+          <span className="ic" aria-hidden="true">✉️</span>
+          <div className="txt">
+            <b>{unsent.length === 1 ? `Your pitch to ${unsent[0].name} is written but not sent` : `${unsent.length} pitches are written but not sent`}</b>
+            <span>{unsent.length === 1 ? 'It holds one of your free pitches until it goes out. Send it, then pick your next brand.'
+              : 'They hold your free pitches until they go out. Send them, then pick your next brands.'}</span>
+          </div>
+          <div className="acts">
+            {unsent.slice(0, 3).map((b) => (
+              <button key={b.id} type="button" onClick={() => openBrand(b)}>{unsent.length === 1 ? 'Send it now' : `Send to ${b.name}`}</button>
+            ))}
+          </div>
+        </Unsent>
+      ) : null}
+
       <Filters role="toolbar" aria-label="Filter matches">
         {FILTERS.map((f) => (
           <button key={f.id} type="button" aria-pressed={filter === f.id} onClick={() => setFilter(f.id)}>{f.label}</button>
@@ -264,6 +303,7 @@ export default function Matches() {
         <Grid>
           {shown.map((c) => (
             <MatchCard key={c.brand.id} card={c} saving={saving === c.brand.id} onSave={onSave}
+              unsent={unsent.some((u) => u.id === c.brand.id)}
               onPitch={(card, tab) => setDrawer({ card, tab })} />
           ))}
         </Grid>
@@ -282,8 +322,7 @@ export default function Matches() {
       {drawer ? (
         <PitchDrawer card={drawer.card} tab={drawer.tab} onTab={(tab) => setDrawer((d) => ({ ...d, tab }))}
           onClose={() => setDrawer(null)} onTargeted={(id) => setTargeted(id, true)}
-          onOpenBrand={(b) => setDrawer({ tab: 'email', card: cards.find((c) => c.brand.id === b.id)
-            || { brand: { id: b.id, name: b.name }, posts: [], signals: [], why: '', description: '' } })} />
+          onOpenBrand={(b) => openBrand(b)} onSent={afterSend} />
       ) : null}
     </Page>
   );
@@ -299,6 +338,19 @@ const Top = styled.div`
   h1 { margin: 0; font-size: 28px; line-height: 1.15; letter-spacing: -0.02em; }
   p { margin: 4px 0 0; color: ${t.muted}; font-size: 14px; }
   @media (max-width: 600px) { h1 { font-size: 23px; } }
+`;
+const Unsent = styled.div`
+  display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-bottom: 16px; padding: 14px 16px;
+  border: 1px solid #f2ddb0; background: #fff8e8; border-radius: 16px;
+  .ic { font-size: 24px; }
+  .txt { flex: 1 1 260px; display: flex; flex-direction: column; gap: 2px; }
+  .txt b { font-size: 15px; }
+  .txt span { font-size: 13px; color: ${t.inkSoft}; }
+  .acts { display: flex; gap: 8px; flex-wrap: wrap; }
+  .acts button {
+    min-height: 44px; padding: 0 16px; border-radius: 12px; border: 0; background: ${t.ink}; color: #fff;
+    font: inherit; font-size: 14px; font-weight: 600; cursor: pointer;
+  }
 `;
 const Filters = styled.div`
   display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 18px;

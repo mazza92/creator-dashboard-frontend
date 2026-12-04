@@ -3,6 +3,7 @@ import styled, { keyframes } from 'styled-components';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { Sparkles, Bell, CalendarDays, Activity, Store, Clapperboard, LayoutGrid } from 'lucide-react';
 import PollyDock from '../creator-portal/matches/PollyDock';
+import { heldCredits } from '../utils/heldCredits';
 import UpgradeModal from '../creator-portal/UpgradeModal';
 import { message, Avatar } from 'antd';
 import { UserOutlined, LogoutOutlined, CheckCircleOutlined, SettingOutlined } from '@ant-design/icons';
@@ -514,6 +515,8 @@ function creditChipCopy(balance) {
   if (balance.is_unlimited) return 'Pro · unlimited';
   const n = Number(balance.remaining);
   if (!Number.isFinite(n)) return 'Credits';
+  const w = heldCredits(balance);
+  if (w) return w === 1 ? '1 pitch ready to send' : `${w} pitches ready to send`;
   if (n <= 0) return 'No credits left';
   return n === 1 ? '1 credit left' : `${n} credits left`;
 }
@@ -646,10 +649,8 @@ const CreatorDashboardLayout = () => {
 
     if (!isLoading) loadCredits();
 
-    const onCredits = (event) => {
-      if (event.detail) setCredits(event.detail);
-      else loadCredits();
-    };
+    // Refetch rather than trust the event: only dashboard-init knows which credits are held by unsent pitches.
+    const onCredits = () => loadCredits();
     window.addEventListener('nc-credits-changed', onCredits);
     return () => window.removeEventListener('nc-credits-changed', onCredits);
   }, [isLoading, location.pathname]);
@@ -804,6 +805,10 @@ const CreatorDashboardLayout = () => {
               }
               if (credits?.is_unlimited) return;
               setShowUserMenu(false);
+              if (heldCredits(credits)) {
+                navigate('/creator/dashboard/matches?unsent=1');
+                return;
+              }
               // Always the upgrade modal (Nov 2026: the waiting-room sheet here felt overwhelming; the waiting room
               // still shows in Polly's chat when free pitches run out).
               setShowUpgrade(true);
