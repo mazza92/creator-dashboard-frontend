@@ -190,7 +190,15 @@ function EmailTab({ card, onOpenBrand, onSent = () => {} }) {
     return <Paywall brandName={brand.name} />;
   }
   if (draft.status === 'locked') {
-    return <Box><p>Your profile is being reviewed. You can pitch as soon as it's approved, usually within a day.</p></Box>;
+    return (
+      <Hold>
+        <span className="ic" aria-hidden="true">🛡️</span>
+        <h3>We're checking your profile</h3>
+        <p>You can pitch {brand.name} as soon as it's approved, usually within a day. Or skip the wait and start today.</p>
+        <Primary type="button" onClick={() => startProCheckout('drawer_skip_wait')}>Skip the wait · $19/mo</Primary>
+        <small className="fine">Pro starts sending today. Cancel anytime.</small>
+      </Hold>
+    );
   }
   if (draft.status === 'cold' || draft.status === 'note' || draft.status === 'error') {
     return (
@@ -442,6 +450,7 @@ const Hold = styled.div`
   .name { display: flex; flex-direction: column; font-weight: 700; font-size: 15px; }
   .name small { font-weight: 500; font-size: 12px; color: #7a4b00; }
   .sm { width: auto; min-height: 44px; padding: 0 18px; font-size: 14px; }
+  .fine { text-align: center; font-size: 12px; color: ${t.muted}; }
 `;
 const Alt = styled.div`
   display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; border: 1px solid ${t.line}; border-radius: 14px;
