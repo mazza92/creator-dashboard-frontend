@@ -52,7 +52,7 @@ export default function PollyDock({ hidden = false }) {
           </Head>
           <Body>
             <Suspense fallback={<Loading>Opening Polly…</Loading>}>
-              <Polly />
+              <Polly docked />
             </Suspense>
           </Body>
         </Panel>

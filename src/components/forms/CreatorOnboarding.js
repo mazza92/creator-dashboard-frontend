@@ -1282,15 +1282,15 @@ export default function CreatorOnboarding() {
       return;
     }
 
-    const defaultPath = '/creator/dashboard/for-you';
+    const defaultPath = '/creator/dashboard/matches';
     const baseRedirect = res?.data?.redirect || defaultPath;
     try {
       const urlObj = new URL(baseRedirect, window.location.origin);
-      urlObj.pathname = '/creator/dashboard/for-you';
+      urlObj.pathname = '/creator/dashboard/matches';
       urlObj.searchParams.set('onboarding', 'complete');
       navigate(urlObj.pathname + urlObj.search + urlObj.hash, { replace: true });
     } catch (e) {
-      navigate('/creator/dashboard/for-you?onboarding=complete', { replace: true });
+      navigate('/creator/dashboard/matches?onboarding=complete', { replace: true });
     }
   };
 

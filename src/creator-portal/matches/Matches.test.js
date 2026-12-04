@@ -6,6 +6,11 @@ import { assistantMode } from './PitchDrawer';
 
 jest.mock('../../config/api', () => ({ __esModule: true, default: { get: jest.fn(), post: jest.fn(), delete: jest.fn() } }));
 jest.mock('../../utils/startProCheckout', () => ({ startProCheckout: jest.fn() }));
+jest.mock('../WelcomeFlow', () => (p) => (
+  <div role="region" aria-label="Welcome">
+    <button type="button" onClick={() => p.onClose('manual')}>Explore my brands</button>
+  </div>
+));
 
 const cards = [
   { brand: { id: 1, name: 'Rhode', category: 'skincare', creators_30d: 4, has_email: true },
@@ -117,4 +122,23 @@ test('Make it yours: picking a tone rewrites the pitch with that tone, no new dr
   expect(api.post).toHaveBeenLastCalledWith('/api/polly/pitch/draft',
     expect.objectContaining({ brand_id: 1, tone: 'playful', angle: 'idea_first' }), expect.anything());
   expect(within(dialog).getByRole('button', { name: '😄 Playful' })).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('new creators get the welcome on the home, the goal prompt waits, and closing it records the choice', async () => {
+  const events = [];
+  const onReady = (e) => events.push(e.detail);
+  window.addEventListener('nc-home-ready', onReady);
+  api.get.mockImplementation((url) => {
+    if (url === '/api/polly/first-run') return Promise.resolve({ data: { success: true, first_run: { brands: [{ brand_id: 1 }] } } });
+    if (url === '/api/pr-crm/matches') return Promise.resolve({ data: { success: true, brands: cards } });
+    return Promise.resolve({ data: {} });
+  });
+  render(<Matches />);
+  expect(await screen.findByRole('region', { name: 'Welcome' })).toBeInTheDocument();
+  expect(events).toEqual([{ welcome: true }]);
+  fireEvent.click(screen.getByRole('button', { name: 'Explore my brands' }));
+  await waitFor(() => expect(screen.queryByRole('region', { name: 'Welcome' })).not.toBeInTheDocument());
+  expect(api.post).toHaveBeenCalledWith('/api/polly/first-run', { choice: 'manual' });
+  expect(await screen.findByRole('heading', { name: 'Rhode' })).toBeInTheDocument();
+  window.removeEventListener('nc-home-ready', onReady);
 });

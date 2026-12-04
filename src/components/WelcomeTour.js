@@ -1240,7 +1240,7 @@ export default function WelcomeTour({ onComplete, onSkip }) {
       if (onComplete) {
         onComplete();
       } else {
-        navigate('/creator/dashboard/for-you');
+        navigate('/creator/dashboard/matches');
       }
     }
   }, [currentStep, onComplete, navigate]);
@@ -1257,7 +1257,7 @@ export default function WelcomeTour({ onComplete, onSkip }) {
       if (onSkip) {
         onSkip();
       } else {
-        navigate('/creator/dashboard/for-you');
+        navigate('/creator/dashboard/matches');
       }
     }
   }, [onSkip, navigate]);

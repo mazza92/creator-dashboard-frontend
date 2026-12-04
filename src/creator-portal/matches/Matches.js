@@ -4,6 +4,9 @@ import { Bookmark, Play } from 'lucide-react';
 import api from '../../config/api';
 import { creatorTokens as t } from '../../theme/creatorTokens';
 import PitchDrawer from './PitchDrawer';
+import WelcomeFlow from '../WelcomeFlow';
+import { startProCheckout } from '../../utils/startProCheckout';
+import { snooze as snoozeGoalPrompt } from '../tracker/GoalModal';
 
 const PAGE = 12;
 
@@ -153,7 +156,32 @@ export default function Matches() {
   const [filter, setFilter] = useState('all');
   const [saving, setSaving] = useState(null);
   const [drawer, setDrawer] = useState(null);
+  const [welcome, setWelcome] = useState(null);
   const req = useRef(0);
+
+  // New creators: the welcome (matches, first pitch, goal, how to start) runs here, on the home it leads to.
+  useEffect(() => {
+    let live = true;
+    const ready = (isWelcome) => {
+      try { window.__ncHomeReady = isWelcome ? 'welcome' : 'ready'; } catch (_) { /* ignore */ }
+      try { window.dispatchEvent(new CustomEvent('nc-home-ready', { detail: { welcome: isWelcome } })); } catch (_) { /* ignore */ }
+    };
+    api.get('/api/polly/first-run', { timeout: 30000 })
+      .then(({ data }) => {
+        if (!live) return;
+        const fr = data?.first_run || null;
+        if (fr) { snoozeGoalPrompt(); setWelcome(fr); }
+        ready(Boolean(fr));
+      })
+      .catch(() => { if (live) ready(false); });
+    return () => { live = false; };
+  }, []);
+
+  const closeWelcome = (choice) => {
+    setWelcome(null);
+    api.post('/api/polly/first-run', { choice: choice || 'manual' }).catch(() => {});
+    load();
+  };
 
   const load = useCallback(async () => {
     const id = ++req.current;
@@ -245,6 +273,10 @@ export default function Matches() {
 
       {!loading && !error && hasMore && filter === 'all' ? (
         <More type="button" onClick={loadMore} disabled={loadingMore}>{loadingMore ? 'Loading…' : 'Show more brands'}</More>
+      ) : null}
+
+      {welcome ? (
+        <WelcomeFlow data={welcome} onTrial={(source) => startProCheckout(source)} onClose={closeWelcome} />
       ) : null}
 
       {drawer ? (

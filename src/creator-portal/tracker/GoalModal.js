@@ -1,9 +1,10 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { useLocation } from 'react-router-dom';
 import { createPortal } from 'react-dom';
 import styled, { keyframes } from 'styled-components';
 import { creatorTokens as t } from '../../theme/creatorTokens';
 import GoalSetup, { useGoalSuggestion } from './GoalSetup';
+import { openPolly } from '../matches/PollyDock';
 
 // One goal modal for the whole dashboard: "Edit goal" on the Tracker, and the prompt every creator without a
 // goal sees when they open the dashboard (free and Pro), so all active creators get a goal.
@@ -20,7 +21,7 @@ function snoozedToday() {
   try { return localStorage.getItem(SNOOZE_KEY) === today(); } catch (_) { return false; }
 }
 
-function snooze() {
+export function snooze() {
   try { localStorage.setItem(SNOOZE_KEY, today()); } catch (_) { /* ignore */ }
 }
 
@@ -48,17 +49,36 @@ export default function GoalModal({ onClose, onSaved, suggestion, title, intro, 
 }
 
 // Dashboard-wide prompt: shows once a day to any creator without a goal until they set one.
+const HOME_PATH = '/creator/dashboard/matches';
+
+function homeReadyState() {
+  try { return window.__ncHomeReady || ''; } catch (_) { return ''; }
+}
+
 export function GoalPrompt({ pathname = '' }) {
   const blocked = snoozedToday() || SKIP_PATHS.some((p) => pathname.startsWith(p));
   const [enabled] = useState(!blocked);
   const { data } = useGoalSuggestion(enabled);
   const [open, setOpen] = useState(false);
 
+  // On the matches home, wait until it knows whether the welcome is showing: the welcome has its own goal step,
+  // so the creator is never asked twice on their first day (Dec 2026).
+  const [homeOk, setHomeOk] = useState(() => !pathname.startsWith(HOME_PATH) || homeReadyState() === 'ready');
   useEffect(() => {
-    if (!enabled || !data || data.current) return undefined;
-    const id = setTimeout(() => setOpen(true), 900); // let the page paint first
+    if (homeOk) return undefined;
+    const onReady = (e) => {
+      if (e?.detail?.welcome) snooze();
+      else setHomeOk(true);
+    };
+    window.addEventListener('nc-home-ready', onReady);
+    return () => window.removeEventListener('nc-home-ready', onReady);
+  }, [homeOk]);
+
+  useEffect(() => {
+    if (!enabled || !homeOk || !data || data.current) return undefined;
+    const id = setTimeout(() => { if (!snoozedToday()) setOpen(true); }, 900); // let the page paint first
     return () => clearTimeout(id);
-  }, [enabled, data]);
+  }, [enabled, homeOk, data]);
 
   const close = useCallback(() => { snooze(); setOpen(false); }, []);
   if (!open) return null;
@@ -128,17 +148,17 @@ const POLLY_PATH = '/creator/dashboard/for-you';
 // When a saved goal comes with Polly's plan in chat, show it where creators already are: Polly.
 // (The Tracker stays put: it refreshes in place.)
 export function GoalPlanHandoff() {
-  const navigate = useNavigate();
   const location = useLocation();
   useEffect(() => {
     const onSaved = (e) => {
       if (!e?.detail?.posted_plan) return;
       if (location.pathname.startsWith('/creator/dashboard/tracker')) return;
-      if (!location.pathname.startsWith(POLLY_PATH)) navigate(POLLY_PATH);
+      // Polly is a side chat now: the plan opens there, the creator stays on their page.
+      if (!location.pathname.startsWith(POLLY_PATH)) openPolly();
       setTimeout(() => { try { window.dispatchEvent(new Event('nc-polly-reload')); } catch (_) { /* ignore */ } }, 400);
     };
     window.addEventListener('nc-goal-saved', onSaved);
     return () => window.removeEventListener('nc-goal-saved', onSaved);
-  }, [navigate, location.pathname]);
+  }, [location.pathname]);
   return null;
 }

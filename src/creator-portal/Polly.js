@@ -1538,7 +1538,7 @@ function KitMessage({ msg, onOpen, stream = false }) {
   );
 }
 
-export default function Polly() {
+export default function Polly({ docked = false } = {}) {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const { user, loading: userLoading } = useContext(UserContext) || {};
@@ -1720,7 +1720,8 @@ export default function Polly() {
         if (Array.isArray(res.data.starters) && res.data.starters.length) {
           setStarters(normalizeStarters(res.data.starters));
         }
-        setFirstRun(res.data.first_run || null);
+        // Docked (side chat): the welcome runs on the matches home, never squeezed into the panel.
+        setFirstRun(docked ? null : (res.data.first_run || null));
         setChatLocked(Boolean(res.data.chat_locked));
         if (res.data.first_run?.start_choice === 'matches_first') {
           matchesFirstRef.current = true;
@@ -2315,7 +2316,7 @@ export default function Polly() {
   // Pro and trial creators set niches and everything else in Autopilot setup, then get Polly's recap: no niche
   // welcome and no free "3 matched brands, you send them" opener for them (Nov 2026).
   const paidCreator = Boolean(credits?.is_unlimited || autopilot.state?.is_pro);
-  const welcomeMode = firstVisit && !firstRun && !paidCreator && Boolean(pitchFacts.facts?.needs_confirm);
+  const welcomeMode = !docked && firstVisit && !firstRun && !paidCreator && Boolean(pitchFacts.facts?.needs_confirm);
 
   // Pro setup journey: right after checkout or Gmail, and once a session for Pro creators who haven't finished
   // it (pre-filled, resumes where they left off). Free creators never see it.
