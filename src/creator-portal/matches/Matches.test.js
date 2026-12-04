@@ -142,3 +142,45 @@ test('new creators get the welcome on the home, the goal prompt waits, and closi
   expect(await screen.findByRole('heading', { name: 'Rhode' })).toBeInTheDocument();
   window.removeEventListener('nc-home-ready', onReady);
 });
+
+test('free creator with every pitch waiting: names them, opens one, or swaps (no raw markdown)', async () => {
+  const { within } = require('@testing-library/react');
+  api.post.mockImplementation((url, body) => {
+    if (url === '/api/polly/pitch/draft' && body.brand_id === 2 && !body.swap_out) {
+      return Promise.resolve({ data: { success: true, message: 'You have **2 pitches** written and waiting.',
+        waiting: { brands: [{ id: 1, name: 'Rhode' }, { id: 9, name: 'Byoma' }], can_swap: true } } });
+    }
+    if (url === '/api/polly/pitch/draft') {
+      return Promise.resolve({ data: { pitch: { subject: `Idea for ${body.brand_id}`, body: 'Hi team' }, gmail_connected: false } });
+    }
+    return Promise.resolve({ data: { success: true } });
+  });
+  render(<Matches />);
+  await screen.findByRole('heading', { name: 'Kosas' });
+  fireEvent.click(screen.getAllByRole('button', { name: 'Send email' })[1]);
+  const dialog = await screen.findByRole('dialog');
+  expect(await within(dialog).findByText('Rhode and Byoma')).toBeInTheDocument();
+  expect(within(dialog).queryByText(/\*\*/)).not.toBeInTheDocument();
+
+  fireEvent.click(within(dialog).getAllByRole('button', { name: 'Swap for Kosas' })[1]);
+  expect(await screen.findByDisplayValue('Idea for 2')).toBeInTheDocument();
+  expect(api.post).toHaveBeenCalledWith('/api/polly/pitch/draft', expect.objectContaining({ brand_id: 2, swap_out: 9 }), expect.anything());
+});
+
+test('Open pitch moves the drawer to the waiting brand', async () => {
+  const { within } = require('@testing-library/react');
+  api.post.mockImplementation((url, body) => {
+    if (url === '/api/polly/pitch/draft' && body.brand_id === 2) {
+      return Promise.resolve({ data: { waiting: { brands: [{ id: 1, name: 'Rhode' }], can_swap: false } } });
+    }
+    return Promise.resolve({ data: { pitch: { subject: 'Rhode idea', body: 'Hi Rhode' } } });
+  });
+  render(<Matches />);
+  await screen.findByRole('heading', { name: 'Kosas' });
+  fireEvent.click(screen.getAllByRole('button', { name: 'Send email' })[1]);
+  const dialog = await screen.findByRole('dialog');
+  expect(within(dialog).queryByRole('button', { name: /Swap for/ })).not.toBeInTheDocument();
+  fireEvent.click(await within(dialog).findByRole('button', { name: 'Open pitch' }));
+  expect(await screen.findByRole('dialog', { name: 'Pitch Rhode' })).toBeInTheDocument();
+  expect(await screen.findByDisplayValue('Rhode idea')).toBeInTheDocument();
+});

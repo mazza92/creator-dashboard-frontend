@@ -27,7 +27,12 @@ function emitCredits(balance) {
   try { window.dispatchEvent(new CustomEvent('nc-credits-changed', { detail: balance })); } catch (_) { /* ignore */ }
 }
 
-function EmailTab({ card }) {
+/** Polly's messages can carry **bold**: show it as bold, never the asterisks. */
+export function Md({ text }) {
+  return String(text || '').split(/\*\*(.+?)\*\*/g).map((part, i) => (i % 2 ? <b key={i}>{part}</b> : part));
+}
+
+function EmailTab({ card, onOpenBrand }) {
   const brand = card.brand;
   const [draft, setDraft] = useState({ status: 'writing' });
   const [subject, setSubject] = useState('');
@@ -38,19 +43,20 @@ function EmailTab({ card }) {
   const [rewriting, setRewriting] = useState(false);
   const started = useRef(false);
 
-  const write = useCallback(async ({ confirmCold = false, tone, angle } = {}) => {
+  const write = useCallback(async ({ confirmCold = false, tone, angle, swapOut } = {}) => {
     const restyle = Boolean(tone || angle);
     if (restyle) setRewriting(true); else setDraft({ status: 'writing' });
     setError('');
     try {
       const { data } = await api.post('/api/polly/pitch/draft', {
         brand_id: brand.id, sample_posts: [], confirm_cold: confirmCold, source: 'matches',
-        ...(tone ? { tone } : {}), ...(angle ? { angle } : {}),
+        ...(tone ? { tone } : {}), ...(angle ? { angle } : {}), ...(swapOut ? { swap_out: swapOut } : {}),
       }, { timeout: 60000 });
       if (data.style) setStyle(data.style);
       if (data.balance) emitCredits(data.balance);
       if (data.verification_locked) return setDraft({ status: 'locked' });
       if (data.paywall) return setDraft({ status: 'paywall', message: data.message || '' });
+      if (data.waiting) return setDraft({ status: 'waiting', waiting: data.waiting });
       if (data.pitch) {
         setSubject(data.pitch.subject || '');
         setBody(data.pitch.body || '');
@@ -123,8 +129,37 @@ function EmailTab({ card }) {
   if (draft.status === 'paywall') {
     return (
       <Box>
-        <p>{draft.message || "You've used your free pitches. Go Pro to keep pitching brands like this one."}</p>
+        <p>{draft.message ? <Md text={draft.message} /> : "You've used your free pitches. Go Pro to keep pitching brands like this one."}</p>
         <Primary type="button" onClick={() => startProCheckout('matches_pitch')}>Go Pro</Primary>
+      </Box>
+    );
+  }
+  if (draft.status === 'waiting') {
+    const list = draft.waiting.brands || [];
+    const names = list.map((b) => b.name);
+    const named = names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : names[0];
+    return (
+      <Box>
+        <p>
+          {names.length
+            ? <>Your free pitches are already written for <b>{named}</b>. Send those first: a pitch only counts when it goes out.</>
+            : <>Your free pitches are written and waiting to go out. Send those first.</>}
+        </p>
+        <Waiting>
+          {list.map((b) => (
+            <li key={b.id}>
+              <span>{b.name}</span>
+              <span className="acts">
+                <button type="button" className="open" onClick={() => onOpenBrand(b)}>Open pitch</button>
+                {draft.waiting.can_swap ? (
+                  <button type="button" className="swap" onClick={() => write({ swapOut: b.id })}>Swap for {brand.name}</button>
+                ) : null}
+              </span>
+            </li>
+          ))}
+        </Waiting>
+        {draft.waiting.can_swap ? <small className="hint">Swapping drops that pitch and writes {brand.name} instead. One free swap a month.</small> : null}
+        <Ghost type="button" onClick={() => startProCheckout('matches_waiting')}>Go Pro to pitch every brand</Ghost>
       </Box>
     );
   }
@@ -134,7 +169,7 @@ function EmailTab({ card }) {
   if (draft.status === 'cold' || draft.status === 'note' || draft.status === 'error') {
     return (
       <Box>
-        <p>{draft.message}</p>
+        <p><Md text={draft.message} /></p>
         <Row>
           {draft.status === 'cold' ? <Primary type="button" onClick={() => write({ confirmCold: true })}>Write it anyway</Primary> : null}
           {draft.status === 'error' ? <Primary type="button" onClick={() => write()}>Try again</Primary> : null}
@@ -278,7 +313,7 @@ function AssistantTab({ card, onTargeted, onClose }) {
 }
 
 /** Right-hand drawer from a brand card: write one email now, or hand the brand to the assistant. */
-export default function PitchDrawer({ card, tab = 'email', onTab, onClose, onTargeted = () => {} }) {
+export default function PitchDrawer({ card, tab = 'email', onTab, onClose, onTargeted = () => {}, onOpenBrand = () => {} }) {
   const brand = card.brand;
   useEffect(() => {
     const esc = (e) => { if (e.key === 'Escape') onClose(); };
@@ -305,7 +340,7 @@ export default function PitchDrawer({ card, tab = 'email', onTab, onClose, onTar
           {why ? <WhyNow><b>Why this brand</b><span>{why}</span></WhyNow> : null}
           {tab === 'assistant'
             ? <AssistantTab card={card} onTargeted={onTargeted} onClose={onClose} />
-            : <EmailTab card={card} />}
+            : <EmailTab key={brand.id} card={card} onOpenBrand={onOpenBrand} />}
         </Scroll>
       </Panel>
     </Backdrop>
@@ -372,7 +407,18 @@ const Style = styled.div`
   .chips button:disabled { cursor: default; opacity: 0.7; }
   &[aria-busy='true'] ~ textarea { opacity: 0.5; }
 `;
-const Box = styled.div`display: flex; flex-direction: column; gap: 12px; font-size: 14px; p { margin: 0; line-height: 1.5; }`;
+const Waiting = styled.ul`
+  list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px;
+  li {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+    padding: 10px 12px; border: 1px solid ${t.line}; border-radius: 12px; font-weight: 600;
+  }
+  .acts { display: flex; gap: 6px; flex-wrap: wrap; }
+  button { min-height: 40px; padding: 0 12px; border-radius: 10px; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+  .open { border: 0; background: ${t.ink}; color: #fff; }
+  .swap { border: 1px solid ${t.line}; background: ${t.white}; color: ${t.ink}; }
+`;
+const Box = styled.div`display: flex; flex-direction: column; gap: 12px; font-size: 14px; p { margin: 0; line-height: 1.5; } .hint { font-size: 12px; color: ${t.muted}; }`;
 const Row = styled.div`display: flex; gap: 8px;`;
 const Form = styled.div`
   display: flex; flex-direction: column; gap: 6px;
