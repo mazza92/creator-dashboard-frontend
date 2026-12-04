@@ -6,6 +6,11 @@ import { assistantMode } from './PitchDrawer';
 
 jest.mock('../../config/api', () => ({ __esModule: true, default: { get: jest.fn(), post: jest.fn(), delete: jest.fn() } }));
 jest.mock('../../utils/startProCheckout', () => ({ startProCheckout: jest.fn() }));
+jest.mock('../PaidGigs', () => ({
+  GigSheet: (p) => <div role="dialog" aria-label="Gig">{p.gig.title}</div>,
+  gigTitles: (g) => ({ title: g.title, subtitle: g.brand }),
+  payText: (g) => `USD ${g.pay}`,
+}));
 jest.mock('../WelcomeFlow', () => (p) => (
   <div role="region" aria-label="Welcome">
     <button type="button" onClick={() => p.onClose('manual')}>Explore my brands</button>
@@ -215,4 +220,24 @@ test('credits held by unsent pitches are not "credits left"', () => {
   expect(heldCredits({ remaining: 2, waiting: 1 })).toBe(0);
   expect(heldCredits({ remaining: 0, waiting: 1 })).toBe(0);
   expect(heldCredits({ is_unlimited: true, waiting: 3 })).toBe(0);
+});
+
+test('Pays for UGC also lists paid UGC gigs; empty filters point back to all picks', async () => {
+  api.get.mockImplementation((url) => {
+    if (url === '/api/pr-crm/matches') return Promise.resolve({ data: { success: true, brands: cards } });
+    if (url === '/api/opportunities/paid-gigs') return Promise.resolve({ data: { gigs: [{ id: 7, title: '3 TikToks for Glossier', brand: 'Glossier', pay: 300 }] } });
+    return Promise.resolve({ data: {} });
+  });
+  render(<Matches />);
+  await screen.findByRole('heading', { name: 'Rhode' });
+  expect(screen.queryByText('3 TikToks for Glossier')).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Pays for UGC' }));
+  expect(await screen.findByRole('heading', { name: '3 TikToks for Glossier' })).toBeInTheDocument();
+  expect(screen.getByText('USD 300')).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'See the gig' }));
+  expect(screen.getByRole('dialog', { name: 'Gig' })).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Gifting now' }));
+  expect(await screen.findByRole('button', { name: 'See all picks' })).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'See all picks' }));
+  expect(screen.getByRole('heading', { name: 'Rhode' })).toBeInTheDocument();
 });

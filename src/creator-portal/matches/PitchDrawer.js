@@ -228,7 +228,6 @@ function EmailTab({ card, onOpenBrand, onSent = () => {} }) {
       <input id="pd-subject" value={subject} onChange={(e) => setSubject(e.target.value)} />
       <div className="lbl"><label htmlFor="pd-body">Email</label><span>Written by Polly</span></div>
       <textarea id="pd-body" rows={9} value={body} onChange={(e) => setBody(e.target.value)} />
-      <Link type="button" onClick={() => openPolly()}>Ask Polly to change it</Link>
       {error ? <Err role="alert">{error}</Err> : null}
       <Foot>
         {draft.gmail ? (
@@ -297,6 +296,12 @@ function AssistantTab({ card, onTargeted, onClose }) {
       <Badge><i className="pulse" aria-hidden="true" />Runs every morning</Badge>
       <h3>Your outreach,<br />on autopilot.</h3>
       <p className="sub">You create. It finds, pitches and follows up. You step in when a brand replies.</p>
+      <Foot className="top">
+        {doneMsg ? <Success role="status">✅ {doneMsg}</Success> : (
+          <AutoBtn type="button" onClick={start} disabled={busy || mode === 'loading'}>{busy ? 'Starting…' : cta}</AutoBtn>
+        )}
+        <small>{mode === 'upgrade' ? 'Part of Pro. Cancel any time.' : `Starts with ${brand.name}, then brands like it.`}</small>
+      </Foot>
 
       <Progress aria-label={`Today's run, step ${active + 1} of ${STEPS.length}`}>
         <div className="row"><span>Today's run</span><span>Step {active + 1} of {STEPS.length}</span></div>
@@ -328,12 +333,6 @@ function AssistantTab({ card, onTargeted, onClose }) {
         <Link type="button" onClick={() => { onClose(); openPolly({ autopilot: true }); }}>Adjust</Link>
       </p>
 
-      <Foot>
-        {doneMsg ? <Success role="status">✅ {doneMsg}</Success> : (
-          <AutoBtn type="button" onClick={start} disabled={busy || mode === 'loading'}>{busy ? 'Starting…' : cta}</AutoBtn>
-        )}
-        <small>{mode === 'upgrade' ? 'Part of Pro. Cancel any time.' : `Starts with ${brand.name}, then brands like it.`}</small>
-      </Foot>
     </Auto>
   );
 }
@@ -482,6 +481,7 @@ const Link = styled.button`
 const Err = styled.p`margin: 4px 0 0; color: #b42318; font-size: 13px;`;
 const Foot = styled.div`
   display: flex; flex-direction: column; gap: 8px; margin-top: 12px;
+  &.top { margin-top: 0; }
   small { text-align: center; font-size: 12px; color: ${t.muted}; }
 `;
 const Primary = styled.button`

@@ -826,6 +826,8 @@ const CreatorDashboardLayout = () => {
               <span className="mini">
                 {credits?.is_unlimited
                   ? (credits?.trial_days_left ? `Trial · ${credits.trial_days_left}d` : 'Pro')
+                  : heldCredits(credits)
+                    ? `${heldCredits(credits)} to send`
                   : Number.isFinite(Number(credits?.remaining))
                     ? Number(credits.remaining) <= 0
                       ? '0 left'
