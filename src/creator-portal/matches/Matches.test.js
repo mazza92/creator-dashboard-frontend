@@ -23,9 +23,16 @@ beforeEach(() => {
     if (url === '/api/polly/autopilot/status') return Promise.resolve({ data: { is_pro: false } });
     return Promise.resolve({ data: {} });
   });
-  api.post.mockImplementation((url) => {
+  api.post.mockImplementation(function mockPost(url) {
     if (url === '/api/polly/pitch/draft') {
-      return Promise.resolve({ data: { pitch: { subject: 'UGC idea for Rhode', body: 'Hi Rhode team', email: 'm@rhode.co' }, gmail_connected: true } });
+      const body = JSON.stringify(arguments[1] || {});
+      return Promise.resolve({ data: {
+        pitch: { subject: 'UGC idea for Rhode', body: body.includes('playful') ? 'Fair warning, Rhode team' : 'Hi Rhode team', email: 'm@rhode.co' },
+        gmail_connected: true,
+        style: { tone: body.includes('playful') ? 'playful' : 'brief', angle: 'idea_first',
+          tones: [{ id: 'brief', label: 'Brief & direct', emoji: '✂️' }, { id: 'playful', label: 'Playful', emoji: '😄' }],
+          angles: [{ id: 'idea_first', label: 'Lead with my idea', emoji: '💡' }, { id: 'fan_first', label: 'Why it fits me', emoji: '💛' }] },
+      } });
     }
     return Promise.resolve({ data: { success: true } });
   });
@@ -86,4 +93,17 @@ test('filter chips narrow the grid', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Pays for UGC' }));
   expect(screen.queryByRole('heading', { name: 'Kosas' })).not.toBeInTheDocument();
   expect(screen.getByRole('heading', { name: 'Rhode' })).toBeInTheDocument();
+});
+
+test('Make it yours: picking a tone rewrites the pitch with that tone, no new draft screen', async () => {
+  const { within } = require('@testing-library/react');
+  render(<Matches />);
+  fireEvent.click((await screen.findAllByRole('button', { name: 'Send email' }))[0]);
+  const dialog = await screen.findByRole('dialog');
+  expect(await within(dialog).findByRole('button', { name: '✂️ Brief & direct' })).toHaveAttribute('aria-pressed', 'true');
+  fireEvent.click(within(dialog).getByRole('button', { name: '😄 Playful' }));
+  expect(await screen.findByDisplayValue('Fair warning, Rhode team')).toBeInTheDocument();
+  expect(api.post).toHaveBeenLastCalledWith('/api/polly/pitch/draft',
+    expect.objectContaining({ brand_id: 1, tone: 'playful', angle: 'idea_first' }), expect.anything());
+  expect(within(dialog).getByRole('button', { name: '😄 Playful' })).toHaveAttribute('aria-pressed', 'true');
 });

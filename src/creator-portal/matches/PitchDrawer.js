@@ -34,15 +34,20 @@ function EmailTab({ card }) {
   const [body, setBody] = useState('');
   const [sending, setSending] = useState(false);
   const [error, setError] = useState('');
+  const [style, setStyle] = useState(null);
+  const [rewriting, setRewriting] = useState(false);
   const started = useRef(false);
 
-  const write = useCallback(async ({ confirmCold = false } = {}) => {
-    setDraft({ status: 'writing' });
+  const write = useCallback(async ({ confirmCold = false, tone, angle } = {}) => {
+    const restyle = Boolean(tone || angle);
+    if (restyle) setRewriting(true); else setDraft({ status: 'writing' });
     setError('');
     try {
       const { data } = await api.post('/api/polly/pitch/draft', {
         brand_id: brand.id, sample_posts: [], confirm_cold: confirmCold, source: 'matches',
+        ...(tone ? { tone } : {}), ...(angle ? { angle } : {}),
       }, { timeout: 60000 });
+      if (data.style) setStyle(data.style);
       if (data.balance) emitCredits(data.balance);
       if (data.verification_locked) return setDraft({ status: 'locked' });
       if (data.paywall) return setDraft({ status: 'paywall', message: data.message || '' });
@@ -53,9 +58,22 @@ function EmailTab({ card }) {
       }
       return setDraft({ status: data.cold ? 'cold' : 'note', message: data.message || 'Polly could not write this pitch.' });
     } catch (err) {
+      if (restyle) {
+        setError('Polly could not rewrite it. Your pitch is unchanged.');
+        return undefined;
+      }
       return setDraft({ status: 'error', message: err.response?.data?.error || 'Could not write the pitch. Try again.' });
+    } finally {
+      setRewriting(false);
     }
   }, [brand.id]);
+
+  const restyle = (patch) => {
+    if (rewriting || !style) return;
+    const next = { tone: style.tone, angle: style.angle, ...patch };
+    setStyle((st) => ({ ...st, ...patch }));
+    write(next);
+  };
 
   useEffect(() => {
     if (started.current) return;
@@ -126,6 +144,25 @@ function EmailTab({ card }) {
   }
   return (
     <Form>
+      {style ? (
+        <Style aria-busy={rewriting}>
+          <div className="head"><b>Make it yours</b>{rewriting ? <span><Spinner aria-hidden="true" />Rewriting…</span> : <span>Same styles as your assistant</span>}</div>
+          <span className="k" id="pd-tone">Tone</span>
+          <div className="chips" role="group" aria-labelledby="pd-tone">
+            {(style.tones || []).map((o) => (
+              <button key={o.id} type="button" aria-pressed={style.tone === o.id} disabled={rewriting}
+                onClick={() => style.tone !== o.id && restyle({ tone: o.id })}>{o.emoji} {o.label}</button>
+            ))}
+          </div>
+          <span className="k" id="pd-angle">Opening</span>
+          <div className="chips" role="group" aria-labelledby="pd-angle">
+            {(style.angles || []).map((o) => (
+              <button key={o.id} type="button" aria-pressed={style.angle === o.id} disabled={rewriting}
+                onClick={() => style.angle !== o.id && restyle({ angle: o.id })}>{o.emoji} {o.label}</button>
+            ))}
+          </div>
+        </Style>
+      ) : null}
       <label htmlFor="pd-subject">Subject</label>
       <input id="pd-subject" value={subject} onChange={(e) => setSubject(e.target.value)} />
       <div className="lbl"><label htmlFor="pd-body">Email</label><span>Written by Polly</span></div>
@@ -317,6 +354,23 @@ const WhyNow = styled.div`
 const Note = styled.div`display: flex; align-items: center; gap: 10px; color: ${t.muted}; font-size: 14px; padding: 24px 0;`;
 const Spinner = styled.span`
   width: 18px; height: 18px; border-radius: 50%; border: 2px solid ${t.line}; border-top-color: #12b886; animation: ${spin} 0.8s linear infinite;
+`;
+const Style = styled.div`
+  display: flex; flex-direction: column; gap: 6px; padding: 12px; margin-bottom: 8px;
+  border: 1px solid ${t.line}; border-radius: 14px; background: ${t.paper};
+  .head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .head b { font-size: 14px; }
+  .head span { display: flex; align-items: center; gap: 6px; font-size: 12px; color: ${t.muted}; }
+  .head span > span { width: 12px; height: 12px; }
+  .k { font-size: 12px; font-weight: 600; color: ${t.muted}; margin-top: 4px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chips button {
+    min-height: 36px; padding: 0 12px; border-radius: 999px; border: 1px solid ${t.line}; background: ${t.white};
+    font: inherit; font-size: 13px; color: ${t.ink}; cursor: pointer;
+  }
+  .chips button[aria-pressed='true'] { border: 2px solid #12b886; background: #eaf7f2; font-weight: 600; }
+  .chips button:disabled { cursor: default; opacity: 0.7; }
+  &[aria-busy='true'] ~ textarea { opacity: 0.5; }
 `;
 const Box = styled.div`display: flex; flex-direction: column; gap: 12px; font-size: 14px; p { margin: 0; line-height: 1.5; }`;
 const Row = styled.div`display: flex; gap: 8px;`;
