@@ -286,7 +286,7 @@ export default function PitchDrawer({ card, tab = 'email', onTab, onClose, onTar
     return () => document.removeEventListener('keydown', esc);
   }, [onClose]);
 
-  const why = card.signals[0] || card.why;
+  const why = card.why || card.signals[0]?.label || '';
   return (
     <Backdrop onClick={onClose}>
       <Panel role="dialog" aria-modal="true" aria-label={`Pitch ${brand.name}`} onClick={(e) => e.stopPropagation()}>
@@ -302,7 +302,7 @@ export default function PitchDrawer({ card, tab = 'email', onTab, onClose, onTar
           <button type="button" role="tab" aria-selected={tab === 'assistant'} onClick={() => onTab('assistant')}>🔥 Activate assistant</button>
         </Tabs>
         <Scroll>
-          {why ? <WhyNow><b>Why now</b><span>{why}</span></WhyNow> : null}
+          {why ? <WhyNow><b>Why this brand</b><span>{why}</span></WhyNow> : null}
           {tab === 'assistant'
             ? <AssistantTab card={card} onTargeted={onTargeted} onClose={onClose} />
             : <EmailTab card={card} />}

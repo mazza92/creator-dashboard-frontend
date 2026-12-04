@@ -9,7 +9,8 @@ jest.mock('../../utils/startProCheckout', () => ({ startProCheckout: jest.fn() }
 
 const cards = [
   { brand: { id: 1, name: 'Rhode', category: 'skincare', creators_30d: 4, has_email: true },
-    signals: ['Worked with a creator this week', 'Pays for UGC'],
+    description: 'Peptide lip care and glazing skincare.',
+    signals: [{ id: 'active', label: 'Active this week' }, { id: 'paid', label: 'Pays for UGC' }],
     posts: [{ url: 'https://tt/1', cover_url: '', signal: 'paid', creator_handle: 'maya' },
       { url: 'https://tt/2', cover_url: '', signal: 'gifted', creator_handle: 'ana' }] },
   { brand: { id: 2, name: 'Kosas', category: 'makeup', targeted: true }, signals: ['Verified contact'], posts: [],
@@ -38,6 +39,12 @@ beforeEach(() => {
   });
 });
 
+test('older string signals map to typed badges; verified contact is not a badge', () => {
+  const { normalizeSignals } = require('./Matches');
+  expect(normalizeSignals(['Worked with a creator this week', 'Verified contact', '3 creators this month', { id: 'paid', label: 'Pays for UGC' }]))
+    .toEqual([{ id: 'active', label: 'Active this week' }, { id: 'creators', label: '3 creators this month' }, { id: 'paid', label: 'Pays for UGC' }]);
+});
+
 test('helpers: cards normalise, filters and the why line', () => {
   const n = normalizeCards([...cards, { brand: null }]);
   expect(n).toHaveLength(2);
@@ -60,7 +67,11 @@ test('assistant button adapts to plan and sender', () => {
 test('grid shows brand cards with signals; Send email drafts the pitch in the drawer and sends from Gmail', async () => {
   render(<Matches />);
   expect(await screen.findByRole('heading', { name: 'Rhode' })).toBeInTheDocument();
-  expect(screen.getByText('Pays for UGC', { selector: 'li' })).toBeInTheDocument();
+  expect(screen.getByText('Peptide lip care and glazing skincare.')).toBeInTheDocument();
+  expect(screen.getAllByText('✓ Verified contact', { exact: false }).length).toBe(1);
+  const badge = screen.getByText((_, el) => el.tagName === 'LI' && el.textContent === '💸Pays for UGC');
+  expect(badge).toHaveStyle({ color: '#0b5a47' });
+  expect(screen.getByText('Replies to creators fast')).toBeInTheDocument();
   expect(screen.getByRole('link', { name: /maya's paid ugc post for Rhode/i })).toHaveAttribute('href', 'https://tt/1');
 
   fireEvent.click(screen.getAllByRole('button', { name: 'Send email' })[0]);

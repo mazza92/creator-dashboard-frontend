@@ -9,17 +9,44 @@ const PAGE = 12;
 
 export const FILTERS = [
   { id: 'all', label: 'All picks', test: () => true },
-  { id: 'paid', label: 'Pays for UGC', test: (c) => c.signals.includes('Pays for UGC') },
-  { id: 'fresh', label: 'Active this week', test: (c) => c.signals.includes('Worked with a creator this week') },
-  { id: 'gifting', label: 'Gifting now', test: (c) => c.signals.some((s) => /creators this month|Gifting creators now/.test(s)) },
+  { id: 'paid', label: 'Pays for UGC', test: (c) => hasSignal(c, 'paid') },
+  { id: 'fresh', label: 'Active this week', test: (c) => hasSignal(c, 'active') },
+  { id: 'gifting', label: 'Gifting now', test: (c) => hasSignal(c, 'creators') || hasSignal(c, 'gifting') },
   { id: 'saved', label: 'Saved', test: (c) => Boolean(c.brand.targeted) },
 ];
+
+// Each badge kind has its own look, so a card reads at a glance (Dec 2026: they were all the same beige).
+export const SIGNAL_STYLE = {
+  active: { emoji: '🔥', bg: '#fff1e6', fg: '#9a3412' },
+  paid: { emoji: '💸', bg: '#e7f6ee', fg: '#0b5a47' },
+  creators: { emoji: '👥', bg: '#eaf1fb', fg: '#1e4e8c' },
+  gifting: { emoji: '🎁', bg: '#fcebf2', fg: '#9d174d' },
+};
+
+const LEGACY_SIGNALS = [
+  [/this week/i, 'active', 'Active this week'], [/pays/i, 'paid', 'Pays for UGC'],
+  [/creators this month/i, 'creators', null], [/gifting/i, 'gifting', 'Gifting now'],
+];
+
+/** Signals arrive as {id, label}; plain strings (older API) are mapped, and "Verified contact" is dropped. */
+export function normalizeSignals(list) {
+  return (list || []).map((s) => {
+    if (s && typeof s === 'object') return s.id && s.label ? s : null;
+    const hit = LEGACY_SIGNALS.find(([re]) => re.test(String(s)));
+    return hit ? { id: hit[1], label: hit[2] || String(s) } : null;
+  }).filter(Boolean);
+}
+
+function hasSignal(card, id) {
+  return card.signals.some((s) => s.id === id);
+}
 
 export function normalizeCards(list) {
   return (list || []).filter((c) => c && c.brand && c.brand.id).map((c) => ({
     brand: c.brand,
     posts: (c.posts || []).slice(0, 3),
-    signals: c.signals || [],
+    signals: normalizeSignals(c.signals),
+    description: c.description || '',
     why: c.why || '',
   }));
 }
@@ -88,13 +115,22 @@ function MatchCard({ card, onPitch, onSave, saving }) {
           <Logo brand={brand} />
           <div className="txt">
             <h2>{brand.name}</h2>
-            <span>{[cap(brand.category), brand.regions].filter(Boolean).join(' · ')}</span>
+            <span>
+              {[cap(brand.category), brand.regions].filter(Boolean).join(' · ')}
+              {brand.has_email ? <em className="ok"> · ✓ Verified contact</em> : null}
+            </span>
           </div>
         </Head>
+        {card.description ? <Desc>{card.description}</Desc> : null}
         {card.signals.length ? (
-          <Signals>{card.signals.map((s) => <li key={s}>{s}</li>)}</Signals>
+          <Signals>
+            {card.signals.map((s) => {
+              const st = SIGNAL_STYLE[s.id] || {};
+              return <li key={s.id} style={{ background: st.bg, color: st.fg }}><span aria-hidden="true">{st.emoji}</span>{s.label}</li>;
+            })}
+          </Signals>
         ) : null}
-        <Why>{whyLine(card)}</Why>
+        {card.why ? <Why><span aria-hidden="true">✨</span>{card.why}</Why> : (!card.description ? <Why className="plain">{whyLine(card)}</Why> : null)}
         <Actions>
           <button type="button" className="send" onClick={() => onPitch(card, 'email')}>Send email</button>
           <button type="button" className="auto" onClick={() => onPitch(card, 'assistant')}>Activate assistant</button>
@@ -283,12 +319,23 @@ const Head = styled.div`
   .txt { min-width: 0; }
   h2 { margin: 0; font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   span { font-size: 12px; color: ${t.muted}; }
+  em.ok { font-style: normal; color: ${t.accentDeep}; font-weight: 600; }
 `;
 const Signals = styled.ul`
   list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px;
-  li { font-size: 12px; font-weight: 600; color: #7a4b00; background: #fff1d6; padding: 4px 8px; border-radius: 8px; }
+  li {
+    display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 600;
+    padding: 4px 9px; border-radius: 999px; background: ${t.subtle}; color: ${t.ink};
+  }
 `;
-const Why = styled.p`margin: 0; font-size: 13px; line-height: 1.45; color: ${t.inkSoft};`;
+const Desc = styled.p`
+  margin: 0; font-size: 13.5px; line-height: 1.45; color: ${t.inkSoft};
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+`;
+const Why = styled.p`
+  margin: 0; display: flex; gap: 6px; align-items: baseline; font-size: 12.5px; font-weight: 600; color: ${t.accentDeep};
+  &.plain { font-weight: 400; color: ${t.inkSoft}; }
+`;
 const Actions = styled.div`
   display: flex; gap: 8px; margin-top: auto; flex-wrap: wrap;
   button { flex: 1 1 110px; min-height: 44px; border-radius: 12px; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
