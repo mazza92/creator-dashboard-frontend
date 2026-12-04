@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import styled, { keyframes } from 'styled-components';
-import { ArrowLeft, ArrowRight, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Copy, Info, Lock, Pencil, ShieldCheck, Zap } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Info, Lock, Pencil, ShieldCheck, Zap } from 'lucide-react';
 import { apiClient } from '../config/api';
 import { creatorTokens as t } from '../theme/creatorTokens';
 import { BrandLogo, MONO_COLORS, matchPill, nicheText } from './PollyFirstRun';
@@ -56,7 +56,8 @@ export function outreachPlan(goalCents, rateDollars, replyRate = 0.08, dealRate 
 }
 
 async function draftPitch(brandId) {
-  const { data } = await apiClient.post('/api/polly/pitch/draft', { brand_id: brandId, source: 'welcome' });
+  // A preview only: the server gives back the credit this draft takes, so the free pitches stay the creator's to use.
+  const { data } = await apiClient.post('/api/polly/pitch/draft', { brand_id: brandId, source: 'welcome', preview: true });
   if (data?.pitch) return { status: 'ready', subject: data.pitch.subject || '', body: data.pitch.body || '', email: data.pitch.email || '', mailto: data.pitch.mailto || '' };
   if (data?.verification_locked) return { status: 'error', message: 'More pitches unlock once your profile is verified.' };
   return { status: data?.paywall ? 'paywall' : 'error', message: String(data?.message || '').replace(/\*\*/g, '') };
@@ -107,7 +108,6 @@ export default function WelcomeFlow({ data, onTrial, onClose }) {
   const [openBrand, setOpenBrand] = useState(null);
   const [pitches, setPitches] = useState({});
   const [editing, setEditing] = useState(false);
-  const [copied, setCopied] = useState('');
   const [goal, setGoal] = useState(null); // {options, pick, rate, reply, deal}
   const [saving, setSaving] = useState(false);
   const [review, setReview] = useState(null); // GET /api/creator/verification, on the verify step
@@ -138,18 +138,6 @@ export default function WelcomeFlow({ data, onTrial, onClose }) {
   }, [step, goal]);
 
   const editPitch = (brandId, patch) => setPitches((p) => ({ ...p, [brandId]: { ...p[brandId], ...patch } }));
-
-  const copy = async (brand, logHandoff) => {
-    const p = pitches[brand.brand_id];
-    if (!p || p.status !== 'ready') return;
-    const text = `${p.email ? `To: ${p.email}\n` : ''}Subject: ${p.subject}\n\n${p.body}`;
-    try { await navigator.clipboard.writeText(text); } catch (_) { /* clipboard blocked: the text is on screen */ }
-    setCopied(String(brand.brand_id));
-    setTimeout(() => setCopied(''), 1800);
-    if (logHandoff) {
-      apiClient.post('/api/polly/pitch/handoff', { method: 'copy_pitch', brand_id: brand.brand_id, brand_name: brand.brand_name }).catch(() => {});
-    }
-  };
 
   useEffect(() => {
     if (step !== 'verify' || review) return;
@@ -231,19 +219,16 @@ export default function WelcomeFlow({ data, onTrial, onClose }) {
         <H2>Your personalized pitch</H2>
         <PitchBox pitch={p} brandName={lead?.brand_name} editing={editing}
           onEdit={(patch) => editPitch(lead.brand_id, patch)} onRetry={() => { setPitches((x) => ({ ...x, [lead.brand_id]: null })); pitchFor(lead); }} />
-        {p.status === 'ready' && unverified ? (
-          <>
-            <Ghost type="button" $wide onClick={() => setEditing((v) => !v)}><Pencil size={16} aria-hidden="true" /> {editing ? 'Done' : 'Edit pitch'}</Ghost>
-            <LockNote role="note">
-              <span className="ic" aria-hidden="true"><Lock size={14} strokeWidth={2.5} /></span>
-              <span><b>Sending unlocks once your profile is verified.</b> Your pitch is saved and ready to go.</span>
-            </LockNote>
-          </>
-        ) : p.status === 'ready' ? (
-          <Pair>
-            <Ghost type="button" onClick={() => setEditing((v) => !v)}><Pencil size={16} aria-hidden="true" /> {editing ? 'Done' : 'Edit'}</Ghost>
-            <Green type="button" onClick={() => copy(lead, false)}><Copy size={16} aria-hidden="true" /> {copied === String(lead.brand_id) ? 'Copied' : 'Copy pitch'}</Green>
-          </Pair>
+        {p.status === 'ready' ? (
+          <LockNote role="note">
+            <span className="ic" aria-hidden="true"><Lock size={14} strokeWidth={2.5} /></span>
+            <span>
+              <b>This is a preview: nothing is used.</b>{' '}
+              {unverified
+                ? 'Sending unlocks once your profile is verified. Then pick any brands you like from your matches.'
+                : `Your ${freeLeft} free pitches are yours to send to any brands you pick from your matches.`}
+            </span>
+          </LockNote>
         ) : null}
       </>
     );
@@ -490,8 +475,6 @@ const btn = `
 `;
 const Primary = styled.button`${btn} width: 100%; border: 0; background: ${t.ink}; color: #fff;`;
 const Green = styled.button`${btn} ${(p) => (p.$wide ? 'width: 100%;' : 'flex: 1;')} border: 0; background: ${t.accent}; color: #fff;`;
-const Ghost = styled.button`${btn} ${(p) => (p.$wide ? 'width: 100%;' : 'flex: 1;')} border: 1px solid ${t.line}; background: #fff; color: ${t.ink};`;
-const Pair = styled.div`display: flex; gap: 10px;`;
 const TextLink = styled.button`
   display: block; width: 100%; padding: 8px; border: 0; background: none; font-family: inherit; font-size: 14.5px; font-weight: 600;
   color: ${t.accentDeep}; text-decoration: underline; text-underline-offset: 3px; text-align: center; cursor: pointer;

@@ -122,7 +122,10 @@ test('profile being verified: explore everything, sending waits, manual opens th
   fireEvent.click(screen.getByText('Preview my first pitch'));
   expect(await screen.findByText(/Sending unlocks once your profile is verified/)).toBeInTheDocument();
   expect(screen.queryByText('Copy pitch')).toBeNull();
-  expect(screen.getByText('Edit pitch')).toBeInTheDocument();
+  expect(screen.getByText('This is a preview: nothing is used.')).toBeInTheDocument();
+  const drafts = mockPosts.filter(([url]) => url === '/api/polly/pitch/draft');
+  expect(drafts.length).toBeGreaterThan(0);
+  drafts.forEach(([, body]) => expect(body).toEqual(expect.objectContaining({ preview: true, source: 'welcome' })));
   snap('v_pitch');
   fireEvent.click(screen.getByText('Continue'));
   fireEvent.click(await screen.findByText('Skip for now'));
@@ -170,4 +173,3 @@ test('matches: tapping a brand opens its quick description, tapping again closes
   fireEvent.click(row);
   expect(screen.queryByText(/design-led cabins/)).toBeNull();
 });
-
