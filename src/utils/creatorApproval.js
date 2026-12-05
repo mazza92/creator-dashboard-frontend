@@ -36,7 +36,15 @@ export function creatorPostAuthPath({ approval_status, onboarding_complete, prof
   if (needsWaitlistGate(approval_status)) {
     return WAITLIST_PATH;
   }
-  return '/creator/dashboard/for-you';
+  return CREATOR_HOME;
+}
+
+export const CREATOR_HOME = '/creator/dashboard/matches';
+
+/** The old default landing (bare /for-you, Polly's page) now means the matches home; Polly links with a query
+ * (?chip=, ?upgrade=...) still open Polly. */
+export function homeForLanding(path) {
+  return path === '/creator/dashboard/for-you' || path === '/creator/dashboard/for-you/' ? CREATOR_HOME : path;
 }
 
 function nicheHasValue(raw) {
