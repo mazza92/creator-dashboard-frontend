@@ -6,6 +6,8 @@ import { creatorTokens as t } from '../../theme/creatorTokens';
 import { startProCheckout } from '../../utils/startProCheckout';
 import { openPolly } from './PollyDock';
 
+const SIGNAL_EMOJI = { hot: '🔥', unsent: '✉️', active: '⚡', paid: '💸', creators: '👥', gifting: '🎁' };
+
 export const STEPS = [
   { emoji: '🔎', title: 'Fresh brands daily', text: 'New brands hiring UGC creators' },
   { emoji: '🗓️', title: 'Smart pipeline', text: 'Best brands, scheduled across your week' },
@@ -354,7 +356,7 @@ export default function PitchDrawer({ card, tab = 'email', onTab, onClose, onTar
     return () => document.removeEventListener('keydown', esc);
   }, [onClose]);
 
-  const why = card.why || card.signals[0]?.label || '';
+  const why = card.why || '';
   return (
     <Backdrop onClick={onClose}>
       <Panel role="dialog" aria-modal="true" aria-label={`Pitch ${brand.name}`} onClick={(e) => e.stopPropagation()}>
@@ -370,7 +372,15 @@ export default function PitchDrawer({ card, tab = 'email', onTab, onClose, onTar
           <button type="button" role="tab" aria-selected={tab === 'assistant'} onClick={() => onTab('assistant')}>🔥 Activate assistant</button>
         </Tabs>
         <Scroll>
-          {why ? <WhyNow><b>Why this brand</b><span>{why}</span></WhyNow> : null}
+          {why || card.signals.length ? (
+            <WhyNow aria-label="Why this brand">
+              <span className="k"><span aria-hidden="true">✨</span> Why this brand</span>
+              {why ? <b>{why}</b> : null}
+              {card.signals.length ? (
+                <ul>{card.signals.map((sg) => <li key={sg.id}><span aria-hidden="true">{SIGNAL_EMOJI[sg.id] || '•'}</span>{sg.label}</li>)}</ul>
+              ) : null}
+            </WhyNow>
+          ) : null}
           {tab === 'assistant'
             ? <AssistantTab card={card} onTargeted={onTargeted} onClose={onClose} />
             : <EmailTab key={brand.id} card={card} onOpenBrand={onOpenBrand} onSent={onSent} />}
@@ -415,9 +425,16 @@ const Tabs = styled.div`
   button[aria-selected='true'] { background: ${t.white}; color: ${t.ink}; box-shadow: 0 1px 3px rgba(0,0,0,0.12); }
 `;
 const Scroll = styled.div`flex: 1; min-height: 0; overflow-y: auto; padding: 16px 22px 22px; display: flex; flex-direction: column; gap: 16px;`;
-const WhyNow = styled.div`
-  background: #fff6e5; border: 1px solid #f2ddb0; border-radius: 14px; padding: 10px 14px; display: flex; flex-direction: column; gap: 2px;
-  b { font-size: 12px; color: #7a4b00; } span { font-size: 14px; }
+// The drawer's signal block is dark on purpose: it must read as the reason to act, not as another card.
+const WhyNow = styled.section`
+  background: ${t.ink}; color: #fff; border-radius: 16px; padding: 14px 16px; display: flex; flex-direction: column; gap: 8px;
+  .k { font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #7ee2c4; }
+  b { font-size: 16px; line-height: 1.35; font-weight: 700; }
+  ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+  li {
+    display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 600; color: #fff;
+    background: rgba(255, 255, 255, 0.12); border: 1px solid rgba(255, 255, 255, 0.16); padding: 4px 9px; border-radius: 999px;
+  }
 `;
 const Note = styled.div`display: flex; align-items: center; gap: 10px; color: ${t.muted}; font-size: 14px; padding: 24px 0;`;
 const Spinner = styled.span`
@@ -500,7 +517,7 @@ const Primary = styled.button`
 `;
 const Ghost = styled.button`
   width: 100%; min-height: 44px; border-radius: 12px; border: 1px solid ${t.line}; background: ${t.white};
-  font: inherit; font-size: 14px; cursor: pointer;
+  font: inherit; font-size: 14px; font-weight: 600; color: ${t.ink}; cursor: pointer;
 `;
 const AutoBtn = styled(Primary)`background: #12b886;`;
 const Success = styled.p`margin: 0; padding: 14px; border-radius: 14px; background: #eaf7f2; color: #0b5a47; font-weight: 600; font-size: 14px;`;
