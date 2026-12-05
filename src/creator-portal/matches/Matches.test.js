@@ -241,3 +241,19 @@ test('Pays for UGC also lists paid UGC gigs; empty filters point back to all pic
   fireEvent.click(screen.getByRole('button', { name: 'See all picks' }));
   expect(screen.getByRole('heading', { name: 'Rhode' })).toBeInTheDocument();
 });
+
+test('Pro: brands already in the autopilot get a green flag and open the Tracker instead of pitching again', async () => {
+  api.get.mockImplementation((url) => {
+    if (url === '/api/pr-crm/matches') {
+      return Promise.resolve({ data: { success: true, brands: cards,
+        autopilot: { 1: { status: 'scheduled', at: '2026-12-07T09:00:00Z' } } } });
+    }
+    return Promise.resolve({ data: {} });
+  });
+  render(<Matches />);
+  const flag = await screen.findByRole('button', { name: 'Rhode is in your autopilot. Open it in your Tracker' });
+  expect(flag).toHaveTextContent(/In your autopilot · sends \w{3}/);
+  expect(screen.getAllByRole('button', { name: 'Send email' })).toHaveLength(1);
+  fireEvent.click(screen.getByRole('button', { name: 'Scheduled · see it in my Tracker' }));
+  expect(window.location.pathname).toBe('/creator/dashboard/tracker/1');
+});

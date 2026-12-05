@@ -47,6 +47,24 @@ function hasSignal(card, id) {
   return card.signals.some((s) => s.id === id);
 }
 
+const TRACKER_PATH = '/creator/dashboard/tracker';
+
+/** In-app navigation without a router hook (react-router listens to popstate), like startProCheckout. */
+function goTo(path) {
+  try {
+    window.history.pushState({}, '', path);
+    window.dispatchEvent(new PopStateEvent('popstate', { state: {} }));
+  } catch (_) { /* ignore */ }
+}
+
+/** "Mon 9:00" for a scheduled send; '' when unknown. */
+export function sendDay(iso) {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  return d.toLocaleDateString('en-US', { weekday: 'short' });
+}
+
 export function normalizeCards(list) {
   return (list || []).filter((c) => c && c.brand && c.brand.id).map((c) => ({
     brand: c.brand,
@@ -133,7 +151,7 @@ function GigCard({ gig, onOpen }) {
   );
 }
 
-function MatchCard({ card, onPitch, onSave, saving, unsent }) {
+function MatchCard({ card, onPitch, onSave, saving, unsent, auto }) {
   const { brand, posts } = card;
   const signals = unsent ? [{ id: 'unsent', label: 'Written, not sent' }, ...card.signals].slice(0, 3) : card.signals;
   return (
@@ -142,6 +160,13 @@ function MatchCard({ card, onPitch, onSave, saving, unsent }) {
         {posts.length ? posts.map((p, i) => <PostTile key={p.url || i} post={p} brand={brand} index={i} />) : (
           <Hero><Logo brand={brand} /><span>{cap(brand.category) || 'Brand'}</span></Hero>
         )}
+        {auto ? (
+          <AutoFlag type="button" onClick={() => goTo(`${TRACKER_PATH}/${brand.id}`)}
+            aria-label={`${brand.name} is in your autopilot. Open it in your Tracker`}>
+            <span aria-hidden="true">✅</span>
+            {auto.status === 'sent' ? 'Pitched by your autopilot' : `In your autopilot${sendDay(auto.at) ? ` · sends ${sendDay(auto.at)}` : ''}`}
+          </AutoFlag>
+        ) : null}
         <SaveBtn type="button" aria-pressed={Boolean(brand.targeted)} disabled={saving}
           aria-label={brand.targeted ? `Saved ${brand.name}` : `Save ${brand.name}`} onClick={() => onSave(card)}>
           <Bookmark size={16} fill={brand.targeted ? t.ink : 'none'} aria-hidden="true" />
@@ -168,10 +193,18 @@ function MatchCard({ card, onPitch, onSave, saving, unsent }) {
           </Signals>
         ) : null}
         {card.why ? <Why><span aria-hidden="true">✨</span>{card.why}</Why> : (!card.description ? <Why className="plain">{whyLine(card)}</Why> : null)}
-        <Actions>
-          <button type="button" className="send" onClick={() => onPitch(card, 'email')}>{unsent ? 'Send my pitch' : 'Send email'}</button>
-          <button type="button" className="auto" onClick={() => onPitch(card, 'assistant')}>Activate assistant</button>
-        </Actions>
+        {auto ? (
+          <Actions>
+            <button type="button" className="inauto" onClick={() => goTo(`${TRACKER_PATH}/${brand.id}`)}>
+              {auto.status === 'sent' ? 'See it in my Tracker' : 'Scheduled · see it in my Tracker'}
+            </button>
+          </Actions>
+        ) : (
+          <Actions>
+            <button type="button" className="send" onClick={() => onPitch(card, 'email')}>{unsent ? 'Send my pitch' : 'Send email'}</button>
+            <button type="button" className="auto" onClick={() => onPitch(card, 'assistant')}>Activate assistant</button>
+          </Actions>
+        )}
       </CardBody>
     </Card>
   );
@@ -192,6 +225,7 @@ export default function Matches() {
   const [drawer, setDrawer] = useState(null);
   const [welcome, setWelcome] = useState(null);
   const [unsent, setUnsent] = useState([]);
+  const [autoMarks, setAutoMarks] = useState({});
   const [gigs, setGigs] = useState([]);
   const [openGig, setOpenGig] = useState(null);
   const askedUnsent = useRef(/[?&]unsent=1/.test(typeof window !== 'undefined' ? window.location.search : ''));
@@ -231,6 +265,7 @@ export default function Matches() {
       if (!data?.success) throw new Error('matches');
       setCards(normalizeCards(data.brands));
       setUnsent(Array.isArray(data.waiting) ? data.waiting : []);
+      setAutoMarks(data.autopilot && typeof data.autopilot === 'object' ? data.autopilot : {});
       setHasMore(Boolean(data.has_more));
     } catch (_) {
       if (id === req.current) setError('Your matches did not load. Try again in a moment.');
@@ -346,6 +381,7 @@ export default function Matches() {
           {shown.map((c) => (
             <MatchCard key={c.brand.id} card={c} saving={saving === c.brand.id} onSave={onSave}
               unsent={unsent.some((u) => u.id === c.brand.id)}
+              auto={autoMarks[String(c.brand.id)]}
               onPitch={(card, tab) => setDrawer({ card, tab })} />
           ))}
           {filter === 'paid' ? gigs.map((g) => (
@@ -451,6 +487,12 @@ const Hero = styled.div`
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
   font-size: 12px; color: ${t.muted};
 `;
+const AutoFlag = styled.button`
+  position: absolute; left: 8px; bottom: 8px; z-index: 1; display: inline-flex; align-items: center; gap: 6px;
+  min-height: 32px; padding: 0 12px; border-radius: 999px; border: 0; cursor: pointer;
+  background: #0f7a5f; color: #fff; font: inherit; font-size: 12px; font-weight: 700;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18);
+`;
 const SaveBtn = styled.button`
   position: absolute; top: 8px; right: 8px; width: 36px; height: 36px; border-radius: 50%; border: 0;
   background: rgba(255, 255, 255, 0.94); color: ${t.ink}; display: flex; align-items: center; justify-content: center;
@@ -491,6 +533,7 @@ const Actions = styled.div`
   button { flex: 1 1 110px; min-height: 44px; border-radius: 12px; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
   .send { border: 0; background: ${t.ink}; color: #fff; }
   .auto { border: 1px solid #12b886; background: #eaf7f2; color: #0b5a47; }
+  .inauto { flex-basis: 100%; border: 1px solid #12b886; background: #eaf7f2; color: #0b5a47; }
 `;
 const Ghost = styled.div`height: 380px; border-radius: 18px; background: ${t.subtle};`;
 const Empty = styled.div`
