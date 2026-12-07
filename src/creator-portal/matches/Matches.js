@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import styled from 'styled-components';
-import { Bookmark, Play } from 'lucide-react';
+import { Bookmark, MapPin, Play } from 'lucide-react';
 import api from '../../config/api';
 import { creatorTokens as t } from '../../theme/creatorTokens';
 import PitchDrawer from './PitchDrawer';
@@ -8,6 +8,11 @@ import WelcomeFlow from '../WelcomeFlow';
 import { GigSheet, gigTitles, payText } from '../PaidGigs';
 import { startProCheckout } from '../../utils/startProCheckout';
 import { snooze as snoozeGoalPrompt } from '../tracker/GoalModal';
+import LocalCard from '../local/LocalCard';
+import LocalTour from '../local/LocalTour';
+
+const LocalDrawer = React.lazy(() => import('../local/LocalDrawer'));
+export const LOCAL_SLOT = 3; // the local card is the first card of row 2: it never pushes the top brands down
 
 const PAGE = 12;
 
@@ -228,6 +233,9 @@ export default function Matches() {
   const [autoMarks, setAutoMarks] = useState({});
   const [gigs, setGigs] = useState([]);
   const [openGig, setOpenGig] = useState(null);
+  const [local, setLocal] = useState(null);
+  const [tour, setTour] = useState(0); // 0 closed, else the step it opens on
+  const [localOpen, setLocalOpen] = useState(false);
   const askedUnsent = useRef(/[?&]unsent=1/.test(typeof window !== 'undefined' ? window.location.search : ''));
   const req = useRef(0);
 
@@ -244,10 +252,29 @@ export default function Matches() {
         const fr = data?.first_run || null;
         if (fr) { snoozeGoalPrompt(); setWelcome(fr); }
         ready(Boolean(fr));
+        loadLocal(!fr);
       })
-      .catch(() => { if (live) ready(false); });
+      .catch(() => { if (live) { ready(false); loadLocal(true); } });
     return () => { live = false; };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Local pitching: the one-time feature tour (never on top of the welcome) and the local card's data.
+  const loadLocal = useCallback((mayTour = false) => {
+    api.get('/api/local/summary', { timeout: 30000 })
+      .then(({ data }) => {
+        if (!data?.success) return;
+        setLocal(data);
+        if (mayTour && data.tour) setTour(1);
+      })
+      .catch(() => {});
+  }, []);
+
+  const closeTour = () => { setTour(0); setLocal((l) => (l ? { ...l, tour: false } : l)); loadLocal(false); };
+  const hideLocal = () => {
+    setLocal((l) => (l ? { ...l, card: false } : l));
+    api.post('/api/local/card/hide').catch(() => {});
+  };
 
   const closeWelcome = (choice) => {
     setWelcome(null);
@@ -341,6 +368,11 @@ export default function Matches() {
     return cards.filter(f.test);
   }, [cards, filter]);
 
+  const showLocalCard = Boolean(local?.card) && filter === 'all';
+  const localCard = showLocalCard ? (
+    <LocalCard summary={local} onOpen={() => setLocalOpen(true)} onSetCity={() => setTour(2)} onHide={hideLocal} />
+  ) : null;
+
   return (
     <Page>
       <Top>
@@ -370,6 +402,14 @@ export default function Matches() {
         {FILTERS.map((f) => (
           <button key={f.id} type="button" aria-pressed={filter === f.id} onClick={() => setFilter(f.id)}>{f.label}</button>
         ))}
+        {local ? (
+          <>
+            <span className="sep" aria-hidden="true" />
+            <button type="button" className="near" onClick={() => (local.city ? setLocalOpen(true) : setTour(2))}>
+              <MapPin size={14} aria-hidden="true" />{local.city ? `Near you · ${local.city.split(',')[0]}` : 'Near you'}
+            </button>
+          </>
+        ) : null}
       </Filters>
 
       {loading ? (
@@ -378,11 +418,14 @@ export default function Matches() {
         <Empty><p>{error}</p><button type="button" onClick={load}>Try again</button></Empty>
       ) : shown.length || (filter === 'paid' && gigs.length) ? (
         <Grid>
-          {shown.map((c) => (
-            <MatchCard key={c.brand.id} card={c} saving={saving === c.brand.id} onSave={onSave}
-              unsent={unsent.some((u) => u.id === c.brand.id)}
-              auto={autoMarks[String(c.brand.id)]}
-              onPitch={(card, tab) => setDrawer({ card, tab })} />
+          {shown.map((c, i) => (
+            <React.Fragment key={c.brand.id}>
+              {showLocalCard && i === Math.min(LOCAL_SLOT, shown.length - 1) ? localCard : null}
+              <MatchCard card={c} saving={saving === c.brand.id} onSave={onSave}
+                unsent={unsent.some((u) => u.id === c.brand.id)}
+                auto={autoMarks[String(c.brand.id)]}
+                onPitch={(card, tab) => setDrawer({ card, tab })} />
+            </React.Fragment>
           ))}
           {filter === 'paid' ? gigs.map((g) => (
             <GigCard key={`gig-${g.id}`} gig={g}
@@ -411,6 +454,17 @@ export default function Matches() {
 
       {welcome ? (
         <WelcomeFlow data={welcome} onTrial={(source) => startProCheckout(source)} onClose={closeWelcome} />
+      ) : null}
+
+      {tour && local && !welcome ? (
+        <LocalTour summary={local} startStep={tour} onClose={closeTour} onOpenSpots={() => setLocalOpen(true)} />
+      ) : null}
+
+      {localOpen ? (
+        <React.Suspense fallback={null}>
+          <LocalDrawer city={local?.city || ''} onClose={() => { setLocalOpen(false); loadLocal(false); }}
+            onSent={afterSend} onSetCity={() => { setLocalOpen(false); setTour(2); }} />
+        </React.Suspense>
       ) : null}
 
       {drawer ? (
@@ -453,6 +507,11 @@ const Filters = styled.div`
     color: ${t.ink}; font: inherit; font-size: 13px; cursor: pointer;
   }
   button[aria-pressed='true'] { background: ${t.ink}; border-color: ${t.ink}; color: #fff; font-weight: 600; }
+  .sep { width: 1px; height: 22px; background: ${t.line}; align-self: center; margin: 0 2px; }
+  button.near {
+    display: inline-flex; align-items: center; gap: 6px; border-color: #a7dcbf; background: #f3fbf6; color: #065f46;
+    font-weight: 600;
+  }
 `;
 const Grid = styled.div`
   display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 16px;
