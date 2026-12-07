@@ -8,7 +8,7 @@ jest.mock('../utils/googleSignIn', () => ({
   consumeGoogleRedirectResult: jest.fn(), googleRedirectPending: () => false, googleSignInErrorMessage: () => 'x',
   inAppBrowserName: () => '', inAppGoogleMessage: () => '', startGoogleSignIn: jest.fn(),
 }));
-jest.mock('../components/firebase', () => ({ auth: null, firebaseConfigured: false }));
+jest.mock('../components/firebase', () => ({ auth: { signOut: jest.fn() }, firebaseConfigured: true }));
 jest.mock('../contexts/UserContext', () => {
   const React = require('react');
   return { UserContext: React.createContext({ setUser: jest.fn() }), persistLoggedInUser: jest.fn() };
@@ -62,4 +62,14 @@ test('the creator stays on screen, the note follows the collab type, and the req
   expect(await screen.findByRole('heading', { name: "We'll review it within a day" })).toBeInTheDocument();
   await waitFor(() => expect(api.post).toHaveBeenCalledWith('/api/brand-workspace/creator-request/campaign',
     { token: 'tok', product_name: 'Glow serum', pr_value_usd: 40 }));
+});
+
+test('a personal Google account is refused before anything is sent', async () => {
+  const { startGoogleSignIn } = require('../utils/googleSignIn');
+  startGoogleSignIn.mockResolvedValue({ redirected: false, user: { email: 'sarah@gmail.com', getIdToken: jest.fn() } });
+  render(<BrandOffer username="alyssanicolee__" />);
+  expect(await screen.findByText('Work Google accounts only (you@yourbrand.com)')).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Continue with Google' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent(/Google Workspace account, not a personal Gmail/);
+  expect(api.post).not.toHaveBeenCalled();
 });

@@ -31,6 +31,17 @@ export function brandDomain(email) {
   return FREE.includes(m[1].split('.')[0]) ? '' : m[1];
 }
 
+const GOOGLE_WORK_ERROR = "Use your brand's Google Workspace account, not a personal Gmail.";
+
+// A personal Google account is signed out again and refused, like a personal email.
+async function workIdToken(googleUser) {
+  if (brandDomain(googleUser?.email)) return googleUser.getIdToken();
+  try { await auth?.signOut?.(); } catch { /* ignore */ }
+  const err = new Error(GOOGLE_WORK_ERROR);
+  err.response = { data: { error: GOOGLE_WORK_ERROR } };
+  throw err;
+}
+
 function errorText(err) {
   return err?.response?.data?.error || 'Something went wrong. Please try again.';
 }
@@ -194,7 +205,7 @@ export default function BrandOffer({ username }) {
         if (draft.note) { setNote(draft.note); setEdited(true); }
         const googleUser = await consumeGoogleRedirectResult(auth, () => cancelled);
         if (!cancelled && googleUser) {
-          const idToken = await googleUser.getIdToken();
+          const idToken = await workIdToken(googleUser);
           const { data } = await api.post('/api/brand-workspace/creator-request', {
             creator: handle, collab_type: draft.type || 'gifted', note: draft.note || '', idToken,
           });
@@ -230,7 +241,7 @@ export default function BrandOffer({ username }) {
     try {
       const res = await startGoogleSignIn(auth);
       redirected = res.redirected;
-      if (!redirected && res.user) await send({ idToken: await res.user.getIdToken() });
+      if (!redirected && res.user) await send({ idToken: await workIdToken(res.user) });
     } catch (err) {
       setError(err?.response ? errorText(err) : googleSignInErrorMessage(err));
     } finally {
@@ -279,6 +290,7 @@ export default function BrandOffer({ username }) {
                   <GoogleBtn type="button" onClick={google} disabled={Boolean(busy)}>
                     {busy === 'google' ? 'Connecting…' : 'Continue with Google'}
                   </GoogleBtn>
+                  <GoogleHint>Work Google accounts only (you@yourbrand.com)</GoogleHint>
                 </>
               ) : null}
               <Trust><b>✓ Free to contact creators</b> · No credit card · We email you when they reply</Trust>
@@ -357,6 +369,7 @@ const Or = styled.div`
   display: flex; align-items: center; gap: 10px; margin: 16px 0; color: ${muted}; font-size: 12px;
   &::before, &::after { content: ''; flex: 1; height: 1px; background: ${line}; }
 `;
+const GoogleHint = styled.p`margin: 6px 0 0; text-align: center; font-size: 12px; color: #9ca3af;`;
 const GoogleBtn = styled.button`
   width: 100%; min-height: 48px; border-radius: 999px; border: 1px solid ${line}; background: #fff; font: inherit; font-size: 14px; font-weight: 600; color: ${ink}; cursor: pointer;
 `;
