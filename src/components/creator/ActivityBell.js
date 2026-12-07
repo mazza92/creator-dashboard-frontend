@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import styled from 'styled-components';
-import { Bell, MessageCircle, Eye, Send, Repeat2, Clapperboard, Activity, AlertTriangle, Flame, Store } from 'lucide-react';
+import { Bell, MessageCircle, Eye, Send, Repeat2, Clapperboard, Activity, AlertTriangle, Flame, Store, Gift } from 'lucide-react';
 import api from '../../config/api';
 
 // The creator's activity feed (Instagram / TikTok creator-tools pattern): replies, kit opens, pitches Polly sent,
@@ -21,6 +21,7 @@ const ICONS = {
   alert: { Icon: AlertTriangle, bg: '#FFF1F2', fg: '#E11D48' },
   hot: { Icon: Flame, bg: '#FFF1EC', fg: '#EA580C' },
   brand: { Icon: Store, bg: '#EEF6FF', fg: '#1D4ED8' },
+  request: { Icon: Gift, bg: '#ECFDF3', fg: '#047857' },
 };
 
 function ago(iso) {
@@ -101,7 +102,10 @@ export default function ActivityBell({ enabled = true, onPulse, onGigs, onOpen }
   const go = (item) => {
     setOpen(false);
     setItems((list) => list.map((i) => (i.pinned ? i : { ...i, unread: false })));
-    if (item.href) navigate(item.href);
+    if (!item.href) return;
+    // A brand's request opens a reply to the brand in the creator's mail app.
+    if (/^(mailto:|https?:)/.test(item.href)) window.location.href = item.href;
+    else navigate(item.href);
   };
 
   const fresh = items.filter((i) => i.unread);
