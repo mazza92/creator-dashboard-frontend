@@ -61,6 +61,7 @@ import CampaignInvites from './creator-portal/CampaignInvites';
 import FirstAdSlot from './creator-portal/FirstAdSlot';
 import PROffers from './creator-portal/PROffers';
 import BrandSignup from './brand-workspace/BrandSignup';
+import BrandOfferConfirm from './brand-workspace/BrandOfferConfirm';
 import WorkspaceSkeleton from './brand-workspace/WorkspaceSkeleton';
 import PRReady from './creator-portal/PRReady';
 import PublicMediaKit from './cra-pages/PublicMediaKit';
@@ -461,6 +462,7 @@ function AppContent() {
             {/* About, Contact, Privacy, Terms - Still on CRA (Next.js has placeholders) */}
             <Route path='/about' element={<AboutPage />} />
             <Route path='/for-brands' element={<BrandSignup />} />
+            <Route path='/for-brands/confirm' element={<BrandOfferConfirm />} />
             <Route path='/contact' element={<ContactPage />} />
             <Route path='/privacy-policy' element={<LandingPageLayout><PrivacyPolicy /></LandingPageLayout>} />
             <Route path='/terms-of-service' element={<LandingPageLayout><TermsOfService /></LandingPageLayout>} />

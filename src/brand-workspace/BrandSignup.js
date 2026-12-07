@@ -15,6 +15,7 @@ import CampaignForm, {
   CATEGORIES, Chip, Chips, EMPTY_CAMPAIGN, Field, TextInput, campaignPayload, campaignReady,
 } from './CampaignForm';
 import ListedInBadges from '../components/ListedInBadges';
+import BrandOffer from './BrandOffer';
 
 const STEPS = [['Create account', 'Account'], ['Your brand', 'Brand'], ['First campaign', 'Campaign']];
 
@@ -642,7 +643,13 @@ function CampaignStep({ brandName, onBack, onDone, onSkip }) {
 // PAGE
 // ============================================================================
 
-export default function BrandSignup() {
+/** /for-brands?creator=<username> (a portfolio's "Get in touch") opens the action-first offer page instead. */
+export default function BrandSignupEntry() {
+  const creator = typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('creator') : '';
+  return creator ? <BrandOffer username={creator} /> : <BrandSignup />;
+}
+
+function BrandSignup() {
   const navigate = useNavigate();
   const { user } = useContext(UserContext) || {};
   const entry = useRef(new URLSearchParams(typeof window !== 'undefined' ? window.location.search : '')).current;
