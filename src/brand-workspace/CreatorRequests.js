@@ -56,7 +56,7 @@ export default function CreatorRequests({ email }) {
                 <span className="ic"><Gift size={14} /></span>
                 <span className="who">
                   <a href={`/kit/${r.username}`} target="_blank" rel="noreferrer">@{r.username}</a>
-                  <small>{r.collab_type === 'paid' ? 'Paid UGC' : 'Gifted PR box'} · sent {ago(r.delivered_at || r.created_at)}</small>
+                  <small>{r.collab_type === 'paid' ? 'Paid UGC' : 'Product send'} · sent {ago(r.delivered_at || r.created_at)}</small>
                 </span>
                 <span className="st">Awaiting reply</span>
               </li>

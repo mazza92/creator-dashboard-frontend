@@ -203,32 +203,32 @@ function PublicKitView({
       <Kicker>Packages</Kicker>
       <Title>How to work together</Title>
       <PackageGrid>
-        {kit.gifted && (
-          <PackageCard>
-            <em>Start here</em>
-            <b>Gifted PR</b>
-            <span>Product + shipping. First collab for most brands.</span>
-          </PackageCard>
-        )}
         {kit.ratesReel > 0 && (
           <PackageCard>
-            <em>Video</em>
+            <em>UGC video</em>
             <b>from ${kit.ratesReel.toLocaleString()}</b>
-            <span>Instagram Reel or short-form video.</span>
+            <span>Short-form video for your ads, site or socials.</span>
           </PackageCard>
         )}
         {kit.ratesTiktok > 0 && (
           <PackageCard>
             <em>TikTok</em>
             <b>from ${kit.ratesTiktok.toLocaleString()}</b>
-            <span>Native TikTok with usage to agree after.</span>
+            <span>TikTok-native UGC. Usage rights agreed per brief.</span>
           </PackageCard>
         )}
         {kit.ratesPhoto > 0 && (
           <PackageCard>
             <em>Stills</em>
             <b>from ${kit.ratesPhoto.toLocaleString()}</b>
-            <span>Photo post or product stills.</span>
+            <span>Product photos for ads, site and socials.</span>
+          </PackageCard>
+        )}
+        {kit.gifted && (
+          <PackageCard>
+            <em>Also open to</em>
+            <b>Product seeding</b>
+            <span>Send the product for an honest first video.</span>
           </PackageCard>
         )}
       </PackageGrid>
@@ -403,9 +403,9 @@ function PublicKitView({
           <CTA>
             <div>
               <CTATitle>Want to work with {displayName}?</CTATitle>
-              <CTASub>First campaign is product + shipping. Brief them on Newcollab.</CTASub>
+              <CTASub>Send a UGC brief in one step. {displayName} replies straight to your inbox.</CTASub>
             </div>
-            <CoverCta href={brandCta} onClick={onContactClick}>Get in touch</CoverCta>
+            <CoverCta href={brandCta} onClick={onContactClick}>Send a brief</CoverCta>
           </CTA>
           <Footer>
             <span>newcollab.co/kit/{kit.username}</span>

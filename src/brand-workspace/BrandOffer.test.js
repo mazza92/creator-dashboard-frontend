@@ -24,7 +24,7 @@ test('helpers: work email domain and the ready-made note', () => {
   expect(brandDomain('sarah@glossier.com')).toBe('glossier.com');
   expect(brandDomain('sarah@gmail.com')).toBe('');
   expect(brandDomain('sarah@')).toBe('');
-  expect(defaultNote('Alyssa', 'gifted')).toMatch(/^Hi Alyssa, .*free PR box/);
+  expect(defaultNote('Alyssa', 'gifted')).toMatch(/^Hi Alyssa, .*our product/);
   expect(defaultNote('', 'paid')).toMatch(/^Hi there, .*UGC videos/);
 });
 
@@ -37,9 +37,11 @@ test('the creator stays on screen, the note follows the collab type, and the req
   });
   render(<BrandOffer username="alyssanicolee__" />);
   expect(await screen.findByText('@alyssanicolee__')).toBeInTheDocument();
-  expect(screen.getByRole('heading', { name: 'Send a PR box or brief to @alyssanicolee__' })).toBeInTheDocument();
+  expect(screen.getByRole('heading', { name: 'Send a UGC brief to @alyssanicolee__' })).toBeInTheDocument();
   const note = await screen.findByLabelText(/Quick note to Alyssa/);
-  expect(note.value).toMatch(/free PR box/);
+  expect(note.value).toMatch(/UGC videos/);
+  fireEvent.click(screen.getByRole('radio', { name: '🎁 Send product' }));
+  expect(note.value).toMatch(/our product for an honest video/);
   fireEvent.click(screen.getByRole('radio', { name: '💰 Paid UGC' }));
   expect(note.value).toMatch(/UGC videos/);
 
