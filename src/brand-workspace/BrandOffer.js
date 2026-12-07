@@ -63,6 +63,22 @@ function useCreator(username) {
   return kit;
 }
 
+/** What this creator offers, from their portfolio settings: paid UGC, product sends, or both. */
+export function offers(kit) {
+  const k = kit || {};
+  const paid = [k.rates_reel, k.rates_tiktok, k.rates_photo].some((v) => Number(v) > 0)
+    || (Array.isArray(k.rates) && k.rates.some((r) => Number(r?.price ?? r?.amount ?? r?.value) > 0));
+  const gifted = k.rates_gifted === true || k.accepts_gifted === true;
+  // Nothing set yet: UGC by default, products welcome too.
+  if (!paid && !gifted) return { paid: true, gifted: true };
+  return { paid, gifted };
+}
+
+function openLabel(o) {
+  if (o.paid && o.gifted) return 'Open to UGC & product sends';
+  return o.paid ? 'Open to paid UGC' : 'Open to product sends';
+}
+
 function CreatorCard({ kit, username }) {
   const niches = (Array.isArray(kit?.niches) ? kit.niches : String(kit?.niches || '').split(','))
     .map((n) => String(n).trim()).filter(Boolean).slice(0, 2);
@@ -78,7 +94,7 @@ function CreatorCard({ kit, username }) {
           {meta ? <span>{meta}</span> : null}
         </div>
       </div>
-      <span className="open"><i aria-hidden="true" />Open to UGC</span>
+      <span className="open"><i aria-hidden="true" />{openLabel(offers(kit))}</span>
     </Who>
   );
 }
@@ -183,6 +199,9 @@ export default function BrandOffer({ username }) {
   const googleEnabled = Boolean(firebaseConfigured && auth);
 
   useEffect(() => { if (!edited) setNote(defaultNote(first, type)); }, [first, type, edited]);
+  const offer = useMemo(() => offers(kit), [kit]);
+  // A creator who only takes product sends starts on that option.
+  useEffect(() => { if (kit && !offer.paid && offer.gifted) setType('gifted'); }, [kit, offer]);
 
   const send = useCallback(async (extra) => {
     setError('');
@@ -263,12 +282,14 @@ export default function BrandOffer({ username }) {
           <>
             <Card>
               <CreatorCard kit={kit} username={handle} />
-              <h1>Send a UGC brief to @{handle}</h1>
+              <h1>{offer.paid ? 'Send a UGC brief' : 'Send your product'} to @{handle}</h1>
               <p className="sub center">{who} gets your request straight away. No back-and-forth to start.</p>
-              <Toggle role="radiogroup" aria-label="Collab type">
-                <button type="button" role="radio" aria-checked={type === 'paid'} onClick={() => setType('paid')}>💰 Paid UGC</button>
-                <button type="button" role="radio" aria-checked={type === 'gifted'} onClick={() => setType('gifted')}>🎁 Send product</button>
+              {offer.paid && offer.gifted && (
+                <Toggle role="radiogroup" aria-label="Collab type">
+                {offer.paid && <button type="button" role="radio" aria-checked={type === 'paid'} onClick={() => setType('paid')}>💰 Paid UGC</button>}
+                {offer.gifted && <button type="button" role="radio" aria-checked={type === 'gifted'} onClick={() => setType('gifted')}>🎁 Send product</button>}
               </Toggle>
+              )}
               <form onSubmit={submit}>
                 <label className="lbl" htmlFor="offer-note">Quick note to {who}<span>Editable</span></label>
                 <textarea id="offer-note" rows={3} value={note} onChange={(e) => { setNote(e.target.value); setEdited(true); }} />

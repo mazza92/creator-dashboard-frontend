@@ -403,7 +403,11 @@ function PublicKitView({
           <CTA>
             <div>
               <CTATitle>Want to work with {displayName}?</CTATitle>
-              <CTASub>Send a UGC brief in one step. {displayName} replies straight to your inbox.</CTASub>
+              <CTASub>
+                {hasRates && kit.gifted ? 'Send a UGC brief or your product in one step.'
+                  : kit.gifted ? 'Send your product in one step.' : 'Send a UGC brief in one step.'}
+                {' '}{displayName} replies straight to your inbox.
+              </CTASub>
             </div>
             <CoverCta href={brandCta} onClick={onContactClick}>Send a brief</CoverCta>
           </CTA>

@@ -75,3 +75,17 @@ test('a personal Google account is refused before anything is sent', async () =>
   expect(await screen.findByRole('alert')).toHaveTextContent(/Google Workspace account, not a personal Gmail/);
   expect(api.post).not.toHaveBeenCalled();
 });
+
+test('the options follow what the creator offers', async () => {
+  const { offers } = require('./BrandOffer');
+  expect(offers({ rates_reel: 50 })).toEqual({ paid: true, gifted: false });
+  expect(offers({ accepts_gifted: true })).toEqual({ paid: false, gifted: true });
+  expect(offers({})).toEqual({ paid: true, gifted: true });
+
+  api.get.mockResolvedValue({ data: { first_name: 'Alyssa', accepts_gifted: true } });
+  render(<BrandOffer username="alyssanicolee__" />);
+  expect(await screen.findByRole('heading', { name: 'Send your product to @alyssanicolee__' })).toBeInTheDocument();
+  expect(screen.queryByRole('radio')).toBeNull();
+  expect(screen.getByText('Open to product sends')).toBeInTheDocument();
+  expect((await screen.findByLabelText(/Quick note to Alyssa/)).value).toMatch(/our product for an honest video/);
+});
