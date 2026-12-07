@@ -341,7 +341,7 @@ const Tools = styled.div`
     display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 14px; border-radius: 12px;
     background: #f6f5f2; color: ${t.muted};
   }
-  .search input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; font: inherit; font-size: 14px; color: ${t.ink}; }
+  .search input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; font: inherit; font-size: 16px; color: ${t.ink}; }
 `;
 const Sugs = styled.div`
   position: absolute; left: 18px; right: 18px; top: 48px; z-index: 5; background: #fff; border: 1px solid ${t.line};
@@ -410,7 +410,7 @@ const Pitch = styled.div`
   .mail { display: flex; flex-direction: column; gap: 10px; }
   .mail label { display: flex; flex-direction: column; gap: 6px; font-size: 12.5px; font-weight: 600; color: ${t.muted}; }
   .mail input, .mail textarea {
-    font: inherit; font-size: 14px; line-height: 1.5; color: ${t.ink}; border: 1px solid ${t.line}; border-radius: 12px;
+    font: inherit; font-size: 16px; line-height: 1.5; color: ${t.ink}; border: 1px solid ${t.line}; border-radius: 12px;
     padding: 10px 12px; background: #fbfbf9; resize: vertical; box-sizing: border-box; width: 100%;
   }
   .mail small { font-size: 12px; color: ${t.muted}; }

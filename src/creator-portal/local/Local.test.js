@@ -28,6 +28,8 @@ function mockApi(summary) {
     if (url === '/api/pr-crm/matches') return Promise.resolve({ data: { success: true, brands, has_more: false } });
     if (url === '/api/polly/first-run') return Promise.resolve({ data: { first_run: null } });
     if (url === '/api/local/summary') return Promise.resolve({ data: { success: true, ...summary } });
+    if (url === '/api/local/places') return Promise.resolve({ data: { popular: [{ city: 'New York', area: 'New York', metro: 'new_york', spots: 1200 }],
+      live: [{ city: 'New York', area: 'New York', metro: 'new_york', spots: 1200, country: 'US' }, { city: 'Miami', area: 'Miami', metro: 'miami', spots: 400, country: 'US' }] } });
     if (url === '/api/local/cities') return Promise.resolve({ data: { cities: [{ city: 'Williamsburg', area: 'New York', metro: 'new_york', spots: 14, lat: 1, lng: 2 }] } });
     return Promise.resolve({ data: {} });
   });
@@ -65,9 +67,11 @@ test('tour: city and country are saved, then the real spots we found are shown',
   const onOpenSpots = jest.fn();
   render(<LocalTour summary={{ country: 'US', city_hint: 'Brooklyn' }} onClose={onClose} onOpenSpots={onOpenSpots} />);
   fireEvent.click(screen.getByRole('button', { name: 'Set my city' }));
-  expect(screen.getByLabelText('City or neighborhood')).toHaveValue('Brooklyn');
+  fireEvent.focus(screen.getByLabelText('City or neighborhood'));
+  expect(await screen.findByText('Popular near you')).toBeInTheDocument();  // before typing
   fireEvent.change(screen.getByLabelText('City or neighborhood'), { target: { value: 'Willi' } });
-  fireEvent.click((await screen.findByText('14 spots')).closest('button'));
+  fireEvent.mouseDown(await screen.findByRole('option', { name: /Williamsburg/ }));
+  expect(screen.getByLabelText('City or neighborhood')).toHaveValue('Williamsburg, New York');
   fireEvent.click(screen.getByRole('button', { name: 'Find spots near me' }));
   expect(await screen.findByRole('heading', { name: '14 spots near Williamsburg can hear from you' })).toBeInTheDocument();
   expect(api.post).toHaveBeenCalledWith('/api/local/location', { country: 'US', city: 'Williamsburg, New York' });
@@ -77,16 +81,22 @@ test('tour: city and country are saved, then the real spots we found are shown',
   expect(onOpenSpots).toHaveBeenCalled();
 });
 
-test('tour: a city we do not cover yet offers to notify', async () => {
-  api.get.mockResolvedValue({ data: { cities: [] } });
-  api.post.mockImplementation((url) => (url === '/api/local/location'
-    ? Promise.resolve({ data: { city: 'Lyon', reachable: 0, min_to_promise: 3, counts: {}, preview: [] } })
-    : Promise.resolve({ data: {} })));
-  render(<LocalTour summary={{ country: 'FR' }} startStep={2} onClose={jest.fn()} onOpenSpots={jest.fn()} />);
-  fireEvent.change(screen.getByLabelText('City or neighborhood'), { target: { value: 'Lyon' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Find spots near me' }));
-  fireEvent.click(await screen.findByRole('button', { name: 'Notify me' }));
-  expect(api.post).toHaveBeenCalledWith('/api/local/tour/seen', { notify: true });
+test('tour: a city we do not cover says so, shows the live cities, and can notify', async () => {
+  mockApi({});
+  api.get.mockImplementation((url) => {
+    if (url === '/api/local/places') return Promise.resolve({ data: { popular: [], live: [{ city: 'Miami', area: 'Miami', metro: 'miami', spots: 400, country: 'US' }] } });
+    return Promise.resolve({ data: { cities: [] } });
+  });
+  api.post.mockResolvedValue({ data: { city: 'Los Angeles', reachable: 0, counts: {}, preview: [] } });
+  const onClose = jest.fn();
+  render(<LocalTour summary={{ country: 'US' }} startStep={2} onClose={onClose} onOpenSpots={jest.fn()} />);
+  fireEvent.change(screen.getByLabelText('City or neighborhood'), { target: { value: 'los angeles' } });
+  expect(await screen.findByText("We're not in los angeles yet")).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Miami' })).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Notify me when it’s live' }));
+  await waitFor(() => expect(api.post).toHaveBeenCalledWith('/api/local/location', { country: 'US', city: 'los angeles' }));
+  await waitFor(() => expect(api.post).toHaveBeenCalledWith('/api/local/tour/seen', { notify: true }));
+  expect(onClose).toHaveBeenCalled();
 });
 
 test('pitch step: the offer switch redrafts, Send goes through the brand send, the 4th spot hits the paywall', async () => {

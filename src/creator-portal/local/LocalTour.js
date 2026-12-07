@@ -3,10 +3,11 @@
 // real spots we found near them, or a "notify me" when their city isn't covered yet.
 import React, { useEffect, useRef, useState } from 'react';
 import styled from 'styled-components';
-import { MapPin, X } from 'lucide-react';
+import { X } from 'lucide-react';
 import api from '../../config/api';
 import { creatorTokens as t } from '../../theme/creatorTokens';
 import { SpotThumb } from './SpotThumb';
+import PlacePicker, { placeLabel } from './PlacePicker';
 
 export const COUNTRIES = [
   ['US', 'United States'], ['GB', 'United Kingdom'], ['CA', 'Canada'], ['AU', 'Australia'], ['IE', 'Ireland'],
@@ -19,27 +20,15 @@ const LABELS = { spa: 'Spas', salon: 'Salons', restaurant: 'Restaurants', cafe: 
 export default function LocalTour({ summary, startStep = 1, onClose, onOpenSpots }) {
   const [step, setStep] = useState(startStep);
   const [country, setCountry] = useState(summary?.country || 'US');
-  const [city, setCity] = useState(summary?.city || summary?.city_hint || '');
-  const [sugs, setSugs] = useState([]);
+  const [place, setPlace] = useState(null);
+  const [city, setCity] = useState(summary?.city || '');
+  const [matches, setMatches] = useState(null); // suggestions for what they typed (null = not searched)
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [found, setFound] = useState(null);
   const dialog = useRef(null);
 
   useEffect(() => { dialog.current?.focus(); }, [step]);
-
-  useEffect(() => {
-    if (step !== 2) return undefined;
-    const q = city.split(',')[0].trim();
-    if (q.length < 2) { setSugs([]); return undefined; }
-    let live = true;
-    const id = setTimeout(() => {
-      api.get('/api/local/cities', { params: { q, country: country === 'OTHER' ? '' : country } })
-        .then(({ data }) => { if (live) setSugs(Array.isArray(data?.cities) ? data.cities : []); })
-        .catch(() => {});
-    }, 200);
-    return () => { live = false; clearTimeout(id); };
-  }, [city, country, step]);
 
   const finish = (notify) => {
     api.post('/api/local/tour/seen', notify ? { notify: true } : {}).catch(() => {});
@@ -48,12 +37,18 @@ export default function LocalTour({ summary, startStep = 1, onClose, onOpenSpots
 
   const save = async (e) => {
     e?.preventDefault();
-    if (!city.trim()) { setError('Add your city.'); return; }
+    let chosen = place;
+    if (!chosen && matches && matches.length === 1) chosen = matches[0];  // one match: that's it
+    if (!chosen && matches && matches.length > 1) { setError('Pick your city from the list.'); return; }
+    const name = chosen ? placeLabel(chosen) : city.trim();
+    if (!name) { setError('Pick your city from the list.'); return; }
     setBusy(true);
     setError('');
     try {
-      const { data } = await api.post('/api/local/location', { country: country === 'OTHER' ? '' : country, city: city.trim() });
+      const where = chosen?.country || (country === 'OTHER' ? '' : country);
+      const { data } = await api.post('/api/local/location', { country: where, city: name });
       setFound(data);
+      if (!chosen) { finish(true); return; }  // a city we don't cover: saved, and we'll tell them when it's live
       setStep(3);
     } catch (err) {
       setError(err?.response?.data?.error || 'That did not save. Try again.');
@@ -63,12 +58,12 @@ export default function LocalTour({ summary, startStep = 1, onClose, onOpenSpots
   };
 
   const enough = found && found.reachable >= (found.min_to_promise || 3);
-  const place = (found?.city || city).split(',')[0];
+  const where = (found?.city || city).split(',')[0];
 
   return (
     <Overlay role="presentation" onMouseDown={(e) => { if (e.target === e.currentTarget) finish(); }}>
       <Dialog role="dialog" aria-modal="true" aria-labelledby="local-tour-title" tabIndex={-1} ref={dialog}>
-        <Hero>
+        <Hero $compact={step === 2}>
           {step === 3 && found?.preview?.length ? (
             <Photos>
               {found.preview.slice(0, 3).map((s) => <SpotThumb key={s.id} spot={s} big />)}
@@ -105,24 +100,16 @@ export default function LocalTour({ summary, startStep = 1, onClose, onOpenSpots
                   {COUNTRIES.map(([code, name]) => <option key={code} value={code}>{name}</option>)}
                 </select>
               </label>
-              <label>City or neighborhood
-                <input value={city} onChange={(e) => setCity(e.target.value)} placeholder="e.g. Brooklyn" autoComplete="off" />
-              </label>
             </Fields>
-            {sugs.length ? (
-              <Sugs aria-label="Suggestions">
-                {sugs.slice(0, 4).map((s) => (
-                  <button key={`${s.city}-${s.metro}`} type="button" onClick={() => setCity(s.area && s.area !== s.city ? `${s.city}, ${s.area}` : s.city)}>
-                    <span><MapPin size={14} aria-hidden="true" /> <b>{s.city}</b>{s.area && s.area !== s.city ? `, ${s.area}` : ''}</span>
-                    <em>{s.spots} spots</em>
-                  </button>
-                ))}
-              </Sugs>
-            ) : null}
+            <PlacePicker country={country} value={place} onPick={(p) => { setPlace(p); setError(''); }} onText={setCity}
+              onMatches={setMatches}
+              label="City or neighborhood" />
             {error ? <Err role="alert">{error}</Err> : null}
             <Row>
               <Ghost type="button" className="back" onClick={() => setStep(1)}>Back</Ghost>
-              <Primary type="submit" disabled={busy}>{busy ? 'Finding spots…' : 'Find spots near me'}</Primary>
+              <Primary type="submit" disabled={busy || (!place && !city.trim())}>
+                {busy ? 'Finding spots…' : !place && city.trim() && matches && !matches.length ? 'Notify me when it’s live' : 'Find spots near me'}
+              </Primary>
             </Row>
           </Body>
         ) : null}
@@ -131,7 +118,7 @@ export default function LocalTour({ summary, startStep = 1, onClose, onOpenSpots
           <Body>
             {enough ? (
               <>
-                <h2 id="local-tour-title">{found.reachable} spots near {place} can hear from you</h2>
+                <h2 id="local-tour-title">{found.reachable} spots near {where} can hear from you</h2>
                 <p>We found a way to reach each one. Your first 3 local pitches are free, on top of your brand picks.</p>
                 <Counts>
                   {Object.entries(found.counts || {}).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([k, n]) => (
@@ -145,7 +132,7 @@ export default function LocalTour({ summary, startStep = 1, onClose, onOpenSpots
               </>
             ) : (
               <>
-                <h2 id="local-tour-title">We're not in {place} yet</h2>
+                <h2 id="local-tour-title">We're not in {where} yet</h2>
                 <p>We're adding cities every week. We'll email you as soon as spots near you are ready.</p>
                 <Row>
                   <Primary type="button" onClick={() => finish(true)}>Notify me</Primary>
@@ -166,7 +153,7 @@ const Overlay = styled.div`
   @media (max-width: 600px) { align-items: flex-end; padding: 0; }
 `;
 const Dialog = styled.div`
-  width: 100%; max-width: 560px; max-height: calc(100vh - 32px); overflow: auto; background: #fff; border-radius: 28px;
+  box-sizing: border-box; width: 100%; max-width: 560px; max-height: calc(100vh - 32px); overflow: auto; background: #fff; border-radius: 28px;
   box-shadow: 0 30px 80px rgba(0, 0, 0, 0.3); font-family: ${t.fontSans}; color: ${t.ink}; outline: none;
   @media (max-width: 600px) { border-radius: 28px 28px 0 0; max-height: 92vh; }
 `;
@@ -180,7 +167,7 @@ const Hero = styled.div`
     position: absolute; right: 12px; top: 12px; width: 40px; height: 40px; border-radius: 50%; border: 0;
     background: rgba(255, 255, 255, 0.92); display: grid; place-items: center; cursor: pointer; color: ${t.ink};
   }
-  @media (max-width: 600px) { height: 150px; }
+  @media (max-width: 600px) { height: ${({ $compact }) => ($compact ? '92px' : '150px')}; }
 `;
 const MapArt = styled.div`
   position: absolute; inset: 0;
@@ -193,7 +180,7 @@ const MapArt = styled.div`
     background: ${t.accent}; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2); z-index: 1;
   }
   i::after { content: ''; position: absolute; inset: 7px; border-radius: 50%; background: #fff; }
-  i:nth-child(1) { left: 14%; top: 30%; } i:nth-child(2) { left: 36%; top: 60%; }
+  i:nth-child(1) { left: 24%; top: 52%; } i:nth-child(2) { left: 36%; top: 60%; }
   i:nth-child(3) { left: 58%; top: 26%; } i:nth-child(4) { left: 72%; top: 58%; background: ${t.hot}; }
 `;
 const Photos = styled.div`
@@ -232,25 +219,14 @@ const Ghost = styled.button`
   &.back { border: 1px solid ${t.line}; color: ${t.ink}; background: #fff; }
 `;
 const Fields = styled.div`
-  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px;
+  display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px;
   label { display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 600; min-width: 0; }
   select, input {
-    font: inherit; font-size: 15px; height: 50px; box-sizing: border-box; padding: 0 12px; width: 100%;
+    font: inherit; font-size: 16px; height: 50px; box-sizing: border-box; padding: 0 12px; width: 100%;
     border: 1px solid ${t.line}; border-radius: 14px; background: #f6f5f2; color: ${t.ink};
   }
   input:focus, select:focus { outline: 2px solid ${t.ink}; outline-offset: 0; background: #fff; }
   @media (max-width: 480px) { grid-template-columns: 1fr; }
-`;
-const Sugs = styled.div`
-  border: 1px solid ${t.line}; border-radius: 14px; overflow: hidden; margin-top: -4px;
-  button {
-    width: 100%; min-height: 44px; display: flex; justify-content: space-between; align-items: center; gap: 8px;
-    padding: 10px 14px; border: 0; border-top: 1px solid #f0efea; background: #fff; font: inherit; font-size: 14px;
-    cursor: pointer; text-align: left; color: ${t.ink};
-  }
-  button:first-child { border-top: 0; background: #f3fbf6; }
-  span { display: inline-flex; align-items: center; gap: 4px; }
-  em { font-style: normal; color: ${t.accentDeep}; font-weight: 600; white-space: nowrap; }
 `;
 const Counts = styled.ul`
   list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px;
