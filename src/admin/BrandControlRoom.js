@@ -323,7 +323,11 @@ export const Review = ({ data, open, decide }) => {
                 {b.logo_url ? <img src={b.logo_url} alt="" /> : <span className="ph">{(b.brand_name || '?')[0]}</span>}
                 <div>
                   <strong>{b.brand_name}</strong>
-                  <small>{b.category || 'no category'} · {(b.website || '').replace(/^https?:\/\//, '')}</small>
+                  <small>
+                    {b.category || 'no category'}
+                    {b.website ? <> · <a href={/^https?:\/\//.test(b.website) ? b.website : `https://${b.website}`} target="_blank"
+                      rel="noopener noreferrer" onClick={(e) => e.stopPropagation()}>{b.website.replace(/^https?:\/\//, '')} ↗</a></> : null}
+                  </small>
                 </div>
               </div>
               <p>{b.description}</p>
@@ -550,7 +554,13 @@ export const BrandDrawer = ({ id, onClose, decide, onChanged = () => {} }) => {
   const b = data?.brand;
   const level = data?.atlas?.level;
   return (
-    <Drawer open={Boolean(id)} onClose={onClose} width={Math.min(560, window.innerWidth)} title={b?.brand_name || ' '}>
+    <Drawer open={Boolean(id)} onClose={onClose} width={Math.min(560, window.innerWidth)}
+      title={b?.brand_name || ' '}
+      extra={b?.website ? (
+        <a href={/^https?:\/\//.test(b.website) ? b.website : `https://${b.website}`} target="_blank" rel="noopener noreferrer">
+          Open site ↗
+        </a>
+      ) : null}>
       {!data ? <Center><Spin /></Center> : (
         <DrawerBody>
           <Space size={4} wrap>

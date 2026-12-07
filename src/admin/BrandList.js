@@ -185,7 +185,12 @@ const BrandList = ({ open, refreshKey, onSpreadsheet }) => {
                   ? <img src={b.logo_url} alt="" /> : <span className="ph">{(b.brand_name || '?')[0]}</span>}
                 <div>
                   <strong>{b.brand_name}</strong>
-                  <small>{(b.website || '').replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '') || 'no website'}</small>
+                  {b.website ? (
+                    <SiteLink href={/^https?:\/\//.test(b.website) ? b.website : `https://${b.website}`} target="_blank"
+                      rel="noopener noreferrer" onClick={(e) => e.stopPropagation()} title="Open the brand's site in a new tab">
+                      {b.website.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '')} ↗
+                    </SiteLink>
+                  ) : <small>no website</small>}
                 </div>
               </Who>
               <Cell className="atlas">
@@ -287,6 +292,10 @@ const Head = styled.div`
   color: #666; font-size: 13px;
 `;
 const Center = styled.div`display: flex; justify-content: center; padding: 40px 0;`;
+const SiteLink = styled.a`
+  display: inline-block; font-size: 12px; color: #2563eb; text-decoration: none;
+  &:hover { text-decoration: underline; }
+`;
 const Row = styled.div`
   display: flex; gap: 12px; align-items: flex-start; padding: 12px 16px; border-bottom: 1px solid #f0f0f0;
   &:last-child { border-bottom: 0; }
