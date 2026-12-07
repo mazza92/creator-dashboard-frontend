@@ -41,3 +41,5 @@ export const createCampaign = (payload) =>
       e.reason = err?.response?.data?.reason;
       throw e;
     });
+
+export const getCreatorRequests = () => unwrap(api.get('/api/brand-workspace/creator-requests'), 'requests');

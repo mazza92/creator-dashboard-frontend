@@ -16,6 +16,7 @@ import ScanInput from '../app/brands/scan/ScanInput';
 import { ScanTurn, useScanTurns } from '../app/brands/scan/ScanReport';
 import { scan as t } from '../app/brands/scan/theme';
 import WorkspaceRoster from './WorkspaceRoster';
+import CreatorRequests from './CreatorRequests';
 import {
   createCampaign, getCampaigns, getSaved, getScanHistory, getWorkspace, openPortal, pollInsight, pollScan,
   removeCreator, saveCreator, startCheckout, startInsight, startScan,
@@ -1125,6 +1126,7 @@ export default function BrandWorkspace() {
           <button type="button" aria-label="Open menu" onClick={() => setOpen(true)}><Menu size={20} /></button>
           newcollab <span style={{ color: t.muted, fontWeight: 500 }}>· {name}</span>
         </TopBar>
+        {/^\/brand\/workspace(\/roster)?\/?$/.test(location.pathname) && <CreatorRequests email={ws.user.email} />}
         {status === 'pending' && (
           <Pane style={{ paddingBottom: 0 }}>
             <Banner $tone="warn">
