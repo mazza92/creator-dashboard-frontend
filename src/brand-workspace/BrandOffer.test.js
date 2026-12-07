@@ -24,7 +24,7 @@ test('helpers: work email domain and the ready-made note', () => {
   expect(brandDomain('sarah@glossier.com')).toBe('glossier.com');
   expect(brandDomain('sarah@gmail.com')).toBe('');
   expect(brandDomain('sarah@')).toBe('');
-  expect(defaultNote('Alyssa', 'gifted')).toMatch(/^Hi Alyssa, .*free PR box/);
+  expect(defaultNote('Alyssa', 'gifted')).toMatch(/^Hi Alyssa, .*our product/);
   expect(defaultNote('', 'paid')).toMatch(/^Hi there, .*UGC videos/);
 });
 
@@ -37,9 +37,11 @@ test('the creator stays on screen, the note follows the collab type, and the req
   });
   render(<BrandOffer username="alyssanicolee__" />);
   expect(await screen.findByText('@alyssanicolee__')).toBeInTheDocument();
-  expect(screen.getByRole('heading', { name: 'Send a PR box or brief to @alyssanicolee__' })).toBeInTheDocument();
+  expect(screen.getByRole('heading', { name: 'Send a UGC brief to @alyssanicolee__' })).toBeInTheDocument();
   const note = await screen.findByLabelText(/Quick note to Alyssa/);
-  expect(note.value).toMatch(/free PR box/);
+  expect(note.value).toMatch(/UGC videos/);
+  fireEvent.click(screen.getByRole('radio', { name: '🎁 Send product' }));
+  expect(note.value).toMatch(/our product for an honest video/);
   fireEvent.click(screen.getByRole('radio', { name: '💰 Paid UGC' }));
   expect(note.value).toMatch(/UGC videos/);
 
@@ -72,4 +74,18 @@ test('a personal Google account is refused before anything is sent', async () =>
   fireEvent.click(screen.getByRole('button', { name: 'Continue with Google' }));
   expect(await screen.findByRole('alert')).toHaveTextContent(/Google Workspace account, not a personal Gmail/);
   expect(api.post).not.toHaveBeenCalled();
+});
+
+test('the options follow what the creator offers', async () => {
+  const { offers } = require('./BrandOffer');
+  expect(offers({ rates_reel: 50 })).toEqual({ paid: true, gifted: false });
+  expect(offers({ accepts_gifted: true })).toEqual({ paid: false, gifted: true });
+  expect(offers({})).toEqual({ paid: true, gifted: true });
+
+  api.get.mockResolvedValue({ data: { first_name: 'Alyssa', accepts_gifted: true } });
+  render(<BrandOffer username="alyssanicolee__" />);
+  expect(await screen.findByRole('heading', { name: 'Send your product to @alyssanicolee__' })).toBeInTheDocument();
+  expect(screen.queryByRole('radio')).toBeNull();
+  expect(screen.getByText('Open to product sends')).toBeInTheDocument();
+  expect((await screen.findByLabelText(/Quick note to Alyssa/)).value).toMatch(/our product for an honest video/);
 });

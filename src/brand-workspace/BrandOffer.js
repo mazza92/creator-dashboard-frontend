@@ -1,5 +1,5 @@
 // /for-brands?creator=<username> (the portfolio's "Get in touch"): send first, account as a side effect (Dec 2026).
-// The creator stays on screen; the brand picks Gifted PR or Paid UGC, keeps or edits a ready note, gives a work email
+// The creator stays on screen; the brand picks Paid UGC or a product send, keeps or edits a ready note, gives a work email
 // (or Google) and sends. Email senders confirm with a one-click link (it delivers the request and opens their
 // workspace, no password). The confirmation offers to turn the note into an open campaign other creators apply to.
 import React, { useCallback, useContext, useEffect, useMemo, useState } from 'react';
@@ -21,7 +21,7 @@ export function defaultNote(first, type) {
   const who = first || 'there';
   return type === 'paid'
     ? `Hi ${who}, we're looking for 2-3 UGC videos for an upcoming campaign and love your style. Could we share our brief and budget?`
-    : `Hi ${who}, we love your content and would love to send you a free PR box. Interested?`;
+    : `Hi ${who}, we love your content and would love to send you our product for an honest video. Interested?`;
 }
 
 /** 'sarah@glossier.com' -> 'glossier.com'; '' for personal inboxes and anything that isn't an email yet. */
@@ -63,6 +63,22 @@ function useCreator(username) {
   return kit;
 }
 
+/** What this creator offers, from their portfolio settings: paid UGC, product sends, or both. */
+export function offers(kit) {
+  const k = kit || {};
+  const paid = [k.rates_reel, k.rates_tiktok, k.rates_photo].some((v) => Number(v) > 0)
+    || (Array.isArray(k.rates) && k.rates.some((r) => Number(r?.price ?? r?.amount ?? r?.value) > 0));
+  const gifted = k.rates_gifted === true || k.accepts_gifted === true;
+  // Nothing set yet: UGC by default, products welcome too.
+  if (!paid && !gifted) return { paid: true, gifted: true };
+  return { paid, gifted };
+}
+
+function openLabel(o) {
+  if (o.paid && o.gifted) return 'Open to UGC & product sends';
+  return o.paid ? 'Open to paid UGC' : 'Open to product sends';
+}
+
 function CreatorCard({ kit, username }) {
   const niches = (Array.isArray(kit?.niches) ? kit.niches : String(kit?.niches || '').split(','))
     .map((n) => String(n).trim()).filter(Boolean).slice(0, 2);
@@ -78,7 +94,7 @@ function CreatorCard({ kit, username }) {
           {meta ? <span>{meta}</span> : null}
         </div>
       </div>
-      <span className="open"><i aria-hidden="true" />Open to PR &amp; UGC</span>
+      <span className="open"><i aria-hidden="true" />{openLabel(offers(kit))}</span>
     </Who>
   );
 }
@@ -171,7 +187,7 @@ export default function BrandOffer({ username }) {
   const kit = useCreator(handle);
   const first = firstName(kit, handle);
   const { setUser } = useContext(UserContext) || {};
-  const [type, setType] = useState('gifted');
+  const [type, setType] = useState('paid');
   const [note, setNote] = useState('');
   const [edited, setEdited] = useState(false);
   const [email, setEmail] = useState('');
@@ -183,6 +199,9 @@ export default function BrandOffer({ username }) {
   const googleEnabled = Boolean(firebaseConfigured && auth);
 
   useEffect(() => { if (!edited) setNote(defaultNote(first, type)); }, [first, type, edited]);
+  const offer = useMemo(() => offers(kit), [kit]);
+  // A creator who only takes product sends starts on that option.
+  useEffect(() => { if (kit && !offer.paid && offer.gifted) setType('gifted'); }, [kit, offer]);
 
   const send = useCallback(async (extra) => {
     setError('');
@@ -207,7 +226,7 @@ export default function BrandOffer({ username }) {
         if (!cancelled && googleUser) {
           const idToken = await workIdToken(googleUser);
           const { data } = await api.post('/api/brand-workspace/creator-request', {
-            creator: handle, collab_type: draft.type || 'gifted', note: draft.note || '', idToken,
+            creator: handle, collab_type: draft.type || 'paid', note: draft.note || '', idToken,
           });
           if (setUser) persistLoggedInUser(setUser, data);
           setResult({ ...data, note: draft.note || '' });
@@ -263,12 +282,14 @@ export default function BrandOffer({ username }) {
           <>
             <Card>
               <CreatorCard kit={kit} username={handle} />
-              <h1>Send a PR box or brief to @{handle}</h1>
+              <h1>{offer.paid ? 'Send a UGC brief' : 'Send your product'} to @{handle}</h1>
               <p className="sub center">{who} gets your request straight away. No back-and-forth to start.</p>
-              <Toggle role="radiogroup" aria-label="Collab type">
-                <button type="button" role="radio" aria-checked={type === 'gifted'} onClick={() => setType('gifted')}>🎁 Gifted PR box</button>
-                <button type="button" role="radio" aria-checked={type === 'paid'} onClick={() => setType('paid')}>💰 Paid UGC</button>
+              {offer.paid && offer.gifted && (
+                <Toggle role="radiogroup" aria-label="Collab type">
+                {offer.paid && <button type="button" role="radio" aria-checked={type === 'paid'} onClick={() => setType('paid')}>💰 Paid UGC</button>}
+                {offer.gifted && <button type="button" role="radio" aria-checked={type === 'gifted'} onClick={() => setType('gifted')}>🎁 Send product</button>}
               </Toggle>
+              )}
               <form onSubmit={submit}>
                 <label className="lbl" htmlFor="offer-note">Quick note to {who}<span>Editable</span></label>
                 <textarea id="offer-note" rows={3} value={note} onChange={(e) => { setNote(e.target.value); setEdited(true); }} />
