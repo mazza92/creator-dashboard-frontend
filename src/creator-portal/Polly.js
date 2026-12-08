@@ -1538,6 +1538,115 @@ function KitMessage({ msg, onOpen, stream = false }) {
   );
 }
 
+// Side chat opening (Dec 2026). The server's opener is today's to-do when it names a brand (its chips are the
+// answers, nothing else mixed in); otherwise Polly's quick actions. Help is always one tap away.
+const DOCK_DO = [
+  { id: 'gifted_lists', label: 'Find brands to pitch', action: 'suggest_brands', deal: 'gifted', skip_discovery: true },
+  { id: 'name_a_brand', label: 'Write a pitch for a brand I name', action: 'ask_brand' },
+  { id: 'more_replies', label: 'Get more replies from brands', action: 'coach_profile' },
+  { id: 'paid_ugc', label: 'Show paid UGC I can apply to', action: 'suggest_gigs', skip_discovery: true },
+];
+const DOCK_HELP = [
+  { id: 'help_how', label: 'How does Polly work?', action: 'chat' },
+  { id: 'help_automate', label: 'What can you do for me automatically?', action: 'chat' },
+  { id: 'help_plan', label: 'A question about my plan or billing', action: 'chat' },
+];
+
+export function DockOpen({ firstName, greeting, starters, agent, busy, onChip, onAgent }) {
+  const todo = (starters || []).filter((s) => s && s.brand_id && s.action !== 'pitch_targets' && s.action !== 'autopilot');
+  const hasTodo = todo.length > 0;
+  const name = String(firstName || '').trim();
+  const notActive = agent && agent.state === 'ready';
+  // The opener already says hi: drop its "Hey Maya — " so the card reads as the to-do itself.
+  const todoText = String(greeting || '').replace(/^\s*(hey|hi)\b[^—\n]{0,40}[—-]\s*/i, '').replace(/^./, (c) => c.toUpperCase());
+  return (
+    <DockWrap>
+      <DockHello>{name ? `Hi ${name}, what can I do for you?` : 'Hi, what can I do for you?'}</DockHello>
+      {notActive ? (
+        <DockAuto type="button" onClick={onAgent}>
+          <span className="t">Let me do your outreach</span>
+          <span className="d">I pitch brands from your Gmail every day, follow up, and tell you who's interested.</span>
+          <span className="go">See what I'd send →</span>
+        </DockAuto>
+      ) : null}
+      {hasTodo ? (
+        <DockCard>
+          <DockKicker>Needs you</DockKicker>
+          <div className="msg"><PollyRichText text={todoText} /></div>
+          <DockChips>
+            {todo.slice(0, 4).map((s) => (
+              <button key={s.id || s.label} type="button" disabled={busy} onClick={() => onChip(s)}>{s.label}</button>
+            ))}
+          </DockChips>
+        </DockCard>
+      ) : null}
+      <DockKicker>I can</DockKicker>
+      <DockList>
+        {DOCK_DO.map((s) => (
+          <button key={s.id} type="button" disabled={busy} onClick={() => onChip(s)}>
+            <span>{s.label}</span><i aria-hidden="true">›</i>
+          </button>
+        ))}
+      </DockList>
+      <DockKicker>Need help?</DockKicker>
+      <DockList>
+        {DOCK_HELP.map((s) => (
+          <button key={s.id} type="button" disabled={busy} onClick={() => onChip(s)}>
+            <span>{s.label}</span><i aria-hidden="true">›</i>
+          </button>
+        ))}
+        <a href="mailto:team@newcollab.co?subject=Help%20with%20Newcollab">
+          <span>Email the Newcollab team</span><i aria-hidden="true">›</i>
+        </a>
+      </DockList>
+      <DockFoot>Or just type below. I answer anything about pitching, brands and your account.</DockFoot>
+    </DockWrap>
+  );
+}
+
+const DockWrap = styled.div`
+  display: grid; gap: 10px; padding: 4px 2px 12px; font-family: inherit; color: ${t.ink};
+`;
+const DockHello = styled.h2`
+  margin: 2px 0 4px; font-size: 19px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.25;
+`;
+const DockAuto = styled.button`
+  display: grid; gap: 4px; text-align: left; cursor: pointer; font-family: inherit;
+  padding: 14px; border-radius: 16px; border: 1px solid ${t.accentBorder}; background: ${t.accentSoft}; color: ${t.ink};
+  .t { font-size: 15px; font-weight: 800; }
+  .d { font-size: 13px; line-height: 1.45; color: ${t.muted}; }
+  .go { font-size: 13px; font-weight: 700; color: ${t.accent}; margin-top: 2px; }
+`;
+const DockCard = styled.section`
+  padding: 14px; border-radius: 16px; background: ${t.white}; border: 1px solid ${t.line};
+  .msg { font-size: 14px; line-height: 1.5; margin: 4px 0 10px; }
+  .msg p { margin: 0 0 6px; }
+`;
+const DockKicker = styled.div`
+  margin-top: 6px; font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: ${t.muted};
+`;
+const DockChips = styled.div`
+  display: flex; flex-wrap: wrap; gap: 6px;
+  button {
+    padding: 9px 13px; border-radius: 999px; border: 1px solid ${t.line}; background: ${t.bg}; color: ${t.ink};
+    font: 600 13px/1.2 inherit; font-family: inherit; cursor: pointer;
+  }
+  button:first-child { background: ${t.ink}; color: #fff; border-color: ${t.ink}; }
+  button:disabled { opacity: .6; cursor: wait; }
+`;
+const DockList = styled.div`
+  border: 1px solid ${t.line}; border-radius: 16px; overflow: hidden; background: ${t.white};
+  button, a {
+    display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 10px;
+    padding: 13px 14px; border: 0; background: none; cursor: pointer; text-align: left; text-decoration: none;
+    font: 600 14px/1.3 inherit; font-family: inherit; color: ${t.ink};
+  }
+  button + button, button + a { border-top: 1px solid ${t.line}; }
+  i { font-style: normal; color: ${t.muted}; font-size: 18px; line-height: 1; }
+  button:disabled { opacity: .6; cursor: wait; }
+`;
+const DockFoot = styled.p` margin: 4px 2px 0; font-size: 12.5px; color: ${t.muted}; line-height: 1.45; `;
+
 export default function Polly({ docked = false } = {}) {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
@@ -1615,6 +1724,7 @@ export default function Polly({ docked = false } = {}) {
   const threadRef = useRef(null);
   // Polly's home as a brand deal agent (Dec 2026): what she could do before activation, what she's doing after.
   const [agentHome, setAgentHome] = useState(null);
+  const [agentSettled, setAgentSettled] = useState(false);
   const [agentSheetOpen, setAgentSheetOpen] = useState(false);
   const stickToBottomRef = useRef(true);
   // Set once the creator sends a message (or a link sends one) in this visit. After that the chat behaves like
@@ -2437,6 +2547,12 @@ export default function Polly({ docked = false } = {}) {
   };
 
   const showAgent = Boolean(agentHome) && ready && !firstRun && !welcomeMode;
+  // Side chat (Dec 2026): one opening, no screens swapping in. It waits for the thread, the opener and the agent
+  // status, then shows the compact agent bar + today's to-do + what Polly does + help. The full agent home opens
+  // from the bar in a sheet.
+  const dockOpening = docked && !firstRun && !welcomeMode && messages.length === 0 && !autoAction
+    && !(busy && autoFiredRef.current) && !pendingLinkKind;
+  const dockWaiting = dockOpening && (!ready || !serverReady || (creatorId && !agentSettled));
 
   // Load the agent home, and refresh it after every turn so what's said in chat shows up there (a logged reply,
   // a paused agent, a sent pitch).
@@ -2445,7 +2561,8 @@ export default function Polly({ docked = false } = {}) {
     let live = true;
     apiClient.get('/api/polly/agent')
       .then((res) => { if (live && res?.data?.agent) setAgentHome(res.data.agent); })
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => { if (live) setAgentSettled(true); });
     return () => { live = false; };
   }, [ready, creatorId, firstRun, welcomeMode, busy]);
 
@@ -2854,7 +2971,7 @@ export default function Polly({ docked = false } = {}) {
           <button type="button" aria-label="Dismiss" onClick={() => setLiveToast(null)}>×</button>
         </LiveToast>
       ) : null}
-      {showAgent && messages.length ? (
+      {showAgent && (messages.length || docked) ? (
         // Pinned outside the scrolling chat, always visible while there's a conversation (Dec 2026: tied to
         // scroll position it stopped reappearing once the creator had scrolled back to the top). Tap: the agent
         // home opens in a sheet over the chat, which never moves.
@@ -2888,10 +3005,29 @@ export default function Polly({ docked = false } = {}) {
             onBrowse={() => navigate(DIRECTORY_PATH)}
           />
         ) : null}
-        {showAgent ? (
+        {showAgent && !docked ? (
           <AgentHome agent={agentHome} onAction={agentAction} />
         ) : null}
-        {!firstRun && ready && creatorId && !welcomeMode ? (
+        {dockOpening ? (
+          dockWaiting ? (
+            <ResumePending aria-busy="true">
+              <ResumeBar $w="70%" $h="54" />
+              <ResumeBar $w="100%" $h="44" />
+              <ResumeBar $w="100%" $h="44" />
+            </ResumePending>
+          ) : (
+            <DockOpen
+              firstName={user?.first_name || ''}
+              greeting={scrubPollyVoice(greeting)}
+              starters={starters}
+              agent={agentHome}
+              busy={busy}
+              onChip={sendStarter}
+              onAgent={() => setAgentSheetOpen(true)}
+            />
+          )
+        ) : null}
+        {!firstRun && ready && creatorId && !welcomeMode && !dockOpening ? (
           <PollyChecklist onOpenTracker={() => navigate(TRACKER_PATH)} />
         ) : null}
         {firstRun ? null : welcomeMode ? (
@@ -2915,7 +3051,7 @@ export default function Polly({ docked = false } = {}) {
             <ResumeBar $w="42%" $h="36" $end />
             <ResumeBar $w="70%" $h="54" />
           </ResumePending>
-        ) : messages.length === 0 && !showAgent && !autoAction && !(busy && autoFiredRef.current) ? (
+        ) : messages.length === 0 && !showAgent && !docked && !autoAction && !(busy && autoFiredRef.current) ? (
           <Empty>
             <AvatarMark src={POLLY_AVATAR_URL} alt="Polly" />
             <Title>Polly</Title>
