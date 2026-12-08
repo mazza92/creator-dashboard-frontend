@@ -337,6 +337,13 @@ const PortfolioBuilder = ({ currentUser }) => {
 
   const avatarUrl = extras.avatarUrl;
   const strength = portfolioStrength(kitSettings || {}, { avatarUrl });
+  if (typeof window !== 'undefined' && kitSettings) {
+    const sig = `${strength.score}`;
+    if (window.__ncKitStrengthSig !== sig) {
+      window.__ncKitStrengthSig = sig;
+      setTimeout(() => window.dispatchEvent(new CustomEvent('nc-portfolio-strength', { detail: strength })), 0);
+    }
+  }
   const scoreDraft = (draft) => portfolioStrength(
     { ...draftToSettingsPatch(draft, currentUser), avatar_url: avatarUrl, kit_tagline: kitSettings?.kit_tagline },
     { avatarUrl },
@@ -346,6 +353,7 @@ const PortfolioBuilder = ({ currentUser }) => {
     latestDraft.current = draft;
     if (saveTimer.current) { clearTimeout(saveTimer.current); saveTimer.current = null; }
     await saveDraft(draft);
+    try { window.dispatchEvent(new CustomEvent('nc-portfolio-strength', { detail: scoreDraft(draft) })); } catch (_) { /* ignore */ }
   };
 
   const closeCoach = async () => {
