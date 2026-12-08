@@ -284,6 +284,31 @@ export default function KitStudioEditor({
   useKitFonts(font);
   useEffect(() => setDockReady(true), []);
 
+  // Floating buttons (Polly's bubble) sit above this bar instead of covering Save: publish how much of the
+  // bottom-right corner the bar takes as --nc-bottom-bar.
+  const dockRef = useRef(null);
+  useEffect(() => {
+    if (!dockReady || pickerOpen) return undefined;
+    const root = document.documentElement;
+    const measure = () => {
+      const el = dockRef.current;
+      if (!el) return;
+      const r = el.getBoundingClientRect();
+      const visible = r.width > 0 && r.height > 0;
+      const reachesCorner = r.right > window.innerWidth - 110;
+      root.style.setProperty('--nc-bottom-bar', visible && reachesCorner ? `${Math.max(0, window.innerHeight - r.top - (parseFloat(getComputedStyle(root).getPropertyValue('--nc-tabbar')) || 0)) + 8}px` : '0px');
+    };
+    measure();
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(measure) : null;
+    if (ro && dockRef.current) ro.observe(dockRef.current);
+    window.addEventListener('resize', measure);
+    return () => {
+      if (ro) ro.disconnect();
+      window.removeEventListener('resize', measure);
+      root.style.removeProperty('--nc-bottom-bar');
+    };
+  }, [dockReady, pickerOpen]);
+
   const kit = buildStudioKit({
     layout, name, socialProfiles, niche, email, headline, about, location,
     offerId, customRates, look, font, accent, coverUrl, examples, brandLogos, testimonials, formatIds, extras,
@@ -1028,7 +1053,7 @@ export default function KitStudioEditor({
         </PickerScrim>
       ) : null}
       {dockReady && !pickerOpen ? createPortal(
-        <Dock $embedded={embedded} $desktop={startInPreview} role="toolbar" aria-label="Edit or preview this portfolio">
+        <Dock ref={dockRef} $embedded={embedded} $desktop={startInPreview} role="toolbar" aria-label="Edit or preview this portfolio">
           <Segment>
             <SegBtn type="button" $on={pane === 'edit'} onClick={() => showPane('edit')}>Edit</SegBtn>
             <SegBtn type="button" $on={pane === 'preview'} onClick={() => showPane('preview')}>Preview</SegBtn>
