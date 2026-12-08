@@ -28,6 +28,9 @@ Disallow: /private/
 Disallow: /api/
 Disallow: /dashboard/
 Disallow: /settings/
+# Sign-up and login screens (Dec 2026: brand pages' sign-up links were crawled as /register?redirect=...)
+Disallow: /register
+Disallow: /login
 Disallow: /login
 Disallow: /forgot-password
 Disallow: /reset-password
@@ -71,6 +74,9 @@ Disallow: /private/
 Disallow: /api/
 Disallow: /dashboard/
 Disallow: /settings/
+# Sign-up and login screens (Dec 2026: brand pages' sign-up links were crawled as /register?redirect=...)
+Disallow: /register
+Disallow: /login
 Disallow: /login
 Disallow: /forgot-password
 Disallow: /reset-password

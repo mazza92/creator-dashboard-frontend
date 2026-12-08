@@ -12,6 +12,12 @@ const MAX_PAGES = 50;
 const FETCH_CONCURRENCY = 6;
 const FETCH_BUDGET_MS = 12000;
 
+// lastmod must mean "this page's content changed". Pages built from live data (changeFrequency 'daily': the
+// directory, brands running ads, brands replying...) use today; every other page uses the date its content last
+// changed, updated by hand when the page is edited. Dec 2026: stamping every page "now" on each build taught Google
+// to ignore our lastmod.
+const CONTENT_UPDATED = '2026-12-08';
+
 // Revalidate hourly — brand list changes weekly, blogs monthly, but we keep
 // the window short so new brands appear in GSC quickly.
 export const revalidate = 3600;
@@ -128,7 +134,8 @@ function sitemapEntry(url, lastModified, changeFrequency, priority) {
 
 function staticEntries(now) {
   return STATIC_PAGES
-    .map(p => sitemapEntry(`${BASE}${p.url}`, now, p.changeFrequency, p.priority))
+    .map(p => sitemapEntry(`${BASE}${p.url}`, p.changeFrequency === 'daily' ? now : (p.lastModified || CONTENT_UPDATED),
+      p.changeFrequency, p.priority))
     .filter(Boolean);
 }
 
@@ -153,8 +160,8 @@ function blogEntries(now) {
       })
       .filter(Boolean)
       .concat(
-        BLOG_TOPICS.map((t) => sitemapEntry(`${BASE}/blog/topic/${t.slug}`, now, 'weekly', 0.8)),
-        Object.keys(BLOG_AUTHORS).map((a) => sitemapEntry(`${BASE}/blog/author/${a}`, now, 'monthly', 0.5)),
+        BLOG_TOPICS.map((t) => sitemapEntry(`${BASE}/blog/topic/${t.slug}`, CONTENT_UPDATED, 'weekly', 0.8)),
+        Object.keys(BLOG_AUTHORS).map((a) => sitemapEntry(`${BASE}/blog/author/${a}`, CONTENT_UPDATED, 'monthly', 0.5)),
       )
       .filter(Boolean);
   } catch (err) {
@@ -249,10 +256,10 @@ async function portfolioHubEntries(now) {
 }
 
 function toolEntries(now) {
-  const out = [sitemapEntry(`${BASE}/tools`, now, 'weekly', 0.9)];
+  const out = [sitemapEntry(`${BASE}/tools`, CONTENT_UPDATED, 'weekly', 0.9)];
   for (const tool of Object.keys(TOOLS)) {
-    out.push(sitemapEntry(`${BASE}/tools/${tool}`, now, 'monthly', 0.8));
-    for (const v of variantsFor(tool)) out.push(sitemapEntry(`${BASE}/tools/${tool}/${v.slug}`, now, 'monthly', 0.6));
+    out.push(sitemapEntry(`${BASE}/tools/${tool}`, CONTENT_UPDATED, 'monthly', 0.8));
+    for (const v of variantsFor(tool)) out.push(sitemapEntry(`${BASE}/tools/${tool}/${v.slug}`, CONTENT_UPDATED, 'monthly', 0.6));
   }
   return out.filter(Boolean);
 }
