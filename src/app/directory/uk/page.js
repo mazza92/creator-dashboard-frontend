@@ -1,6 +1,7 @@
 import { Suspense } from 'react';
 import { SiteFooter } from '../../components/LandingPageLayoutNext';
 import DirectoryBrandLinks from '../DirectoryBrandLinks';
+import CountryGuideLink from '../CountryGuideLink';
 import UKDirectoryClient from './UKDirectoryClient';
 
 // SEO metadata for UK Directory
@@ -37,6 +38,7 @@ export default function UKDirectoryPage() {
         <UKDirectoryClient />
       </Suspense>
       <DirectoryBrandLinks label="UK" region="UK" />
+      <CountryGuideLink href="/blog/uk-brands-that-send-pr-packages-2026" label="UK brands that send PR packages (2026)" />
       <SiteFooter />
     </>
   );

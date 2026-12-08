@@ -1,6 +1,7 @@
 import { Suspense } from 'react';
 import { SiteFooter } from '../../components/LandingPageLayoutNext';
 import DirectoryBrandLinks from '../DirectoryBrandLinks';
+import CountryGuideLink from '../CountryGuideLink';
 import CanadaDirectoryClient from './CanadaDirectoryClient';
 
 // SEO metadata for Canada Directory
@@ -37,6 +38,7 @@ export default function CanadaDirectoryPage() {
         <CanadaDirectoryClient />
       </Suspense>
       <DirectoryBrandLinks label="Canadian" region="Canada" />
+      <CountryGuideLink href="/blog/how-to-get-pr-packages-canada-2026" label="How to get PR packages in Canada (2026)" />
       <SiteFooter />
     </>
   );
