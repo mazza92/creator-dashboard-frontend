@@ -1596,8 +1596,7 @@ export function DockOpen({ firstName, greeting, starters, agent, busy, onChip, o
         </DockTodo>
       ) : null}
       <DockFoot>
-        Questions about pitching, brands or your plan? Type below.{' '}
-        <a href="mailto:team@newcollab.co?subject=Help%20with%20Newcollab">Email the team</a>
+        Questions about pitching, brands or your plan? Just type below.
       </DockFoot>
     </DockWrap>
   );
