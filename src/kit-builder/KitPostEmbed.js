@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import styled from 'styled-components';
-import { FaInstagram, FaPlay, FaTiktok, FaYoutube } from 'react-icons/fa';
+import { FaInstagram, FaTiktok, FaYoutube } from 'react-icons/fa';
 import { getProxiedMediaUrl, getRuntimeApiUrl } from '../config/api';
 import { sanitizeExampleUrl } from './themes';
 import TikTokVideo from '../components/TikTokVideo';
@@ -55,6 +55,7 @@ export function parseSocialUrl(raw) {
     return {
       platform: 'instagram',
       href,
+      profile: shortcode ? null : (path.split('/').filter(Boolean)[0] || null),
       poster: null,
       posterPlayer: embed,
       playerSrc: embed,
@@ -65,6 +66,7 @@ export function parseSocialUrl(raw) {
     return {
       platform: 'tiktok',
       href,
+      profile: id ? null : ((path.match(/\/@([^/?]+)/) || [])[1] || null),
       id: id || null,
       poster: null,
       posterPlayer: id ? tiktokPlayerSrc(id, false) : null,
@@ -90,142 +92,126 @@ function previewStillSrc(parsed) {
   return `${base}/api/portfolio/media-preview?url=${encodeURIComponent(parsed.href)}&as=img`;
 }
 
-function PlatformMark({ platform }) {
-  if (platform === 'tiktok') return <FaTiktok size={12} />;
-  if (platform === 'youtube') return <FaYoutube size={12} />;
-  return <FaInstagram size={12} />;
+const PLATFORM_LABEL = { tiktok: 'TikTok', youtube: 'YouTube', instagram: 'Instagram' };
+
+function PlatformMark({ platform, size = 12 }) {
+  if (platform === 'tiktok') return <FaTiktok size={size} />;
+  if (platform === 'youtube') return <FaYoutube size={size} />;
+  return <FaInstagram size={size} />;
 }
 
+/** The overlay every playable tile shares: a soft bottom fade, a centered glass play button, the platform badge. */
+function Overlay({ platform, label, onClick }) {
+  return (
+    <Hit type="button" onClick={onClick} aria-label={label}>
+      <Shade aria-hidden="true" />
+      <Play aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="20" height="20"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.4-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z" fill="currentColor" /></svg>
+      </Play>
+      <Badge aria-hidden="true"><PlatformMark platform={platform} size={11} /><i>{PLATFORM_LABEL[platform] || ''}</i></Badge>
+    </Hit>
+  );
+}
+
+/** A profile link (not a single post) pasted as an example: a clean "see my work" tile, never a black player. */
+function ProfileTile({ parsed }) {
+  const label = PLATFORM_LABEL[parsed.platform] || 'profile';
+  return (
+    <Card as="a" href={parsed.href} target="_blank" rel="noopener noreferrer" $profile
+      aria-label={`See more on ${label}`}>
+      <ProfileInner>
+        <ProfileIcon><PlatformMark platform={parsed.platform} size={22} /></ProfileIcon>
+        {parsed.profile ? <ProfileHandle>@{parsed.profile}</ProfileHandle> : null}
+        <ProfileCta>See my videos on {label} →</ProfileCta>
+      </ProfileInner>
+    </Card>
+  );
+}
+
+/**
+ * One example video in a kit: a 9:16 still with a play button; plays in place on tap.
+ * Still order: the thumbnail we saved for the post, then our media preview, then a platform mark.
+ */
 export default function KitPostEmbed({ url, poster: posterProp }) {
   const parsed = parseSocialUrl(url);
+  const saved = posterProp ? getProxiedMediaUrl(posterProp) : '';
+  const fallback = parsed ? (parsed.poster || previewStillSrc(parsed)) : '';
+  const [src, setSrc] = useState(saved || fallback);
+  const [ready, setReady] = useState(false);
+  const [failed, setFailed] = useState(false);
   const [playing, setPlaying] = useState(false);
-  const useSavedStill = !!(posterProp && !parsed?.posterPlayer);
-  const savedPoster = useSavedStill ? getProxiedMediaUrl(posterProp) : '';
-  const [poster, setPoster] = useState(savedPoster || parsed?.poster || '');
-  const [stillFailed, setStillFailed] = useState(false);
-  const [stillReady, setStillReady] = useState(false);
 
   useEffect(() => {
+    setSrc(saved || fallback);
+    setReady(false);
+    setFailed(false);
     setPlaying(false);
-    setStillFailed(false);
-    setStillReady(false);
-    if (posterProp && !parsed?.posterPlayer) {
-      setPoster(getProxiedMediaUrl(posterProp));
-      return undefined;
-    }
-    if (parsed?.poster) {
-      setPoster(parsed.poster);
-      return undefined;
-    }
-    if (parsed?.posterPlayer) {
-      if (parsed.platform === 'tiktok' && parsed.href) {
-        setPoster(previewStillSrc(parsed));
-        return undefined;
-      }
-      setPoster('');
-      return undefined;
-    }
-    if (!parsed?.href) return undefined;
-    setPoster(previewStillSrc(parsed));
-    return undefined;
-  }, [parsed?.href, parsed?.poster, parsed?.platform, posterProp]);
+  }, [saved, fallback]);
 
   if (!parsed) return null;
+  if (parsed.profile && !parsed.playerSrc) return <ProfileTile parsed={parsed} />;
   // TikTok's embedded player fails ("Player authentication failed"): play our stored copy instead.
-  if (parsed.platform === 'tiktok' && parsed.id) return <TikTokKitPost parsed={parsed} fallbackStill={poster} />;
+  if (parsed.platform === 'tiktok' && parsed.id) {
+    return <TikTokKitPost parsed={parsed} still={saved || fallback} />;
+  }
 
-  const isInstagram = parsed.platform === 'instagram';
-  const nativePlay = isInstagram && !!parsed.posterPlayer;
-  const canPlayInline = !!parsed.playerSrc;
-  const showPosterFrame = !!parsed.posterPlayer && !stillReady && (
-    parsed.platform !== 'tiktok' || stillFailed
-  );
-  const showStill = poster && !stillFailed;
-
-  const open = () => {
-    if (canPlayInline) {
-      setPlaying(true);
+  const onError = (e) => {
+    if (parsed.platform === 'youtube' && !e.currentTarget.dataset.fallback && src.includes('maxresdefault')) {
+      e.currentTarget.dataset.fallback = '1';
+      setSrc(src.replace('maxresdefault', 'hqdefault'));
       return;
     }
-    window.open(parsed.href, '_blank', 'noopener,noreferrer');
+    if (src === saved && fallback && fallback !== saved) {
+      setSrc(fallback);
+      return;
+    }
+    setFailed(true);
   };
+  const open = () => {
+    if (parsed.playerSrc) setPlaying(true);
+    else window.open(parsed.href, '_blank', 'noopener,noreferrer');
+  };
+  // Instagram with no still at all: its own embed is the only picture we can show; it plays natively.
+  const nativeOnly = parsed.platform === 'instagram' && failed && !!parsed.posterPlayer;
 
   return (
     <Card>
       {playing && parsed.playerSrc ? (
-        parsed.posterPlayer ? (
-            <IdleFrame
-              $ig={isInstagram}
-              $tt={parsed.platform === 'tiktok'}
-              $live
-              src={parsed.playerSrc}
-              title="Creator video"
-              allow="autoplay; fullscreen; encrypted-media; picture-in-picture"
-              allowFullScreen
-            />
-        ) : (
-          <iframe
-            src={parsed.playerSrc}
-            title="Creator video"
-            allow="autoplay; fullscreen; encrypted-media; picture-in-picture"
-            allowFullScreen
-          />
-        )
+        <Frame
+          $ig={parsed.platform === 'instagram'}
+          src={parsed.playerSrc}
+          title="Creator video"
+          allow="autoplay; fullscreen; encrypted-media; picture-in-picture"
+          allowFullScreen
+        />
+      ) : nativeOnly ? (
+        <>
+          <Frame $ig src={parsed.posterPlayer} title="Creator video"
+            allow="autoplay; fullscreen; encrypted-media; picture-in-picture" />
+          <Badge aria-hidden="true"><PlatformMark platform={parsed.platform} size={11} /><i>Instagram</i></Badge>
+        </>
       ) : (
         <>
-          {showPosterFrame ? (
-            <IdleFrame
-              $ig={isInstagram}
-              $tt={parsed.platform === 'tiktok'}
-              $live={nativePlay}
-              src={parsed.posterPlayer}
-              title={nativePlay ? 'Creator video' : ''}
-              tabIndex={nativePlay ? 0 : -1}
-              aria-hidden={nativePlay ? undefined : 'true'}
-              allow={nativePlay ? 'autoplay; fullscreen; encrypted-media; picture-in-picture' : 'encrypted-media'}
-            />
+          {!failed && src ? (
+            <Still $on={ready} src={src} alt="" loading="lazy" decoding="async"
+              onLoad={() => setReady(true)} onError={onError} />
           ) : null}
-          {showStill ? (
-            <Still
-              $on={stillReady}
-              src={poster}
-              alt=""
-              onLoad={() => { setStillFailed(false); setStillReady(true); }}
-              onError={(e) => {
-                if (parsed.platform === 'youtube' && !e.currentTarget.dataset.fallback) {
-                  e.currentTarget.dataset.fallback = '1';
-                  e.currentTarget.src = poster.replace('maxresdefault', 'hqdefault');
-                  return;
-                }
-                setStillFailed(true);
-                setPoster('');
-              }}
-            />
-          ) : null}
-          {!showStill && !showPosterFrame ? (
-            <Empty><PlatformMark platform={parsed.platform} /></Empty>
-          ) : null}
-          {nativePlay ? (
-            <Badge><PlatformMark platform={parsed.platform} /></Badge>
-          ) : (
-            <Hit type="button" onClick={open} aria-label="Play video">
-              <Shade />
-              <Play><FaPlay size={14} /></Play>
-              <Badge><PlatformMark platform={parsed.platform} /></Badge>
-            </Hit>
-          )}
+          {!ready ? <Empty $platform={parsed.platform}><PlatformMark platform={parsed.platform} size={20} /></Empty> : null}
+          <Overlay platform={parsed.platform} label={parsed.playerSrc ? 'Play video' : `Watch on ${PLATFORM_LABEL[parsed.platform]}`} onClick={open} />
         </>
       )}
     </Card>
   );
 }
 
-function TikTokKitPost({ parsed, fallbackStill }) {
+function TikTokKitPost({ parsed, still }) {
   const handle = tiktokHandleFromUrl(parsed.href);
   const media = useTikTokMedia(parsed.id, handle);
   const [playing, setPlaying] = useState(false);
+  const [stillOk, setStillOk] = useState(false);
   const [stillFailed, setStillFailed] = useState(false);
   const hasVideo = !!(media && media.video);
+  const cover = (media && media.cover) || '';
   const open = () => {
     if (hasVideo) setPlaying(true);
     else window.open(parsed.href, '_blank', 'noopener,noreferrer');
@@ -233,20 +219,18 @@ function TikTokKitPost({ parsed, fallbackStill }) {
   return (
     <Card>
       {playing && hasVideo ? (
-        <video src={media.video} poster={media.cover || undefined} controls autoPlay playsInline
+        <video src={media.video} poster={cover || still || undefined} controls autoPlay playsInline
           style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', background: '#111' }} />
       ) : (
         <>
-          {fallbackStill && !stillFailed && !(media && media.cover) ? (
-            <Still $on src={fallbackStill} alt="" onError={() => setStillFailed(true)} />
+          {!stillOk && !cover ? <Empty $platform="tiktok"><PlatformMark platform="tiktok" size={20} /></Empty> : null}
+          {still && !stillFailed ? (
+            <Still $on={stillOk} src={still} alt="" loading="lazy" decoding="async"
+              onLoad={() => setStillOk(true)} onError={() => setStillFailed(true)} />
           ) : null}
-          {!fallbackStill || stillFailed ? <Empty><PlatformMark platform="tiktok" /></Empty> : null}
-          <TikTokVideo id={parsed.id} handle={handle} autoPlay={false} />
-          <Hit type="button" onClick={open} aria-label={hasVideo ? 'Play video' : 'Watch on TikTok'}>
-            <Shade />
-            <Play><FaPlay size={14} /></Play>
-            <Badge><PlatformMark platform="tiktok" /></Badge>
-          </Hit>
+          {/* Our stored copy: a muted loop while on screen, over the still once it loads. */}
+          <TikTokVideo id={parsed.id} handle={handle} autoPlay={false} style={{ zIndex: 1 }} />
+          <Overlay platform="tiktok" label={hasVideo ? 'Play video' : 'Watch on TikTok'} onClick={open} />
         </>
       )}
     </Card>
@@ -255,75 +239,84 @@ function TikTokKitPost({ parsed, fallbackStill }) {
 
 const Card = styled.div`
   position: relative;
+  display: block;
   width: 100%;
-  max-width: 220px;
   aspect-ratio: 9 / 16;
   overflow: hidden;
-  background: #111;
-  border-radius: 10px;
-  container-type: size;
-  iframe, img {
+  isolation: isolate;
+  background: ${p => (p.$profile ? 'linear-gradient(160deg, #2B2B2E 0%, #111113 100%)' : '#141416')};
+  border-radius: 16px;
+  box-shadow: 0 1px 2px rgba(17, 17, 17, .06), 0 10px 28px -12px rgba(17, 17, 17, .35);
+  color: #fff;
+  text-decoration: none;
+  transform: translateZ(0);
+  transition: transform .25s ease, box-shadow .25s ease;
+  @media (hover: hover) {
+    &:hover { transform: translateY(-2px); box-shadow: 0 1px 2px rgba(17,17,17,.06), 0 18px 36px -14px rgba(17,17,17,.45); }
+    &:hover img { transform: scale(1.03); }
+  }
+  iframe, img, video {
     position: absolute;
     inset: 0;
     width: 100%;
     height: 100%;
     border: 0;
     object-fit: cover;
-    background: #111;
+    background: transparent;
   }
+  img { transition: opacity .3s ease, transform .5s ease; }
 `;
 
-const IdleFrame = styled.iframe`
-  pointer-events: ${p => p.$live ? 'auto' : 'none'};
+const Frame = styled.iframe`
   ${p => p.$ig ? `
+    /* Instagram's embed has a header and caption: show only the video area, scaled to the card. */
     inset: auto !important;
     width: 326px !important;
     height: 640px !important;
     left: 50% !important;
     top: -54px !important;
-    transform: translateX(-50%) scale(max(100cqw / 326px, 100cqh / 326px));
+    transform: translateX(-50%) scale(max(calc(100cqw / 326px), calc(100cqh / 326px)));
     transform-origin: top center;
-  ` : p.$tt ? `
-    width: 100% !important;
-    height: 100% !important;
-    top: 0 !important;
-    left: 0 !important;
-  ` : `
-    width: 124% !important;
-    height: 124% !important;
-    top: -12% !important;
-    left: -12% !important;
-  `}
+  ` : ''}
 `;
 
 const Still = styled.img`
-  z-index: 1;
+  z-index: 0;
   opacity: ${p => p.$on ? 1 : 0};
 `;
 
-const Empty = styled.div`
+const Empty = styled.span`
   position: absolute;
   inset: 0;
-  display: grid;
-  place-items: center;
-  color: #fff;
-  opacity: .55;
+  z-index: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: rgba(255,255,255,.45);
+  background: radial-gradient(120% 80% at 50% 0%, rgba(255,255,255,.08), transparent 60%), #141416;
 `;
 
 const Hit = styled.button`
   position: absolute;
   inset: 0;
   z-index: 2;
+  display: block;
+  margin: 0;
   padding: 0;
   border: 0;
   cursor: pointer;
   background: transparent;
+  -webkit-tap-highlight-color: transparent;
+  &:focus-visible { outline: 3px solid rgba(255,255,255,.9); outline-offset: -3px; border-radius: 16px; }
+  @media (hover: hover) { &:hover > span:nth-child(2) { transform: translate(-50%, -50%) scale(1.06); } }
 `;
 
 const Shade = styled.span`
   position: absolute;
   inset: 0;
-  background: linear-gradient(180deg, transparent 48%, rgba(0,0,0,.45) 100%);
+  display: block;
+  margin: 0;
+  background: linear-gradient(180deg, rgba(0,0,0,.18) 0%, transparent 22%, transparent 60%, rgba(0,0,0,.42) 100%);
   pointer-events: none;
 `;
 
@@ -331,31 +324,84 @@ const Play = styled.span`
   position: absolute;
   left: 50%;
   top: 50%;
-  z-index: 3;
-  width: 46px;
-  height: 46px;
-  margin: -23px 0 0 -23px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 52px;
+  height: 52px;
+  margin: 0;
   border-radius: 999px;
-  display: grid;
-  place-items: center;
-  background: rgba(255,255,255,.94);
-  color: #111;
-  box-shadow: 0 8px 24px rgba(0,0,0,.28);
+  transform: translate(-50%, -50%);
+  background: rgba(255,255,255,.22);
+  -webkit-backdrop-filter: blur(10px) saturate(140%);
+  backdrop-filter: blur(10px) saturate(140%);
+  border: 1px solid rgba(255,255,255,.45);
+  color: #fff;
+  box-shadow: 0 6px 20px rgba(0,0,0,.25);
+  transition: transform .2s ease;
   pointer-events: none;
-  svg { margin-left: 2px; }
+  svg { display: block; margin-left: 3px; filter: drop-shadow(0 1px 2px rgba(0,0,0,.25)); }
 `;
 
 const Badge = styled.span`
   position: absolute;
-  left: 8px;
-  bottom: 8px;
+  left: 10px;
+  top: 10px;
   z-index: 2;
-  width: 26px;
-  height: 26px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 24px;
+  margin: 0;
+  padding: 0 9px 0 8px;
   border-radius: 999px;
-  display: grid;
-  place-items: center;
-  background: rgba(0,0,0,.55);
+  background: rgba(0,0,0,.38);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
   color: #fff;
+  font: 600 11px/1 -apple-system, system-ui, 'Segoe UI', sans-serif;
+  letter-spacing: .01em;
   pointer-events: none;
+  svg { display: block; flex-shrink: 0; }
+  i { font-style: normal; }
+`;
+
+const ProfileInner = styled.span`
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin: 0;
+  padding: 18px;
+  text-align: center;
+`;
+
+const ProfileIcon = styled.span`
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 52px;
+  height: 52px;
+  margin: 0;
+  border-radius: 999px;
+  background: rgba(255,255,255,.12);
+  border: 1px solid rgba(255,255,255,.22);
+`;
+
+const ProfileHandle = styled.span`
+  display: block;
+  margin: 0;
+  font: 700 15px/1.2 -apple-system, system-ui, 'Segoe UI', sans-serif;
+  color: #fff;
+  word-break: break-word;
+`;
+
+const ProfileCta = styled.span`
+  display: block;
+  margin: 0;
+  font: 500 12px/1.4 -apple-system, system-ui, 'Segoe UI', sans-serif;
+  color: rgba(255,255,255,.72);
 `;
