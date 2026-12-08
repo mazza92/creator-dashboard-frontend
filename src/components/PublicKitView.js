@@ -177,15 +177,16 @@ function PublicKitView({
     : 0;
 
   const workSection = (
-    <Section $center>
+    <Section>
+      <Kicker>My work</Kicker>
       <DisplayTitle>Example videos</DisplayTitle>
       {workItems.length > 0 ? (
-        <VideoRow>
+        <VideoRow $count={workItems.length}>
           {workItems.map((item) => (
             <WorkCard key={item.url}>
               <KitPostEmbed url={item.url} poster={posterByKey[mediaKey(item.url)]} />
-              {item.title ? <b>{item.title}</b> : null}
-              {item.description ? <span>{item.description}</span> : null}
+              {item.title ? <WorkTitle>{item.title}</WorkTitle> : null}
+              {item.description ? <WorkText>{item.description}</WorkText> : null}
             </WorkCard>
           ))}
         </VideoRow>
@@ -202,7 +203,7 @@ function PublicKitView({
     <Section>
       <Kicker>Packages</Kicker>
       <Title>How to work together</Title>
-      <PackageGrid>
+      <PackageGrid $count={[kit.ratesReel > 0, kit.ratesTiktok > 0, kit.ratesPhoto > 0, !!kit.gifted].filter(Boolean).length}>
         {kit.ratesReel > 0 && (
           <PackageCard>
             <em>UGC video</em>
@@ -547,7 +548,8 @@ const GalleryHead = styled.div`
   }
 `;
 const Section = styled.section`
-  padding: 36px 28px;
+  padding: 40px 28px;
+  & + & { border-top: 1px solid color-mix(in srgb, var(--kit-line) 55%, transparent); }
   text-align: ${p => p.$center ? 'center' : 'left'};
   @media (max-width: 640px) { padding: 28px 20px; }
 `;
@@ -564,7 +566,7 @@ const Title = styled.h2`
   font-size: clamp(24px, 4vw, 34px); letter-spacing: -.03em; line-height: 1.15;
 `;
 const DisplayTitle = styled.h2`
-  margin: 0 0 20px;
+  margin: 0 0 22px;
   font-family: ${p => p.theme.headlineFont} !important;
   font-weight: ${p => p.theme.headlineWeight || 500} !important;
   font-style: italic;
@@ -624,43 +626,55 @@ const ServiceCard = styled.div`
   }
   span { display: block; font-size: 14px; line-height: 1.5; color: var(--kit-muted); font-family: ${p => p.theme.bodyFont} !important; }
 `;
+// Example videos: an even grid on wide screens (up to 4 across), a swipe row with a peek of the next card on
+// phones. One or two videos stay a comfortable size instead of stretching.
 const VideoRow = styled.div`
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 16px 20px;
-  align-items: flex-start;
+  display: grid;
+  grid-template-columns: repeat(${p => Math.min(p.$count, 4)}, minmax(0, 1fr));
+  gap: 16px;
+  align-items: start;
+  max-width: ${p => Math.min(p.$count, 4) * 228}px;
+  @media (max-width: 640px) {
+    display: flex;
+    gap: 12px;
+    max-width: none;
+    margin: 0 -20px;
+    padding: 2px 20px 10px;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    scroll-padding: 0 20px;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    &::-webkit-scrollbar { display: none; }
+  }
 `;
-const WorkCard = styled.div`
-  flex: 0 1 180px;
-  width: 180px;
-  max-width: 180px;
+const WorkCard = styled.figure`
+  margin: 0;
+  min-width: 0;
   text-align: left;
   color: var(--kit-ink);
-  b {
-    display: block;
-    margin-top: 10px;
-    color: var(--kit-ink);
-    font-family: ${p => p.theme.headlineFont} !important;
-    font-size: 15px;
-    font-weight: ${p => p.theme.headlineWeight || 500} !important;
-    line-height: 1.25;
-    word-break: break-word;
-  }
-  span {
-    display: block;
-    margin-top: 4px;
-    font-size: 12px;
-    line-height: 1.45;
-    color: var(--kit-muted);
-    font-family: ${p => p.theme.bodyFont} !important;
-    word-break: break-word;
-  }
   @media (max-width: 640px) {
-    flex: 0 1 calc(50% - 6px);
-    width: calc(50% - 6px);
-    max-width: none;
+    flex: 0 0 min(58vw, 240px);
+    scroll-snap-align: start;
   }
+`;
+const WorkTitle = styled.figcaption`
+  display: block;
+  margin-top: 10px;
+  color: var(--kit-ink);
+  font-family: ${p => p.theme.headlineFont} !important;
+  font-size: 15px;
+  font-weight: ${p => p.theme.headlineWeight || 500} !important;
+  line-height: 1.25;
+  word-break: break-word;
+`;
+const WorkText = styled.p`
+  margin: 4px 0 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--kit-muted);
+  font-family: ${p => p.theme.bodyFont} !important;
+  word-break: break-word;
 `;
 const LogoWall = styled.div`
   display: flex;
@@ -739,7 +753,8 @@ const EmptyWork = styled.div`
   span { color: var(--kit-muted); font-size: 14px; line-height: 1.5; }
 `;
 const PackageGrid = styled.div`
-  display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px;
+  display: grid; grid-template-columns: repeat(${p => (p.$count === 1 ? 1 : p.$count === 3 ? 3 : 2)}, minmax(0, 1fr)); gap: 12px;
+  @media (max-width: 860px) { grid-template-columns: repeat(${p => (p.$count === 1 ? 1 : 2)}, minmax(0, 1fr)); }
   @media (max-width: 640px) { grid-template-columns: 1fr; }
 `;
 const PackageCard = styled.div`
@@ -756,7 +771,8 @@ const PackageCard = styled.div`
   span { color: var(--kit-muted); font-size: 14px; line-height: 1.45; }
 `;
 const CTA = styled.div`
-  margin: 12px 28px 0; padding: 24px; border-radius: var(--kit-radius);
+  margin: 24px 28px 0; padding: 28px; border-radius: var(--kit-radius);
+  ${CoverCta} { white-space: nowrap; flex-shrink: 0; }
   background: var(--kit-surface); border: 1px solid var(--kit-line);
   display: flex; justify-content: space-between; align-items: center; gap: 20px;
   ${CoverCta} { margin-top: 0; }
