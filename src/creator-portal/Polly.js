@@ -1538,114 +1538,114 @@ function KitMessage({ msg, onOpen, stream = false }) {
   );
 }
 
-// Side chat opening (Dec 2026). The server's opener is today's to-do when it names a brand (its chips are the
-// answers, nothing else mixed in); otherwise Polly's quick actions. Help is always one tap away.
-const DOCK_DO = [
-  { id: 'gifted_lists', label: 'Find brands to pitch', action: 'suggest_brands', deal: 'gifted', skip_discovery: true },
-  { id: 'name_a_brand', label: 'Write a pitch for a brand I name', action: 'ask_brand' },
-  { id: 'more_replies', label: 'Get more replies from brands', action: 'coach_profile' },
-  { id: 'paid_ugc', label: 'Show paid UGC I can apply to', action: 'suggest_gigs', skip_discovery: true },
-];
-const DOCK_HELP = [
-  { id: 'help_how', label: 'How does Polly work?', action: 'chat' },
-  { id: 'help_automate', label: 'What can you do for me automatically?', action: 'chat' },
-  { id: 'help_plan', label: 'A question about my plan or billing', action: 'chat' },
-];
-
-export function DockOpen({ firstName, greeting, starters, agent, busy, onChip, onAgent }) {
+// Side chat opening (Dec 2026): one screen, one decision. Not on the agent yet: the agent offer itself (their
+// lined-up brands, one Activate button, the free alternative). On the agent: what Polly is doing now. Either way
+// today's to-do is one line with its own answers, and questions go in the composer.
+export function DockOpen({ firstName, greeting, starters, agent, busy, onChip, onAgentAction }) {
+  const a = agent || {};
   const todo = (starters || []).filter((s) => s && s.brand_id && s.action !== 'pitch_targets' && s.action !== 'autopilot');
-  const hasTodo = todo.length > 0;
+  const todoText = String(greeting || '').replace(/^\s*(hey|hi)\b[^—\n]{0,40}[—-]\s*/i, '')
+    .split(/\n\s*\n/)[0].replace(/^./, (c) => c.toUpperCase());
   const name = String(firstName || '').trim();
-  const notActive = agent && agent.state === 'ready';
-  // The opener already says hi: drop its "Hey Maya — " so the card reads as the to-do itself.
-  const todoText = String(greeting || '').replace(/^\s*(hey|hi)\b[^—\n]{0,40}[—-]\s*/i, '').replace(/^./, (c) => c.toUpperCase());
+  const offer = Boolean(a.cta) && a.state === 'ready';
+  const lined = (a.funnel || []).find((f) => /lined/i.test(f.label || ''));
+  const brands = (a.next || []).slice(0, 3);
+  const more = Math.max(0, Number(a.next_more || 0) + Math.max(0, (a.next || []).length - 3));
   return (
     <DockWrap>
-      <DockHello>{name ? `Hi ${name}, what can I do for you?` : 'Hi, what can I do for you?'}</DockHello>
-      {notActive ? (
-        <DockAuto type="button" onClick={onAgent}>
-          <span className="t">Let me do your outreach</span>
-          <span className="d">I pitch brands from your Gmail every day, follow up, and tell you who's interested.</span>
-          <span className="go">See what I'd send →</span>
-        </DockAuto>
+      <DockWho>
+        <img src={POLLY_AVATAR_URL} alt="" />
+        <span>{name ? `Hi ${name}` : 'Hi'}{offer ? '' : ', here\'s where things are'}</span>
+      </DockWho>
+      {offer ? (
+        <DockOffer>
+          <h2>{lined && Number(lined.value) > 0 ? `${lined.value} brands are lined up for you` : (a.headline || 'Let me find your next brand deal')}</h2>
+          <p>I pitch them from your Gmail, follow up, and tell you who's interested. You just answer the yeses.</p>
+          {brands.length ? (
+            <ul>
+              {brands.map((b) => (
+                <li key={b.brand_id || b.name}>
+                  <span className="av">{b.initials || String(b.name || '?').slice(0, 2).toUpperCase()}</span>
+                  <span className="tx"><b>{b.name}</b><small>{b.why}</small></span>
+                </li>
+              ))}
+              {more ? <li className="more">+ {more} more</li> : null}
+            </ul>
+          ) : null}
+          <button type="button" className="go" disabled={busy} onClick={() => onAgentAction(a.cta)}>{a.cta.label}</button>
+          {a.free_alt ? <button type="button" className="alt" disabled={busy} onClick={() => onAgentAction(a.free_alt)}>{a.free_alt.label}</button> : null}
+        </DockOffer>
+      ) : (a.live && (a.live.last || a.live.next)) || a.sub ? (
+        <DockStatus>
+          {a.live?.last ? <p><b>Done:</b> {a.live.last}</p> : null}
+          {a.live?.next ? <p><b>Next:</b> {a.live.next}</p> : null}
+          {!a.live && a.sub ? <p>{a.sub}</p> : null}
+        </DockStatus>
       ) : null}
-      {hasTodo ? (
-        <DockCard>
-          <DockKicker>Needs you</DockKicker>
-          <div className="msg"><PollyRichText text={todoText} /></div>
-          <DockChips>
+      {todo.length ? (
+        <DockTodo>
+          <div className="q"><PollyRichText text={todoText} /></div>
+          <div className="chips">
             {todo.slice(0, 4).map((s) => (
               <button key={s.id || s.label} type="button" disabled={busy} onClick={() => onChip(s)}>{s.label}</button>
             ))}
-          </DockChips>
-        </DockCard>
+          </div>
+        </DockTodo>
       ) : null}
-      <DockKicker>I can</DockKicker>
-      <DockList>
-        {DOCK_DO.map((s) => (
-          <button key={s.id} type="button" disabled={busy} onClick={() => onChip(s)}>
-            <span>{s.label}</span><i aria-hidden="true">›</i>
-          </button>
-        ))}
-      </DockList>
-      <DockKicker>Need help?</DockKicker>
-      <DockList>
-        {DOCK_HELP.map((s) => (
-          <button key={s.id} type="button" disabled={busy} onClick={() => onChip(s)}>
-            <span>{s.label}</span><i aria-hidden="true">›</i>
-          </button>
-        ))}
-        <a href="mailto:team@newcollab.co?subject=Help%20with%20Newcollab">
-          <span>Email the Newcollab team</span><i aria-hidden="true">›</i>
-        </a>
-      </DockList>
-      <DockFoot>Or just type below. I answer anything about pitching, brands and your account.</DockFoot>
+      <DockFoot>
+        Questions about pitching, brands or your plan? Type below.{' '}
+        <a href="mailto:team@newcollab.co?subject=Help%20with%20Newcollab">Email the team</a>
+      </DockFoot>
     </DockWrap>
   );
 }
 
 const DockWrap = styled.div`
-  display: grid; gap: 10px; padding: 4px 2px 12px; font-family: inherit; color: ${t.ink};
+  display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 6px 2px 12px; color: ${t.ink};
+  > * { min-width: 0; }
 `;
-const DockHello = styled.h2`
-  margin: 2px 0 4px; font-size: 19px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.25;
+const DockWho = styled.div`
+  display: flex; align-items: center; gap: 10px; font-size: 15px; font-weight: 700;
+  img { width: 36px; height: 36px; border-radius: 50%; object-fit: cover; object-position: 50% 20%; }
 `;
-const DockAuto = styled.button`
-  display: grid; gap: 4px; text-align: left; cursor: pointer; font-family: inherit;
-  padding: 14px; border-radius: 16px; border: 1px solid ${t.accentBorder}; background: ${t.accentSoft}; color: ${t.ink};
-  .t { font-size: 15px; font-weight: 800; }
-  .d { font-size: 13px; line-height: 1.45; color: ${t.muted}; }
-  .go { font-size: 13px; font-weight: 700; color: ${t.accent}; margin-top: 2px; }
+const DockOffer = styled.section`
+  padding: 18px 16px 14px; border-radius: 20px; background: ${t.white}; border: 1px solid ${t.line};
+  box-shadow: 0 10px 30px -20px rgba(18, 20, 26, .35);
+  h2 { margin: 0 0 6px; font-size: 21px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.2; }
+  p { margin: 0 0 12px; font-size: 14px; line-height: 1.5; color: ${t.muted}; }
+  ul { list-style: none; margin: 0 0 14px; padding: 0; border-top: 1px solid ${t.line}; }
+  li { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid ${t.line}; min-width: 0; }
+  li.more { justify-content: flex-start; font-size: 13px; font-weight: 700; color: ${t.accent}; border-bottom: 0; padding-bottom: 0; }
+  .av { flex: none; width: 34px; height: 34px; border-radius: 10px; background: ${t.subtle}; display: grid; place-items: center; font-size: 12px; font-weight: 800; }
+  .tx { min-width: 0; display: flex; flex-direction: column; }
+  .tx b { font-size: 14px; }
+  .tx small { font-size: 12.5px; color: ${t.accentDeep}; line-height: 1.35; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .go {
+    display: block; width: 100%; border: 0; cursor: pointer; padding: 15px; border-radius: 999px;
+    background: ${t.accent}; color: #fff; font-family: inherit; font-size: 15px; font-weight: 800; line-height: 1;
+    box-shadow: 0 10px 22px -10px rgba(13, 122, 95, .6);
+  }
+  .alt { display: block; margin: 8px auto 0; border: 0; background: none; cursor: pointer; color: ${t.muted}; font-family: inherit; font-size: 13px; font-weight: 500; text-decoration: underline; }
+  button:disabled { opacity: .6; cursor: wait; }
 `;
-const DockCard = styled.section`
+const DockStatus = styled.section`
   padding: 14px; border-radius: 16px; background: ${t.white}; border: 1px solid ${t.line};
-  .msg { font-size: 14px; line-height: 1.5; margin: 4px 0 10px; }
-  .msg p { margin: 0 0 6px; }
+  p { margin: 0; font-size: 14px; line-height: 1.5; } p + p { margin-top: 6px; }
 `;
-const DockKicker = styled.div`
-  margin-top: 6px; font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: ${t.muted};
-`;
-const DockChips = styled.div`
-  display: flex; flex-wrap: wrap; gap: 6px;
-  button {
-    padding: 9px 13px; border-radius: 999px; border: 1px solid ${t.line}; background: ${t.bg}; color: ${t.ink};
-    font: 600 13px/1.2 inherit; font-family: inherit; cursor: pointer;
+const DockTodo = styled.section`
+  padding: 12px 14px; border-radius: 16px; background: ${t.accentSoft}; border: 1px solid ${t.accentBorder};
+  .q { font-size: 14px; line-height: 1.45; margin-bottom: 8px; } .q p { margin: 0; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chips button {
+    padding: 8px 12px; border-radius: 999px; border: 1px solid ${t.line}; background: ${t.white}; color: ${t.ink};
+    font-family: inherit; font-size: 13px; font-weight: 600; line-height: 1.2; cursor: pointer;
   }
-  button:first-child { background: ${t.ink}; color: #fff; border-color: ${t.ink}; }
-  button:disabled { opacity: .6; cursor: wait; }
+  .chips button:disabled { opacity: .6; cursor: wait; }
 `;
-const DockList = styled.div`
-  border: 1px solid ${t.line}; border-radius: 16px; overflow: hidden; background: ${t.white};
-  button, a {
-    display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 10px;
-    padding: 13px 14px; border: 0; background: none; cursor: pointer; text-align: left; text-decoration: none;
-    font: 600 14px/1.3 inherit; font-family: inherit; color: ${t.ink};
-  }
-  button + button, button + a { border-top: 1px solid ${t.line}; }
-  i { font-style: normal; color: ${t.muted}; font-size: 18px; line-height: 1; }
-  button:disabled { opacity: .6; cursor: wait; }
+const DockFoot = styled.p`
+  margin: 2px 2px 0; font-size: 12.5px; color: ${t.muted}; line-height: 1.45;
+  a { color: ${t.ink}; font-weight: 600; }
 `;
-const DockFoot = styled.p` margin: 4px 2px 0; font-size: 12.5px; color: ${t.muted}; line-height: 1.45; `;
 
 export default function Polly({ docked = false } = {}) {
   const navigate = useNavigate();
@@ -2971,7 +2971,7 @@ export default function Polly({ docked = false } = {}) {
           <button type="button" aria-label="Dismiss" onClick={() => setLiveToast(null)}>×</button>
         </LiveToast>
       ) : null}
-      {showAgent && (messages.length || docked) ? (
+      {showAgent && messages.length && !docked ? (
         // Pinned outside the scrolling chat, always visible while there's a conversation (Dec 2026: tied to
         // scroll position it stopped reappearing once the creator had scrolled back to the top). Tap: the agent
         // home opens in a sheet over the chat, which never moves.
@@ -3023,11 +3023,11 @@ export default function Polly({ docked = false } = {}) {
               agent={agentHome}
               busy={busy}
               onChip={sendStarter}
-              onAgent={() => setAgentSheetOpen(true)}
+              onAgentAction={agentAction}
             />
           )
         ) : null}
-        {!firstRun && ready && creatorId && !welcomeMode && !dockOpening ? (
+        {!firstRun && ready && creatorId && !welcomeMode && !docked ? (
           <PollyChecklist onOpenTracker={() => navigate(TRACKER_PATH)} />
         ) : null}
         {firstRun ? null : welcomeMode ? (
