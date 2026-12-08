@@ -1,6 +1,7 @@
 import { Suspense } from 'react';
 import { SiteFooter } from '../components/LandingPageLayoutNext';
 import DirectoryClient from '../directory/DirectoryClient';
+import PrListGuide from './PrListGuide';
 
 /**
  * /pr-list SEO landing page
@@ -73,6 +74,7 @@ export default async function PrListPage() {
       <Suspense fallback={null}>
         <DirectoryClient initialBrands={initialBrands} initialTotal={initialTotal} />
       </Suspense>
+      <PrListGuide />
       <SiteFooter />
     </>
   );

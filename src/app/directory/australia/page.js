@@ -1,6 +1,7 @@
 import { Suspense } from 'react';
 import { SiteFooter } from '../../components/LandingPageLayoutNext';
 import DirectoryBrandLinks from '../DirectoryBrandLinks';
+import CountryGuideLink from '../CountryGuideLink';
 import AustraliaDirectoryClient from './AustraliaDirectoryClient';
 
 // SEO metadata for Australia Directory
@@ -37,6 +38,7 @@ export default function AustraliaDirectoryPage() {
         <AustraliaDirectoryClient />
       </Suspense>
       <DirectoryBrandLinks label="Australian" region="Australia" />
+      <CountryGuideLink href="/blog/how-i-got-on-pr-lists-australia-2026" label="How to get PR packages in Australia" />
       <SiteFooter />
     </>
   );
