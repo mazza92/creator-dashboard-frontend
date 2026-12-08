@@ -68,6 +68,15 @@ function exampleWorkItems(theme = {}, posts = []) {
   return Array.from(byKey.values()).slice(0, EXAMPLE_SLOTS);
 }
 
+function avgViewsFrom(posts = []) {
+  const videoPosts = posts.filter((p) => (
+    p.post_type === 'reel' || p.platform === 'tiktok' || p.platform === 'youtube'
+  ));
+  return videoPosts.length
+    ? Math.round(videoPosts.reduce((sum, p) => sum + (p.views || 0), 0) / videoPosts.length)
+    : 0;
+}
+
 function SocialMeta({ profiles = [], location, className }) {
   const filled = (profiles || []).filter((p) => p.url || p.handle);
   if (!filled.length && !location) return null;
@@ -104,28 +113,24 @@ function SocialMeta({ profiles = [], location, className }) {
   );
 }
 
-function FollowerChip({ profile }) {
-  const { Icon, label, color } = socialMeta(profile.platform);
-  const count = formatKitNumber(profile.followers);
-  if (!count) return null;
-  const inner = (
-    <>
-      <Icon size={14} color={color} aria-hidden="true" />
-      <span>{count}</span>
-    </>
-  );
-  return profile.url ? (
-    <Chip
-      as="a"
-      href={profile.url}
-      target="_blank"
-      rel="noopener noreferrer"
-      aria-label={`${count} on ${label}`}
-    >
-      {inner}
-    </Chip>
-  ) : (
-    <Chip aria-label={`${count} on ${label}`}>{inner}</Chip>
+/** Phones only: once the hero is gone, a slim bar keeps "Send a brief" one tap away (hidden near the end CTA). */
+function StickyBrief({ name, href, onClick }) {
+  const [show, setShow] = React.useState(false);
+  React.useEffect(() => {
+    const onScroll = () => {
+      const doc = document.documentElement;
+      const nearEnd = window.scrollY + window.innerHeight > doc.scrollHeight - 320;
+      setShow(window.scrollY > Math.min(520, window.innerHeight * 0.7) && !nearEnd);
+    };
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
+  return (
+    <StickyBar $show={show} aria-hidden={!show}>
+      <span>Work with <b>{name}</b></span>
+      <a href={href} onClick={onClick} tabIndex={show ? 0 : -1}>Send a brief</a>
+    </StickyBar>
   );
 }
 
@@ -150,7 +155,14 @@ function PublicKitView({
   const socialLabel = social?.handle || handle;
   const displayName = kit.displayName || handle;
   const headline = kit.headline || kit.tagline || '';
-  const about = [kit.about, kit.bio].find((text) => text && text !== headline) || '';
+  // A bio that starts with the headline repeats it right under the cover: show only the rest.
+  const about = [kit.about, kit.bio]
+    .map((text) => {
+      const t = String(text || '').trim();
+      const h = String(headline || '').trim();
+      return h && t.toLowerCase().startsWith(h.toLowerCase()) ? t.slice(h.length).replace(/^[\s.,·|–—-]+/, '') : t;
+    })
+    .find((text) => text && text !== headline) || '';
   const posts = kit.posts || [];
   const hasRates = !!(kit.ratesReel || kit.ratesTiktok || kit.ratesPhoto);
   const niche = kit.niches[0] || 'lifestyle';
@@ -166,15 +178,22 @@ function PublicKitView({
     if (key && post.thumbnail_url) posterByKey[key] = post.thumbnail_url;
   });
   const workItems = exampleWorkItems(kit.theme, posts);
+  const shownAvgViews = kit.avgViews > 0 ? kit.avgViews : avgViewsFrom(posts);
+  // Audience numbers as a stat strip (big number, small label) instead of a row of pills.
+  const stats = [
+    ...(perPlatformFollowers.length
+      ? perPlatformFollowers.map((pr) => {
+        const meta = socialMeta(pr.platform);
+        return { key: `f-${pr.platform}`, value: formatKitNumber(pr.followers), label: meta.label, icon: meta.Icon, color: meta.color, href: pr.url };
+      })
+      : (kit.followerCount ? [{ key: 'f', value: formatKitNumber(kit.followerCount), label: 'Followers' }] : [])),
+    ...(shownAvgViews > 0 ? [{ key: 'views', value: formatKitNumber(shownAvgViews), label: 'Avg views' }] : []),
+    ...(kit.likesCount ? [{ key: 'likes', value: formatKitNumber(kit.likesCount), label: 'Likes' }] : []),
+    ...(kit.videoCount ? [{ key: 'videos', value: formatKitNumber(kit.videoCount), label: 'Videos' }] : []),
+  ].slice(0, 4);
   const logos = kit.theme.brand_logos || [];
   const testimonials = Array.isArray(kit.theme.testimonials) ? kit.theme.testimonials : [];
 
-  const videoPosts = posts.filter((p) => (
-    p.post_type === 'reel' || p.platform === 'tiktok' || p.platform === 'youtube'
-  ));
-  const avgViews = videoPosts.length
-    ? Math.round(videoPosts.reduce((sum, p) => sum + (p.views || 0), 0) / videoPosts.length)
-    : 0;
 
   const workSection = (
     <Section>
@@ -248,22 +267,22 @@ function PublicKitView({
           <Kicker>About me</Kicker>
           <Title>{`Hi, I’m ${displayName}`}</Title>
           {about ? <Copy>{about}</Copy> : null}
+          {stats.length ? (
+            <StatRow>
+              {stats.map((st) => (
+                <Stat key={st.key} as={st.href ? 'a' : 'div'} href={st.href || undefined}
+                  target={st.href ? '_blank' : undefined} rel={st.href ? 'noopener noreferrer' : undefined}>
+                  <strong>{st.value}</strong>
+                  <small>{st.icon ? <st.icon size={11} color={st.color} aria-hidden="true" /> : null}{st.label}</small>
+                </Stat>
+              ))}
+            </StatRow>
+          ) : null}
           <MetaRow>
             {kit.niches.slice(0, 4).map((n) => (
               <Chip key={n}><span aria-hidden="true">{categoryEmoji(n)}</span>{categoryLabel(n)}</Chip>
             ))}
-            {kit.location ? <Chip>{kit.location}</Chip> : null}
-            {perPlatformFollowers.length
-              ? perPlatformFollowers.map((p) => (
-                <FollowerChip key={`followers-${p.platform}`} profile={p} />
-              ))
-              : (kit.followerCount ? <Chip>{formatKitNumber(kit.followerCount)} followers</Chip> : null)}
-            {kit.likesCount ? <Chip>{formatKitNumber(kit.likesCount)} likes</Chip> : null}
-            {kit.videoCount ? <Chip>{formatKitNumber(kit.videoCount)} videos</Chip> : null}
             {kit.email ? <Chip as="a" href={`mailto:${kit.email}`} $email>{kit.email}</Chip> : null}
-            {(kit.avgViews > 0 ? kit.avgViews : avgViews) > 0 ? (
-              <Chip>{formatKitNumber(kit.avgViews > 0 ? kit.avgViews : avgViews)} avg views</Chip>
-            ) : null}
           </MetaRow>
         </div>
       </AboutGrid>
@@ -412,6 +431,7 @@ function PublicKitView({
             </div>
             <CoverCta href={brandCta} onClick={onContactClick}>Send a brief</CoverCta>
           </CTA>
+          {!preview ? <StickyBrief name={displayName} href={brandCta} onClick={onContactClick} /> : null}
           <Footer>
             <span>newcollab.co/kit/{kit.username}</span>
             <BrandLink href="https://newcollab.co">Portfolio by <b>Newcollab</b></BrandLink>
@@ -581,7 +601,7 @@ const Copy = styled.p`
 `;
 const AboutGrid = styled.div`
   display: grid;
-  grid-template-columns: ${p => p.$hasPortrait ? '148px minmax(0, 1fr)' : '1fr'};
+  grid-template-columns: ${p => p.$hasPortrait ? '132px minmax(0, 1fr)' : '1fr'};
   gap: 28px;
   align-items: center;
   @media (max-width: 720px) {
@@ -590,22 +610,62 @@ const AboutGrid = styled.div`
     align-items: start;
   }
 `;
+// Round: social avatars arrive square or already cut to a circle, and a circle frame suits both.
 const Portrait = styled.div`
-  width: 148px;
-  height: 148px;
+  width: 132px;
+  height: 132px;
+  flex-shrink: 0;
   overflow: hidden;
+  border-radius: 999px;
   background: var(--kit-surface);
-  border-radius: 22px;
-  border: 1px solid var(--kit-line);
-  img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  border: 4px solid var(--kit-surface);
+  box-shadow: 0 0 0 1px var(--kit-line), 0 12px 30px -14px rgba(17, 17, 17, .35);
+  img { width: 100%; height: 100%; object-fit: cover; display: block; border-radius: 999px; transform: scale(1.04); }
   span { display: grid; place-items: center; height: 100%; font-size: 32px; color: var(--kit-muted); }
+  @media (max-width: 720px) { width: 104px; height: 104px; }
+`;
+const StatRow = styled.div`
+  display: flex;
+  flex-wrap: wrap;
+  margin: 4px 0 18px;
+  border: 1px solid var(--kit-line);
+  border-radius: var(--kit-radius);
+  background: var(--kit-surface);
+  overflow: hidden;
+  width: max-content;
+  max-width: 100%;
+  @media (max-width: 640px) { width: 100%; }
+`;
+const Stat = styled.div`
+  flex: 1 1 0;
+  min-width: 96px;
+  padding: 12px 18px;
+  color: inherit;
+  text-decoration: none;
+  & + & { border-left: 1px solid var(--kit-line); }
+  strong {
+    display: block;
+    font-family: ${p => p.theme.headlineFont} !important;
+    font-weight: ${p => p.theme.headlineWeight || 600} !important;
+    font-size: 22px;
+    line-height: 1.1;
+    letter-spacing: -.02em;
+  }
+  small {
+    display: inline-flex; align-items: center; gap: 5px; margin-top: 4px;
+    font-size: 11px; font-weight: 600 !important; letter-spacing: .06em; text-transform: uppercase;
+    color: var(--kit-muted);
+    font-family: ${p => p.theme.bodyFont} !important;
+  }
+  svg { flex-shrink: 0; display: block; }
+  @media (max-width: 640px) { min-width: 0; padding: 12px 12px; strong { font-size: 19px; } }
 `;
 const MetaRow = styled.div` display: flex; flex-wrap: wrap; gap: 8px; `;
 const Chip = styled.span`
-  display: inline-flex; align-items: center; gap: 7px;
+  display: inline-flex; align-items: center; gap: 6px;
   border: 1px solid ${p => p.$email ? 'var(--kit-accent)' : 'var(--kit-line)'};
-  background: var(--kit-surface);
-  padding: 8px 12px; border-radius: 999px; font-size: 12px; font-weight: 600 !important;
+  background: ${p => p.$email ? 'transparent' : 'var(--kit-surface)'};
+  padding: 6px 11px; border-radius: 999px; font-size: 12px; font-weight: 600 !important;
   font-family: ${p => p.theme.bodyFont} !important;
   color: inherit; text-decoration: none;
   svg { flex-shrink: 0; display: block; }
@@ -794,6 +854,28 @@ const Footer = styled.footer`
   b { color: var(--kit-accent); font-weight: 600 !important; }
   @media (max-width: 640px) {
     padding: 22px 20px 0; flex-wrap: wrap;
+  }
+`;
+const StickyBar = styled.div`
+  display: none;
+  @media (max-width: 640px) {
+    position: fixed; left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); z-index: 50;
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    padding: 8px 8px 8px 16px; border-radius: 999px;
+    background: color-mix(in srgb, var(--kit-surface) 88%, transparent);
+    -webkit-backdrop-filter: blur(14px) saturate(140%); backdrop-filter: blur(14px) saturate(140%);
+    border: 1px solid var(--kit-line);
+    box-shadow: 0 12px 32px -12px rgba(17,17,17,.35);
+    transform: translateY(${p => (p.$show ? '0' : '140%')});
+    opacity: ${p => (p.$show ? 1 : 0)};
+    transition: transform .28s ease, opacity .28s ease;
+    span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; color: var(--kit-muted); font-family: ${p => p.theme.bodyFont} !important; }
+    b { color: var(--kit-ink); font-weight: 700 !important; }
+    a {
+      flex-shrink: 0; display: inline-flex; align-items: center; min-height: 40px; padding: 0 16px; border-radius: 999px;
+      background: ${p => p.theme.accent}; color: ${p => p.theme.accentInk}; text-decoration: none;
+      font: 600 13px/1 ${p => p.theme.bodyFont}; white-space: nowrap;
+    }
   }
 `;
 const BrandLink = styled.a`
