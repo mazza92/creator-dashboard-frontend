@@ -10,6 +10,19 @@ import { COVER_SAMPLES, normalizeExamples, normalizeKitTheme, resolveCoverUrl } 
 import KitLoading from '../kit-builder/KitLoading';
 import { normalizeKitLayout } from '../kit-builder/templates';
 import { clearKitDraft, readKitDraft } from '../kit-builder/draft';
+import PortfolioCoach from '../kit-builder/PortfolioCoach';
+import PortfolioStrengthCard from '../kit-builder/PortfolioStrengthCard';
+import { portfolioStrength } from '../kit-builder/portfolioStrength';
+
+const COACH_SEEN_KEY = 'nc_portfolio_coach_seen';
+
+function coachSeen() {
+  try { return !!window.localStorage.getItem(COACH_SEEN_KEY); } catch { return true; }
+}
+
+function markCoachSeen() {
+  try { window.localStorage.setItem(COACH_SEEN_KEY, String(Date.now())); } catch { /* private mode */ }
+}
 
 function followerString(user, settings) {
   const n = Number(
@@ -113,6 +126,8 @@ const PortfolioBuilder = ({ currentUser }) => {
   const [subscriptionTier, setSubscriptionTier] = useState('free');
   const [showUpgradeModal, setShowUpgradeModal] = useState(false);
   const [studioReady, setStudioReady] = useState(false);
+  const [coachOpen, setCoachOpen] = useState(false);
+  const [editorKey, setEditorKey] = useState(0);
   const saveTimer = useRef(null);
   const latestDraft = useRef(null);
   const saveChain = useRef(Promise.resolve());
@@ -170,6 +185,12 @@ const PortfolioBuilder = ({ currentUser }) => {
         setKitSettings(settings);
         await fetchKitViews();
         setStudioReady(true);
+        // Open the coach by itself once for portfolios brands would barely act on, or on ?coach=1 (dashboard card).
+        const wantCoach = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('coach') === '1';
+        const avatar = settings.avatar_url || currentUser?.image_profile || currentUser?.avatar_url || '';
+        if (wantCoach || (!coachSeen() && portfolioStrength(settings, { avatarUrl: avatar }).score < 50)) {
+          setCoachOpen(true);
+        }
       } catch (e) {
         setKitSettings({});
         setStudioReady(true);
@@ -314,6 +335,34 @@ const PortfolioBuilder = ({ currentUser }) => {
     followerCount: Number(followers || 0) || undefined,
   };
 
+  const avatarUrl = extras.avatarUrl;
+  const strength = portfolioStrength(kitSettings || {}, { avatarUrl });
+  const scoreDraft = (draft) => portfolioStrength(
+    { ...draftToSettingsPatch(draft, currentUser), avatar_url: avatarUrl, kit_tagline: kitSettings?.kit_tagline },
+    { avatarUrl },
+  );
+
+  const coachSave = async (draft) => {
+    latestDraft.current = draft;
+    if (saveTimer.current) { clearTimeout(saveTimer.current); saveTimer.current = null; }
+    await saveDraft(draft);
+  };
+
+  const closeCoach = async () => {
+    markCoachSeen();
+    setCoachOpen(false);
+    try {
+      const refreshed = await apiClient.get('/api/portfolio/settings');
+      if (refreshed?.data) setKitSettings(refreshed.data);
+    } catch { /* keep what we have */ }
+    setEditorKey((k) => k + 1);
+    if (typeof window !== 'undefined' && window.location.search.includes('coach=1')) {
+      const url = new URL(window.location.href);
+      url.searchParams.delete('coach');
+      window.history.replaceState(null, '', url.toString());
+    }
+  };
+
   if (loading || !studioReady || !kitSettings) {
     return <KitLoading label="Loading portfolio" />;
   }
@@ -331,7 +380,12 @@ const PortfolioBuilder = ({ currentUser }) => {
         </div>
       </DashHeader>
 
+      {strength.score < 100 && !coachOpen ? (
+        <PortfolioStrengthCard score={strength.score} onStart={() => setCoachOpen(true)} />
+      ) : null}
+
       <KitStudioEditor
+        key={editorKey}
         embedded
         startInPreview
         initial={initial}
@@ -372,6 +426,18 @@ const PortfolioBuilder = ({ currentUser }) => {
           </>
         )}
       />
+
+      {coachOpen ? (
+        <PortfolioCoach
+          initial={initial}
+          extras={extras}
+          onSave={coachSave}
+          scoreDraft={scoreDraft}
+          kitUrl={slug ? `https://newcollab.co/kit/${slug}` : ''}
+          onClose={closeCoach}
+          onCustomize={async () => { await closeCoach(); setTimeout(() => window.scrollTo({ top: 0, behavior: 'smooth' }), 50); }}
+        />
+      ) : null}
 
       <UpgradeModal
         isOpen={showUpgradeModal}

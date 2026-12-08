@@ -10,6 +10,23 @@ import { startProCheckout } from '../../utils/startProCheckout';
 import { snooze as snoozeGoalPrompt } from '../tracker/GoalModal';
 import LocalCard from '../local/LocalCard';
 import LocalTour from '../local/LocalTour';
+import PortfolioStrengthCard from '../../kit-builder/PortfolioStrengthCard';
+import { portfolioStrength } from '../../kit-builder/portfolioStrength';
+
+const KIT_CARD_SNOOZE = 'nc_portfolio_card_snooze';
+const KIT_CARD_DAYS = 7;
+
+function kitCardSnoozed() {
+  try { return Date.now() - Number(window.localStorage.getItem(KIT_CARD_SNOOZE) || 0) < KIT_CARD_DAYS * 864e5; } catch { return false; }
+}
+
+function openPortfolioCoach() {
+  const url = '/creator/dashboard/my-kit?coach=1';
+  try {
+    window.history.pushState({}, '', url);
+    window.dispatchEvent(new PopStateEvent('popstate'));
+  } catch { window.location.assign(url); }
+}
 
 const LocalDrawer = React.lazy(() => import('../local/LocalDrawer'));
 export const LOCAL_SLOT = 3; // the local card is the first card of row 2: it never pushes the top brands down
@@ -236,6 +253,7 @@ export default function Matches() {
   const [local, setLocal] = useState(null);
   const [tour, setTour] = useState(0); // 0 closed, else the step it opens on
   const [localOpen, setLocalOpen] = useState(false);
+  const [kitScore, setKitScore] = useState(null); // portfolio strength, shown below 70% (not during the welcome)
   const askedUnsent = useRef(/[?&]unsent=1/.test(typeof window !== 'undefined' ? window.location.search : ''));
   const req = useRef(0);
 
@@ -253,6 +271,15 @@ export default function Matches() {
         if (fr) { snoozeGoalPrompt(); setWelcome(fr); }
         ready(Boolean(fr));
         loadLocal(!fr);
+        if (!fr && !kitCardSnoozed()) {
+          api.get('/api/portfolio/settings')
+            .then((res) => {
+              if (!live || !res?.data || typeof res.data !== 'object') return;
+              const { score } = portfolioStrength(res.data, { avatarUrl: res.data.avatar_url });
+              if (score < 70) setKitScore(score);
+            })
+            .catch(() => {});
+        }
       })
       .catch(() => { if (live) { ready(false); loadLocal(true); } });
     return () => { live = false; };
@@ -396,6 +423,11 @@ export default function Matches() {
             ))}
           </div>
         </Unsent>
+      ) : null}
+
+      {kitScore != null && !unsent.length ? (
+        <PortfolioStrengthCard compact score={kitScore} onStart={openPortfolioCoach}
+          onDismiss={() => { try { window.localStorage.setItem(KIT_CARD_SNOOZE, String(Date.now())); } catch { /* ignore */ } setKitScore(null); }} />
       ) : null}
 
       <Filters role="toolbar" aria-label="Filter matches">
