@@ -12,16 +12,18 @@ export function trackApplyEvent(event, props = {}) {
     meta: props.meta || {},
   };
 
+  // GA4 reads event params named source/medium/campaign as the visit's traffic source (Dec 2026: 'directory',
+  // 'foryou', 'deeplink' showed up as acquisition sources). The tab is sent as apply_source.
   if (window.gtag) {
     window.gtag('event', event, {
       event_category: CATEGORY,
       brand_id: payload.brand_id,
-      source: payload.source,
+      apply_source: payload.source,
       ...payload.meta,
     });
   }
   window.dataLayer = window.dataLayer || [];
-  window.dataLayer.push({ event, event_category: CATEGORY, ...payload });
+  window.dataLayer.push({ event, event_category: CATEGORY, brand_id: payload.brand_id, apply_source: payload.source, meta: payload.meta });
 
   if (event !== 'apply_submitted') {
     api.post('/api/pr-crm/apply-events', payload).catch(() => {});

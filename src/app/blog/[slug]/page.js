@@ -1,3 +1,4 @@
+import { fetchBrandIndex } from '../../../lib/brandIndex';
 import { notFound } from 'next/navigation';
 import { getPostBySlug, getAllPostSlugs, getRelatedPosts, getPostCanonicalUrl } from '../../../../lib/blog';
 import { buildBlogPostingSchema, buildBlogBreadcrumbSchema, buildHowToSchema, buildItemListSchema, buildFaqPageSchema } from '../../../lib/blogStructuredData';
@@ -68,6 +69,7 @@ export async function generateMetadata({ params }) {
 // This page uses Static Site Generation (SSG) with Incremental Static Regeneration (ISR)
 // Pages are pre-rendered at build time and can be regenerated on-demand
 export const revalidate = 3600; // Revalidate every hour (ISR)
+const BRAND_LINKS_FROM = Date.UTC(2026, 11, 23); // Dec 23 2026, after the UGC title test readout
 
 export default async function BlogPostPage({ params }) {
   const { slug } = await params;
@@ -88,7 +90,12 @@ export default async function BlogPostPage({ params }) {
   const faqSchema = buildFaqPageSchema(post);
   // Article HTML is built once on the server: title-duplicate and hand-written TOC removed, h2 ids for the
   // sticky contents, and the quick answer box.
-  const article = buildArticle(post, getPostContentHtml(post, { seoCtas: true }));
+  // Brand links in the post go to our /brand/ pages when the brand has one (hourly-cached brand index;
+  // unchanged links when the index is unavailable). Held until the UGC title test readout (Dec 22): new internal
+  // links to some brand pages and not others would skew test vs control. The page revalidates hourly, so the
+  // links switch on by themselves on Dec 23.
+  const brandIndex = Date.now() >= BRAND_LINKS_FROM ? await fetchBrandIndex({ revalidate: 3600 }) : null;
+  const article = buildArticle(post, getPostContentHtml(post, { seoCtas: true, brandIndex }));
   const topic = getTopic(topicForPost(post));
   const author = getAuthor(post.author);
 

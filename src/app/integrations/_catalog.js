@@ -8,7 +8,7 @@ export const LAST_UPDATED_ISO = '2026-11-16';
 export const RATE_LIMIT = 30;
 
 export function trackedUrl(path, campaign) {
-  const q = new URLSearchParams({ utm_source: 'seo', utm_medium: 'organic', utm_campaign: campaign });
+  const q = new URLSearchParams({ ref: 'integrations', cta: campaign });
   return `${path}${path.includes('?') ? '&' : '?'}${q.toString()}`;
 }
 

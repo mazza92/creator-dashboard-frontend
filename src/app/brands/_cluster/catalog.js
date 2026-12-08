@@ -4,11 +4,7 @@ export const SITE = 'https://newcollab.co';
 export const BRAND_APP_URL = 'https://app.newcollab.co/for-brands';
 
 export function brandSignupUrl(campaign) {
-  const q = new URLSearchParams({
-    utm_source: 'seo',
-    utm_medium: 'organic',
-    utm_campaign: campaign || 'brands',
-  });
+  const q = new URLSearchParams({ ref: 'brands_seo', cta: campaign || 'brands' });
   return `${BRAND_APP_URL}?${q.toString()}`;
 }
 

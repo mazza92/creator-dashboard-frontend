@@ -631,6 +631,7 @@ const CreatorDashboardLayout = () => {
   // Start choice test: newly approved creators in the test pick a 7-day Autopilot trial or 3 free pitches before
   // their first dashboard visit (StartChoicePage). The backend answers show: false for everyone else.
   const startChoiceChecked = useRef(false);
+  const unlockedTotalRef = useRef(null);
   useEffect(() => {
     if (isLoading || startChoiceChecked.current) return;
     startChoiceChecked.current = true;
@@ -643,7 +644,18 @@ const CreatorDashboardLayout = () => {
     const loadCredits = async () => {
       try {
         const response = await api.get('/api/pr-crm/dashboard-init');
-        setCredits(response.data?.unlock_balance || null);
+        const balance = response.data?.unlock_balance || null;
+        setCredits(balance);
+        // GA4 apply_submitted (Dec 2026): brands are unlocked by pitches (Matches drawer, Polly), not the old apply
+        // form, so the event stopped on Oct 19. Fire it when this session sees the unlocked total go up.
+        const total = Number(balance?.unlocked_total);
+        if (Number.isFinite(total)) {
+          const prev = unlockedTotalRef.current;
+          unlockedTotalRef.current = total;
+          if (prev != null && total > prev && typeof window.gtag === 'function') {
+            window.gtag('event', 'apply_submitted', { method: 'unlock', count: total - prev });
+          }
+        }
       } catch (error) {
         // Silent — chip is a non-critical enhancement
       }

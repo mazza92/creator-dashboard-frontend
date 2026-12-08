@@ -22,6 +22,15 @@ import { validateSignupField, MIN_PASSWORD } from '../../utils/signupValidation'
 import PollyAutopilotMotion from '../../app/components/PollyAutopilotMotion';
 import { setLastLoginMethod } from '../../utils/lastLoginMethod';
 
+// GA4 recommended sign_up event (Dec 2026: sign-ups were barely tracked). Mark it as a key event in GA4.
+function trackSignUp(method) {
+  try {
+    if (typeof window !== 'undefined' && typeof window.gtag === 'function') {
+      window.gtag('event', 'sign_up', { method, role: 'creator' });
+    }
+  } catch (_) { /* analytics never blocks signup */ }
+}
+
 // ============================================================================
 // CREATOR SIGNUP - one promise, Google first, three fields. Everything else
 // (country, handle, niche) is asked in short steps at /onboarding.
@@ -600,6 +609,7 @@ export default function CreatorSignup() {
       // Track signup completion in TikTok pixel with user data for better EMQ
       // Standard event code is CompleteRegistration (no space). A spaced name
       // registers as custom and cannot be used as an ads optimization goal.
+      trackSignUp('email');
       if (window.ttq) {
         // Identify user with email and external_id for better event matching
         window.ttq.identify({
@@ -657,6 +667,7 @@ export default function CreatorSignup() {
     });
     reportGoogleStep('signup_ok');
 
+    if (response.data?.needs_onboarding) trackSignUp('google');
     if (window.ttq && response.data?.needs_onboarding) {
       window.ttq.identify({
         email: user.email,
