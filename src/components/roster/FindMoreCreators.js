@@ -13,7 +13,7 @@ function saveScan(name) {
 }
 
 function signupUrl(source, niche) {
-  const q = new URLSearchParams({ ref: 'roster_upsell', utm_source: 'roster', utm_medium: 'upsell', utm_campaign: source });
+  const q = new URLSearchParams({ ref: 'roster_upsell', cta: source });
   if (niche) q.set('niche', niche);
   return `/for-brands?${q.toString()}`;
 }

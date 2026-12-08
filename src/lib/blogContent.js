@@ -239,7 +239,7 @@ const PORTFOLIO_PHRASE_RE = /free\s+ugc\s+portfolio\s+builders?|ugc\s+portfolio\
 
 function portfolioBuilderHref(slug) {
   const campaign = encodeURIComponent(slug || 'blog');
-  return `${PORTFOLIO_BUILDER_PATH}?utm_source=blog&utm_medium=organic&utm_campaign=portfolio_builder&utm_content=${campaign}`;
+  return `${PORTFOLIO_BUILDER_PATH}?ref=blog&cta=portfolio_builder&source_page=${campaign}`;
 }
 
 function shouldSkipBarePortfolio(text, index, match) {
@@ -322,8 +322,8 @@ function getKitPitchCtaHtml(postSlug) {
   const campaign = encodeURIComponent(postSlug || 'blog');
   return `
 <div class="cta-box kit-pitch-cta" style="background:#FFF0F3;border-left:4px solid #EC407A;padding:1.5rem;margin:2rem 0;border-radius:4px;">
-  <p style="margin:0 0 1rem;font-size:1rem;color:#333;">Most creators get ignored on application forms — brands receive hundreds per week. Publish a <a href="${PORTFOLIO_BUILDER_PATH}?utm_source=blog&amp;utm_medium=organic&amp;utm_campaign=kit_pitch&amp;utm_content=${campaign}" style="color:#EC407A;font-weight:600;">free UGC portfolio</a> in minutes and paste that link in your pitch. Newcollab can also attach your kit automatically when you send from the directory.</p>
-  <a href="${PORTFOLIO_BUILDER_PATH}?utm_source=blog&amp;utm_medium=organic&amp;utm_campaign=kit_pitch&amp;utm_content=${campaign}" style="display:inline-block;background:#EC407A;color:#fff;padding:0.75rem 1.5rem;border-radius:4px;text-decoration:none;font-weight:600;">Build your free UGC portfolio →</a>
+  <p style="margin:0 0 1rem;font-size:1rem;color:#333;">Most creators get ignored on application forms — brands receive hundreds per week. Publish a <a href="${PORTFOLIO_BUILDER_PATH}?ref=blog&amp;cta=kit_pitch&amp;source_page=${campaign}" style="color:#EC407A;font-weight:600;">free UGC portfolio</a> in minutes and paste that link in your pitch. Newcollab can also attach your kit automatically when you send from the directory.</p>
+  <a href="${PORTFOLIO_BUILDER_PATH}?ref=blog&amp;cta=kit_pitch&amp;source_page=${campaign}" style="display:inline-block;background:#EC407A;color:#fff;padding:0.75rem 1.5rem;border-radius:4px;text-decoration:none;font-weight:600;">Build your free UGC portfolio →</a>
 </div>`;
 }
 
@@ -557,10 +557,7 @@ export function blogSignupHref(slug, location) {
     ref: 'blog',
     slug,
     source_page: slug,
-    utm_source: 'blog',
-    utm_medium: 'seo_cta',
-    utm_campaign: location,
-    utm_content: slug,
+    cta: location,
   });
   return `${SIGNUP_URL}?${params.toString()}`;
 }
@@ -654,16 +651,153 @@ export function addSignupContext(html, slug) {
   if (!html || !slug) return html;
   return html.replace(REGISTER_HREF_RE, (match, open, path, query, close) => {
     const raw = (query || '').slice(1).replace(/&amp;/g, '&');
-    const params = new URLSearchParams(raw);
-    if (params.has('ref')) return match;
-    params.set('ref', 'blog');
-    params.set('source_page', slug);
+    const params = dropUtm(new URLSearchParams(raw));
+    if (!params.has('ref')) params.set('ref', 'blog');
+    if (!params.has('source_page')) params.set('source_page', slug);
     return `${open}${SIGNUP_URL}?${params.toString().replace(/&/g, '&amp;')}${close}`;
+  });
+}
+
+// Posts were written with utm_* on links to our own pages (625 of them, Dec 2026). GA4 starts a new session with
+// "blog / organic" as its source, hiding Google or ChatGPT. Our links keep the button name as cta instead.
+function dropUtm(params) {
+  const cta = params.get('utm_campaign') || params.get('utm_content') || '';
+  [...params.keys()].filter((k) => k.toLowerCase().startsWith('utm_')).forEach((k) => params.delete(k));
+  if (cta && !params.has('cta')) params.set('cta', cta.slice(0, 60));
+  return params;
+}
+
+const INTERNAL_UTM_HREF_RE = /(href=["'])((?:https?:\/\/(?:app\.|www\.)?newcollab\.co)?\/[^"'?#]*)\?([^"'#]*utm_[^"'#]*)(#[^"']*)?(["'])/gi;
+
+export function stripInternalUtm(html) {
+  if (!html || typeof html !== 'string') return html;
+  return html.replace(INTERNAL_UTM_HREF_RE, (match, open, path, query, hash, close) => {
+    const params = dropUtm(new URLSearchParams(query.replace(/&amp;/g, '&')));
+    const q = params.toString().replace(/&/g, '&amp;');
+    return `${open}${path}${q ? `?${q}` : ''}${hash || ''}${close}`;
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Brand mentions -> our brand pages (Dec 2026). List posts linked brand names to a directory search
+// (/directory?search=Glossier) or to the brand's Instagram. Visitors who land on a /brand/ page start checkout
+// about 3x as often as blog readers, so a brand with a live page now links there. Exact matches only: an
+// unknown brand keeps its original link.
+// ---------------------------------------------------------------------------
+
+export function brandKey(name) {
+  return String(name || '')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/\((us|uk|ca|au|eu|usa)\)/g, '')
+    .replace(/&/g, 'and')
+    .replace(/[^a-z0-9]/g, '');
+}
+
+/** { key: slug } from the brand index ([{ slug, name }]), by name and by slug. */
+export function brandSlugMap(index) {
+  const map = new Map();
+  (Array.isArray(index) ? index : []).forEach((b) => {
+    if (!b || !b.slug) return;
+    [b.name, b.slug].forEach((n) => {
+      const k = brandKey(n);
+      if (k.length >= 3 && !map.has(k)) map.set(k, b.slug);
+    });
+  });
+  return map;
+}
+
+const BRAND_LINK_RE = /<a\b([^>]*?)href=(["'])([^"']+)\2([^>]*)>([\s\S]*?)<\/a>/gi;
+
+function brandSlugForLink(href, text, map) {
+  const label = brandKey(String(text || '').replace(/<[^>]+>/g, '').replace(/^\s*@/, '').replace(/[:\s]+$/, ''));
+  const search = href.match(/^(?:https?:\/\/(?:www\.)?newcollab\.co)?\/directory\/?\?(?:[^#]*&)?search=([^&#]+)/i);
+  if (search) {
+    let q = search[1];
+    try { q = decodeURIComponent(q.replace(/\+/g, ' ')); } catch { /* keep raw */ }
+    return map.get(brandKey(q)) || map.get(label) || null;
+  }
+  // A brand's homepage linked by its name ("<a href=https://tower28beauty.com>Tower 28</a>"). Deeper links (PR
+  // application forms, creator programs, articles) are what readers came for and stay as they are.
+  const site = href.match(/^https?:\/\/([^/?#]+)\/?$/i);
+  if (site && !/(^|\.)(newcollab\.co|instagram\.com|tiktok\.com|youtube\.com|facebook\.com|x\.com|twitter\.com)$/i.test(site[1])) {
+    return map.get(label) || null;
+  }
+  const ig = href.match(/^https?:\/\/(?:www\.)?instagram\.com\/([a-z0-9._]+)\/?$/i);
+  if (ig) {
+    const handle = brandKey(ig[1]);
+    // The link text must name the same brand as the handle: "@glossier" -> /brand/glossier.
+    if (handle && handle === label) return map.get(handle) || null;
+  }
+  return null;
+}
+
+export function linkBrandPages(html, index) {
+  if (!html || typeof html !== 'string') return html;
+  const map = index instanceof Map ? index : brandSlugMap(index);
+  if (!map.size) return html;
+  return html.replace(BRAND_LINK_RE, (match, before, quote, href, after, text) => {
+    if (CTA_CLASS_RE.test(before) || CTA_CLASS_RE.test(after)) return match;
+    const slug = brandSlugForLink(href, text, map);
+    if (!slug) return match;
+    const attrs = `${before}${after}`
+      .replace(/\s*target=(["'])[^"']*\1/gi, '')
+      .replace(/\s*rel=(["'])[^"']*\1/gi, '');
+    return `<a${attrs.replace(/\s+$/, '')} href="/brand/${slug}">${text}</a>`;
+  });
+}
+
+
+// Field labels in posts ("Campaigns:", "Timeline:") that happen to share a name with some brand: never brands.
+const GENERIC_LABELS = new Set([
+  'campaign', 'campaigns', 'timeline', 'requirements', 'requirement', 'compensation', 'deliverables', 'budget', 'rate',
+  'rates', 'result', 'results', 'tip', 'tips', 'note', 'notes', 'example', 'examples', 'summary', 'overview',
+  'contact', 'email', 'subject', 'howtoapply', 'apply', 'application', 'why', 'pros', 'cons', 'bonus', 'step',
+  'steps', 'deadline', 'goal', 'goals', 'audience', 'niche', 'followers', 'engagement', 'payment', 'pricing',
+  'price', 'platform', 'platforms', 'format', 'content', 'usage', 'rights', 'exclusivity', 'product', 'products',
+  'shipping', 'location', 'pitch', 'template', 'followup', 'update', 'warning', 'important', 'bestfor', 'idealfor',
+  'category', 'website', 'instagram', 'tiktok', 'youtube', 'twitter', 'facebook', 'pinterest', 'linkedin', 'none',
+  'yes', 'no', 'more', 'other', 'others', 'total', 'free', 'paid', 'gifted', 'perks', 'benefits', 'size', 'scope',
+]);
+
+function labelSlug(text, map) {
+  const clean = String(text).replace(/&amp;/g, '&').replace(/[:\u2013\u2014-]+\s*$/, '').trim();
+  if (GENERIC_LABELS.has(brandKey(clean.replace(/^\d+[.)]\s*/, '')))) return null;
+  const direct = map.get(brandKey(clean.replace(/^\d+[.)]\s*/, '')));
+  if (direct) return direct;
+  // "The Ordinary / DECIEM", "Rhode (Hailey Bieber)": the first named part.
+  const first = clean.replace(/^\d+[.)]\s*/, '').split(/\s*[/(|]\s*/)[0];
+  return first && first !== clean ? (map.get(brandKey(first)) || null) : null;
+}
+
+/** Brand names written as bold labels or subheadings in list posts link to our brand page, once per brand. */
+export function linkBrandLabels(html, index) {
+  if (!html || typeof html !== 'string') return html;
+  const map = index instanceof Map ? index : brandSlugMap(index);
+  if (!map.size) return html;
+  const done = new Set((html.match(/href=["']\/brand\/([^"'?#]+)/gi) || []).map((h) => h.replace(/^href=["']\/brand\//i, '')));
+  let depth = 0;
+  // Walk the HTML once so a label already inside a link is never wrapped again.
+  return html.replace(/<a\b[^>]*>|<\/a>|<(strong|b|h3|h4)(\b[^>]*)>([^<>]{2,70})<\/\1>/gi, (match, tag, attrs, text) => {
+    if (/^<a\b/i.test(match)) { depth += 1; return match; }
+    if (/^<\/a>/i.test(match)) { depth = Math.max(0, depth - 1); return match; }
+    if (depth > 0 || /\bclass=["'][^"']*cta/i.test(attrs || '')) return match;
+    const slug = labelSlug(text, map);
+    if (!slug || done.has(slug)) return match;
+    done.add(slug);
+    return `<${tag}${attrs}><a href="/brand/${slug}">${text}</a></${tag}>`;
   });
 }
 
 export function getPostContentHtml(post, options = {}) {
   let html = rewriteMergedPostLinks(post?.content || '');
+
+  html = stripInternalUtm(html);
+  if (options.brandIndex) {
+    const map = brandSlugMap(options.brandIndex);
+    html = linkBrandLabels(linkBrandPages(html, map), map);
+  }
 
   // Strip embedded FAQ if post has structured FAQ
   if (post?.faq?.length) {

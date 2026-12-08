@@ -42,7 +42,7 @@ function Copy({ text }) {
 function PortfolioNudge() {
   return (
     <p style={{ ...small, marginTop: 14 }}>
-      Next step: put your samples and rates on a <Link href="/media-kit?utm_source=tools&utm_medium=organic" style={{ color: '#4f46e5', fontWeight: 700, textDecoration: 'none' }}>free UGC portfolio</Link> so brands can say yes.
+      Next step: put your samples and rates on a <Link href="/media-kit?ref=tools&cta=next_step" style={{ color: '#4f46e5', fontWeight: 700, textDecoration: 'none' }}>free UGC portfolio</Link> so brands can say yes.
     </p>
   );
 }

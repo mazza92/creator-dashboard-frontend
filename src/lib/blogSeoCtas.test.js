@@ -26,10 +26,11 @@ describe('blog SEO CTAs', () => {
     expect(injectSeoCtas(html, 'p')).toBe(html);
   });
 
-  it('adds ref and source page to existing signup links without dropping their utm params', () => {
+  it('adds ref and source page to existing signup links, swapping their utm params for cta', () => {
     const html = "<a href='/register/creator?utm_source=blog&utm_campaign=x'>Join</a><a href='https://app.newcollab.co/register/creator?ref=blog_widget'>W</a>";
     const out = addSignupContext(html, 'my-post');
-    expect(out).toContain("href='https://app.newcollab.co/register/creator?utm_source=blog&amp;utm_campaign=x&amp;ref=blog&amp;source_page=my-post'");
+    // Dec 2026: internal links carry no utm_* (GA4 would start a new "blog" session); the button is kept as cta.
+    expect(out).toContain("href='https://app.newcollab.co/register/creator?cta=x&amp;ref=blog&amp;source_page=my-post'");
     expect(out).toContain('ref=blog_widget');
   });
 

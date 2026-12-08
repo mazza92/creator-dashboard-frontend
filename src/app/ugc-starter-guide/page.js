@@ -176,7 +176,7 @@ export default function UgcStarterGuidePage() {
             </ul>
             <div style={s.card}>
               <p style={{ ...s.p, color: ink, fontWeight: 600 }}>Build it free in a few minutes, no account needed.</p>
-              <Link href="/media-kit?utm_source=starter_guide&utm_medium=organic" style={s.btn}>Build my free UGC portfolio</Link>
+              <Link href="/media-kit?ref=starter_guide&cta=hero" style={s.btn}>Build my free UGC portfolio</Link>
               <p style={{ ...s.p, marginTop: 12, fontSize: 15 }}>
                 See <Link href="/ugc-portfolio-examples" style={s.a}>real UGC portfolio examples</Link> from creators approved this month.
               </p>
@@ -303,7 +303,7 @@ Most brands testing ads pick the Ads package. I can deliver within [X] days of r
             <div style={{ ...s.card, marginTop: 40, textAlign: 'center', padding: 28 }}>
               <h2 style={{ ...s.h2, margin: '0 0 10px' }}>Start with step 2 today</h2>
               <p style={s.p}>Publish your free UGC portfolio. Every other step is easier with one link brands can open.</p>
-              <Link href="/media-kit?utm_source=starter_guide&utm_medium=organic&utm_content=footer" style={s.btn}>Build my free UGC portfolio</Link>
+              <Link href="/media-kit?ref=starter_guide&cta=footer" style={s.btn}>Build my free UGC portfolio</Link>
             </div>
           </article>
         </main>

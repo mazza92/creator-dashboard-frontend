@@ -1,7 +1,8 @@
 /**
  * Shared helpers for the signup CTAs on organic SEO pages (blog posts, brand pages, directory).
  * Every CTA links to creator signup with context the signup form already reads
- * (ref, brand, source_page, intent) plus utm_* so first-touch attribution credits the page,
+ * (ref, brand, source_page, intent) plus cta=<button> (not utm_*: GA4 would start a new session with
+ * our page as its source, hiding Google or ChatGPT) so first-touch attribution records which button converted,
  * and fires a GA4 `cta_click` event through the existing content-hub analytics helper.
  */
 import { trackContentHubEvent } from '../utils/contentHubAnalytics';
@@ -30,10 +31,7 @@ export function seoSignupHref({ ref, location, slug, brand, method, intent, coun
   if (intent) params.set('intent', clean(intent, 40));
   if (method) params.set('method', clean(method, 20));
   if (country) params.set('country', clean(country, 2));
-  params.set('utm_source', clean(ref || 'seo', 40));
-  params.set('utm_medium', 'seo_cta');
-  if (location) params.set('utm_campaign', clean(location, 60));
-  if (slug || brand) params.set('utm_content', clean(slug || brand));
+  params.set('cta', clean(location || ref || 'seo', 60));
   return `${signupHref()}?${params.toString()}`;
 }
 

@@ -39,7 +39,7 @@ const QueryParamRedirect = () => {
 
     // Strip tracking params only. `search` is a real directory filter
     // (blog brand links use /directory?search=ColourPop) and must persist.
-    const paramsToRemove = ['ref', 'utm_source', 'utm_medium', 'utm_campaign'];
+    const paramsToRemove = ['ref', 'cta', 'utm_source', 'utm_medium', 'utm_campaign'];
     let shouldRedirect = false;
 
     // Check if any parameters need to be removed

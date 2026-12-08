@@ -92,7 +92,7 @@ export default function PortfolioHubView({ title, intro, hubs, activeHub, creato
           <div style={{ marginTop: 36, padding: 24, borderRadius: 16, background: '#fff', border: '1px solid #e2e8f0', maxWidth: 760 }}>
             <h2 style={{ ...h2, marginTop: 0 }}>Publish your UGC portfolio free</h2>
             <p style={{ color: muted }}>No account, no Canva, no follower minimum. Brands can open it from one link.</p>
-            <Link href="/media-kit?utm_source=portfolio_examples&utm_medium=organic" style={btn}>Build my free UGC portfolio</Link>
+            <Link href="/media-kit?ref=portfolio_examples&cta=hero" style={btn}>Build my free UGC portfolio</Link>
           </div>
 
           <p style={{ color: muted, fontSize: 14, marginTop: 28 }}>

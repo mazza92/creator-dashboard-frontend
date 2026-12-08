@@ -5,7 +5,7 @@
 export default function AreYouThisBrand({ brandName }) {
   const name = brandName || 'this brand';
   const href =
-    '/brands/pr-packages?utm_source=seo&utm_medium=organic&utm_campaign=brand-directory&utm_content=are-you-this-brand';
+    '/brands/pr-packages?ref=brand_page&cta=are_you_this_brand';
 
   return (
     <aside

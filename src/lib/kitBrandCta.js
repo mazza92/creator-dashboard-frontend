@@ -1,5 +1,5 @@
 export const KIT_BRAND_CTA =
-  'https://app.newcollab.co/for-brands?utm_source=public_kit&utm_medium=share&utm_campaign=get-in-touch';
+  'https://app.newcollab.co/for-brands?ref=public_kit&cta=get-in-touch';
 
 const PORTFOLIO_NAME_PLACEHOLDERS = new Set(['your name', 'untitled']);
 
