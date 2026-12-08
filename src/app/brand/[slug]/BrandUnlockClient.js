@@ -285,6 +285,7 @@ export default function BrandUnlockClient({ slug, brandName, brandId, hasDirectL
           ) : (
             <a
               href={`/register/creator?redirect=/brand/${slug}`}
+              rel="nofollow"
               style={styles.linkButton}
             >
               Apply Now →
