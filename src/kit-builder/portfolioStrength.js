@@ -1,0 +1,56 @@
+/**
+ * Portfolio strength (Dec 2026): how ready a creator's portfolio is for brands, 0-100, and the next step.
+ * Weighted by what brands act on: example videos most, then an offer with a price, then proof and polish.
+ * Built from the same saved settings the builder writes (kit_theme + rates), so the dashboard card,
+ * the coach and the builder always agree.
+ */
+
+const HAS = (v) => !!String(v || '').trim();
+
+export const STRENGTH_STEPS = [
+  { id: 'look', label: 'Look', points: 15 },
+  { id: 'videos', label: '3 example videos', points: 30 },
+  { id: 'offer', label: 'Services + starting price', points: 25 },
+  { id: 'profile', label: 'Photo & one-liner', points: 15 },
+  { id: 'brands', label: "Add a brand you've worked with", points: 15 },
+];
+
+function exampleCount(theme) {
+  const rows = (Array.isArray(theme.example_posts) && theme.example_posts.length)
+    ? theme.example_posts
+    : (Array.isArray(theme.examples) ? theme.examples : []);
+  return rows.filter((row) => HAS(typeof row === 'string' ? row : row && row.url)).length;
+}
+
+/** settings: GET /api/portfolio/settings (kit_theme, rates_*, avatar_url). */
+export function portfolioStrength(settings = {}, { avatarUrl } = {}) {
+  const theme = (settings && settings.kit_theme && typeof settings.kit_theme === 'object') ? settings.kit_theme : {};
+  const videos = exampleCount(theme);
+  const services = Array.isArray(theme.services) ? theme.services.length : 0;
+  const price = Number(settings.rates_reel || 0) + Number(settings.rates_tiktok || 0) + Number(settings.rates_photo || 0);
+  const logos = Array.isArray(theme.brand_logos) ? theme.brand_logos.filter((row) => row && HAS(row.logo_url)).length : 0;
+  const done = {
+    look: HAS(theme.look),
+    videos: videos >= 3,
+    offer: services > 0 && price > 0,
+    profile: HAS(avatarUrl || settings.avatar_url) && (HAS(theme.headline) || HAS(settings.kit_tagline)),
+    brands: logos > 0,
+  };
+  let score = 0;
+  STRENGTH_STEPS.forEach((step) => {
+    if (done[step.id]) score += step.points;
+  });
+  // Partial credit where brands still see something: 1-2 videos, or services with gifting only.
+  if (!done.videos && videos > 0) score += videos * 10;
+  if (!done.offer && services > 0) score += 10;
+  score = Math.max(0, Math.min(100, score));
+  const next = STRENGTH_STEPS.find((step) => !done[step.id]) || null;
+  return { score, done, videos, next };
+}
+
+export function strengthLabel(score) {
+  if (score >= 100) return 'Complete portfolio';
+  if (score >= 80) return 'Strong portfolio';
+  if (score >= 50) return 'Almost there';
+  return 'Just getting started';
+}
