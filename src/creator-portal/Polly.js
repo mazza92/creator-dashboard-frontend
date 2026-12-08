@@ -1555,7 +1555,10 @@ export function DockOpen({ firstName, greeting, starters, agent, busy, onChip, o
     <DockWrap>
       <DockWho>
         <img src={POLLY_AVATAR_URL} alt="" />
-        <span>{name ? `Hi ${name}` : 'Hi'}{offer ? '' : ', here\'s where things are'}</span>
+        <div className="bubble">
+          {name ? `Hey ${name} 👋 ` : 'Hey 👋 '}
+          {offer ? 'Here is what I found for you today.' : todo.length ? 'One thing needs you today.' : 'Here is where things stand.'}
+        </div>
       </DockWho>
       {offer ? (
         <DockOffer>
@@ -1604,9 +1607,14 @@ const DockWrap = styled.div`
   display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 6px 2px 12px; color: ${t.ink};
   > * { min-width: 0; }
 `;
+// Polly speaks first, like any chat: her face + a message bubble.
 const DockWho = styled.div`
-  display: flex; align-items: center; gap: 10px; font-size: 15px; font-weight: 700;
-  img { width: 36px; height: 36px; border-radius: 50%; object-fit: cover; object-position: 50% 20%; }
+  display: flex; align-items: flex-end; gap: 8px;
+  img { flex: none; width: 32px; height: 32px; border-radius: 50%; object-fit: cover; object-position: 50% 20%; }
+  .bubble {
+    padding: 10px 14px; border-radius: 18px 18px 18px 6px; background: ${t.white}; border: 1px solid ${t.line};
+    font-size: 14.5px; line-height: 1.45; color: ${t.ink};
+  }
 `;
 const DockOffer = styled.section`
   padding: 18px 16px 14px; border-radius: 20px; background: ${t.white}; border: 1px solid ${t.line};
@@ -1725,6 +1733,7 @@ export default function Polly({ docked = false } = {}) {
   // Polly's home as a brand deal agent (Dec 2026): what she could do before activation, what she's doing after.
   const [agentHome, setAgentHome] = useState(null);
   const [agentSettled, setAgentSettled] = useState(false);
+  const [profileFirst, setProfileFirst] = useState('');
   const [agentSheetOpen, setAgentSheetOpen] = useState(false);
   const stickToBottomRef = useRef(true);
   // Set once the creator sends a message (or a link sends one) in this visit. After that the chat behaves like
@@ -1838,6 +1847,7 @@ export default function Polly({ docked = false } = {}) {
           try { localStorage.setItem('nc_matches_first', '1'); } catch (_) { /* storage blocked */ }
         }
         if (res.data.credits) setCredits(res.data.credits);
+        if (res.data.profile?.first_name) setProfileFirst(String(res.data.profile.first_name));
         const ownerId = res.data.profile?.creator_id || creatorIdRef.current;
         const serverMsgs = Array.isArray(res.data.messages) ? res.data.messages : [];
         if (res.data.first_run && !serverMsgs.length) {
@@ -3017,7 +3027,7 @@ export default function Polly({ docked = false } = {}) {
             </ResumePending>
           ) : (
             <DockOpen
-              firstName={user?.first_name || ''}
+              firstName={user?.first_name || profileFirst || ''}
               greeting={scrubPollyVoice(greeting)}
               starters={starters}
               agent={agentHome}
