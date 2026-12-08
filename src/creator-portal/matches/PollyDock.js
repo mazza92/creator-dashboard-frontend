@@ -2,6 +2,7 @@ import React, { Suspense, lazy, useEffect, useState } from 'react';
 import styled, { keyframes } from 'styled-components';
 import { X } from 'lucide-react';
 import { creatorTokens as t } from '../../theme/creatorTokens';
+import { POLLY_AVATAR_URL } from '../../config/pollyAvatar';
 
 const Polly = lazy(() => import('../Polly'));
 
@@ -58,10 +59,12 @@ export default function PollyDock({ hidden = false }) {
         </Panel>
       ) : null}
       {!open ? (
-        <Bubble type="button" aria-label="Open Polly" onClick={() => { setMounted(true); setOpen(true); }}>
-          <svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="#fff">
-            <path d="M5 4h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-8l-5 4v-4H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z" />
-          </svg>
+        <Bubble type="button" aria-label="Ask Polly, your creator assistant" onClick={() => { setMounted(true); setOpen(true); }}>
+          <span className="face">
+            <img src={POLLY_AVATAR_URL} alt="" width="40" height="40" />
+            <i className="online" aria-hidden="true" />
+          </span>
+          <span className="txt"><b>Ask Polly</b><small>Your creator assistant</small></span>
         </Bubble>
       ) : null}
     </>
@@ -70,14 +73,35 @@ export default function PollyDock({ hidden = false }) {
 
 const slide = keyframes`from { transform: translateX(24px); opacity: 0; } to { transform: none; opacity: 1; }`;
 
+// Dec 2026 look: Polly's own face (as in the chat) on an ink pill, "Ask Polly" on wide screens, just the face on
+// phones. Sits above any page's bottom bar (--nc-bottom-bar, e.g. Portfolio's Edit / Preview / Save).
 const Bubble = styled.button`
-  position: fixed; right: 20px; bottom: calc(var(--nc-tabbar, 0px) + 20px); z-index: 900;
-  width: 60px; height: 60px; border-radius: 50%; border: 0; cursor: pointer;
-  background: #12b886; box-shadow: 0 8px 22px rgba(18, 184, 134, 0.38);
-  display: flex; align-items: center; justify-content: center;
-  transition: transform 0.15s ease;
-  &:hover { transform: scale(1.05); }
-  &:focus-visible { outline: 3px solid ${t.accentDeep}; outline-offset: 3px; }
+  position: fixed; right: 20px; z-index: 900;
+  bottom: calc(var(--nc-tabbar, 0px) + var(--nc-bottom-bar, 0px) + 20px);
+  display: inline-flex; align-items: center; gap: 10px;
+  padding: 6px 18px 6px 6px; border: 0; border-radius: 999px; cursor: pointer;
+  background: ${t.ink}; color: #fff; font-family: inherit; text-align: left;
+  box-shadow: 0 10px 28px rgba(18, 20, 26, 0.28), 0 0 0 1px rgba(255, 255, 255, 0.06) inset;
+  transition: transform 0.18s ease, box-shadow 0.18s ease, bottom 0.2s ease;
+  &:hover { transform: translateY(-2px); box-shadow: 0 14px 32px rgba(18, 20, 26, 0.34); }
+  &:focus-visible { outline: 3px solid ${t.accent}; outline-offset: 3px; }
+  .face { position: relative; flex: none; width: 40px; height: 40px; }
+  .face img {
+    display: block; width: 40px; height: 40px; border-radius: 50%; object-fit: cover; object-position: 50% 20%;
+    box-shadow: 0 0 0 2px ${t.ink}, 0 0 0 3.5px ${t.accent};
+  }
+  .online {
+    position: absolute; right: -1px; bottom: -1px; width: 12px; height: 12px; border-radius: 50%;
+    background: #22c55e; border: 2px solid ${t.ink};
+  }
+  .txt { display: flex; flex-direction: column; line-height: 1.15; }
+  .txt b { font-size: 14px; font-weight: 700; letter-spacing: -0.01em; }
+  .txt small { font-size: 11px; color: rgba(255, 255, 255, 0.62); margin-top: 2px; }
+  @media (max-width: 640px) {
+    right: 14px; padding: 4px; gap: 0;
+    .face, .face img { width: 48px; height: 48px; }
+    .txt { display: none; }
+  }
 `;
 const Panel = styled.aside`
   position: fixed; top: 0; right: 0; bottom: 0; z-index: 1000;

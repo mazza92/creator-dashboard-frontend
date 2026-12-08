@@ -1,5 +1,6 @@
 import React, { useState, useContext, useEffect, useRef, useCallback } from 'react';
 import styled, { keyframes } from 'styled-components';
+import { portfolioStrength, STRENGTH_STEPS } from '../kit-builder/portfolioStrength';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { Sparkles, Bell, CalendarDays, Activity, Store, Clapperboard, LayoutGrid } from 'lucide-react';
 import PollyDock from '../creator-portal/matches/PollyDock';
@@ -533,6 +534,7 @@ const CreatorDashboardLayout = () => {
   const [isLoading, setIsLoading] = useState(true);
   const [matchedRemaining, setMatchedRemaining] = useState(0);
   const [poolBadge, setPoolBadge] = useState(0);
+  const [kitTodo, setKitTodo] = useState(0);
   const [credits, setCredits] = useState(null);
   const [showUpgrade, setShowUpgrade] = useState(false);
   const [skipReview, setSkipReview] = useState(false);
@@ -654,6 +656,38 @@ const CreatorDashboardLayout = () => {
     window.addEventListener('nc-credits-changed', onCredits);
     return () => window.removeEventListener('nc-credits-changed', onCredits);
   }, [isLoading, location.pathname]);
+
+  // Portfolio badge (Dec 2026): core steps still missing (look, videos, offer, photo) until 80%. Cached for the
+  // session (the settings call is not free); the coach and builder refresh it with 'nc-portfolio-strength'.
+  useEffect(() => {
+    if (isLoading) return undefined;
+    let live = true;
+    const apply = (st) => {
+      if (!st || st.score >= 80) { setKitTodo(0); return; }
+      setKitTodo(STRENGTH_STEPS.filter((step) => step.id !== 'brands' && !st.done[step.id]).length);
+    };
+    try {
+      const cached = JSON.parse(sessionStorage.getItem('nc_kit_strength') || 'null');
+      if (cached && Date.now() - cached.at < 10 * 60 * 1000) apply(cached.st);
+      else {
+        api.get('/api/portfolio/settings')
+          .then((res) => {
+            if (!live || !res?.data) return;
+            const st = portfolioStrength(res.data, { avatarUrl: res.data.avatar_url });
+            try { sessionStorage.setItem('nc_kit_strength', JSON.stringify({ at: Date.now(), st })); } catch (_) { /* ignore */ }
+            apply(st);
+          })
+          .catch(() => {});
+      }
+    } catch (_) { /* ignore */ }
+    const onStrength = (event) => {
+      const st = event.detail;
+      try { sessionStorage.setItem('nc_kit_strength', JSON.stringify({ at: Date.now(), st })); } catch (_) { /* ignore */ }
+      apply(st);
+    };
+    window.addEventListener('nc-portfolio-strength', onStrength);
+    return () => { live = false; window.removeEventListener('nc-portfolio-strength', onStrength); };
+  }, [isLoading]);
 
   // Tracker "Your move" badge: brands waiting on the creator (replies to answer, dates to set, payments due).
   useEffect(() => {
@@ -785,6 +819,9 @@ const CreatorDashboardLayout = () => {
               {label === 'Pulse' && pulseFresh && <FreshDot aria-label="New today" />}
               {label === 'UGC gigs' && gigsBadge > 0 && (
                 <DesktopCountBadge title="New gigs for you">{gigsBadge > 9 ? '9+' : gigsBadge}</DesktopCountBadge>
+              )}
+              {label === 'Portfolio' && kitTodo > 0 && (
+                <DesktopCountBadge title="Finish your portfolio">{kitTodo}</DesktopCountBadge>
               )}
             </NavTab>
           ))}
@@ -929,7 +966,8 @@ const CreatorDashboardLayout = () => {
             $active={navActive(location.pathname, path)}
             aria-current={navActive(location.pathname, path) ? 'page' : undefined}
             aria-label={label === 'Tracker' && yourMove > 0 ? `Tracker, ${yourMove} waiting on you`
-              : label === 'UGC gigs' && gigsBadge > 0 ? `UGC gigs, ${gigsBadge} new` : label}
+              : label === 'UGC gigs' && gigsBadge > 0 ? `UGC gigs, ${gigsBadge} new`
+                : label === 'Portfolio' && kitTodo > 0 ? `Portfolio, ${kitTodo} steps to finish` : label}
           >
             <Icon aria-hidden="true" />
             <span className="l">{label}</span>
@@ -937,6 +975,7 @@ const CreatorDashboardLayout = () => {
             {label === 'Matches' && matchedRemaining > 0 && <TabDot>{matchedRemaining > 9 ? '9+' : matchedRemaining}</TabDot>}
             {label === 'Pulse' && pulseFresh && <TabFreshDot aria-label="New today" />}
             {label === 'UGC gigs' && gigsBadge > 0 && <TabDot>{gigsBadge > 9 ? '9+' : gigsBadge}</TabDot>}
+            {label === 'Portfolio' && kitTodo > 0 && <TabDot>{kitTodo}</TabDot>}
           </TabItem>
         ))}
       </TabBar>
