@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { shouldRetry } from './retry';
 
 // Default to direct API domain in production to match existing backend setup.
 // In development, use the CRA proxy (configured in package.json) to avoid cross-origin cookie issues.
@@ -179,6 +180,12 @@ const readCSRFTokenFromCookies = () => {
 
 // Try to read CSRF token on initialization
 readCSRFTokenFromCookies();
+
+api.interceptors.response.use(undefined, (error) => {
+  if (!shouldRetry(error)) return Promise.reject(error);
+  error.config.__ncRetried = true;
+  return new Promise((resolve) => { setTimeout(resolve, 700); }).then(() => api(error.config));
+});
 
 api.interceptors.response.use(
     (response) => {
