@@ -425,7 +425,8 @@ export default function Matches() {
         </Unsent>
       ) : null}
 
-      {kitScore != null && !unsent.length ? (
+      {/* Stays with the unsent-pitch banner: every pitch links the portfolio, so finishing it first helps that pitch too. */}
+      {kitScore != null ? (
         <PortfolioStrengthCard compact score={kitScore} onStart={openPortfolioCoach}
           onDismiss={() => { try { window.localStorage.setItem(KIT_CARD_SNOOZE, String(Date.now())); } catch { /* ignore */ } setKitScore(null); }} />
       ) : null}
