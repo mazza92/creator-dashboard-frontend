@@ -520,7 +520,14 @@ export default function BrandPRHome() {
   const [relatedRemote, setRelatedRemote] = useState([]);
   const [showUpgrade, setShowUpgrade] = useState(false);
   const [drawer, setDrawer] = useState(null); // { card, tab }: Polly's pitch drawer, same as Matches
-  const [saved, setSaved] = useState(() => new Set()); // brands added to Polly's plan from here
+  const [saved, setSaved] = useState(() => new Set()); // brands added to Polly's plan (Directory or Matches)
+  useEffect(() => {
+    let live = true;
+    api.get('/api/pr-crm/targets')
+      .then(({ data }) => { if (live && Array.isArray(data?.ids)) setSaved(new Set(data.ids.map(Number))); })
+      .catch(() => {});
+    return () => { live = false; };
+  }, []);
   const [forYouLane, setForYouLane] = useState(() => {
     try {
       if (sessionStorage.getItem('foryouForceOpportunities')) {
@@ -1251,10 +1258,10 @@ export default function BrandPRHome() {
   }
 
   async function toggleSaved(brand) {
-    const on = !saved.has(brand.id);
+    const on = !saved.has(Number(brand.id));
     const flip = (yes) => setSaved((prev) => {
       const next = new Set(prev);
-      if (yes) next.add(brand.id); else next.delete(brand.id);
+      if (yes) next.add(Number(brand.id)); else next.delete(Number(brand.id));
       return next;
     });
     flip(on);
@@ -1378,9 +1385,11 @@ export default function BrandPRHome() {
           ) : (
             <CtaRow>
               <Cta type="button" onClick={() => openPitch(brand, hot)}>Pitch {brand.name}</Cta>
-              <SaveBtn type="button" aria-pressed={saved.has(brand.id)} onClick={() => toggleSaved(brand)}
+              <SaveBtn type="button" aria-pressed={saved.has(Number(brand.id))} onClick={() => toggleSaved(brand)}
                 title={quota?.is_unlimited ? 'Polly pitches it on her next run' : 'Saved brands are pitched first'}>
-                {saved.has(brand.id) ? '✓ ' : '+ '}{quota?.is_unlimited ? "Polly's plan" : 'Save'}
+                {saved.has(Number(brand.id))
+                  ? (quota?.is_unlimited ? "✓ In Polly's plan" : '✓ Saved')
+                  : (quota?.is_unlimited ? "+ Polly's plan" : '+ Save')}
               </SaveBtn>
             </CtaRow>
           )}
@@ -2341,7 +2350,7 @@ export default function BrandPRHome() {
         <PitchDrawer card={drawer.card} tab={drawer.tab} source="directory"
           onTab={(tab) => setDrawer((d) => ({ ...d, tab }))}
           onClose={() => setDrawer(null)}
-          onTargeted={(id) => setSaved((prev) => new Set(prev).add(id))}
+          onTargeted={(id) => setSaved((prev) => new Set(prev).add(Number(id)))}
           onOpenBrand={(b) => setDrawer({ card: { brand: { id: b.id, name: b.name, logo_url: b.logo_url }, posts: [], signals: [], why: '', description: '' }, tab: 'email' })}
           onSent={() => { try { window.dispatchEvent(new Event('nc-credits-changed')); } catch (_) { /* ignore */ } }} />
       ) : null}
