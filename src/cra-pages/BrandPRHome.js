@@ -634,6 +634,7 @@ export default function BrandPRHome() {
       const params = {
         page,
         limit: 24,
+        rank: 'ugc', // brands running UGC ads first; open gift lists no longer lead (Dec 2026)
       };
       const q = (queryOverride !== undefined ? queryOverride : f.dirQuery).trim();
       if (q) params.search = q;
@@ -2303,8 +2304,9 @@ export default function BrandPRHome() {
               </DirMeta>
             </FilterRow>
           </StickyDock>
-          {renderOpenDesk(dirRecruitingCampaigns, 'directory_recruiting', 'recruit')}
-          {renderOpenDesk(dirOpenCampaigns, 'directory_open_list')}
+          {/* Gift lists are a filter now, not the top of the page: shown only with "Open lists" on. */}
+          {dirRecruiting && renderOpenDesk(dirRecruitingCampaigns, 'directory_recruiting', 'recruit')}
+          {dirRecruiting && renderOpenDesk(dirOpenCampaigns, 'directory_open_list')}
           <List aria-busy={loadingDir} aria-label="Brand directory">
             {loadingDir && !dirCards.length && (
               <PrFeedSkeleton count={6} label="Searching brands" />
