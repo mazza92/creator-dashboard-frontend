@@ -5,6 +5,7 @@ import { apiClient } from '../config/api';
 import { creatorTokens as t } from '../theme/creatorTokens';
 import { BrandLogo, MONO_COLORS, matchPill, nicheText } from './PollyFirstRun';
 import { PitchWriting } from '../components/creator/DirectPitch';
+import VerifiedTour from './VerifiedTour';
 
 /**
  * Welcome flow for newly approved creators (start journey v2, Nov 2026): one full-screen, focused flow, never the
@@ -176,17 +177,7 @@ export default function WelcomeFlow({ data, onTrial, onClose }) {
   let foot = null;
 
   if (step === 'verified') {
-    body = (
-      <>
-        <Center>
-          <span className="ok" aria-hidden="true"><ShieldCheck size={34} /></span>
-          <Eyebrow>Profile verified</Eyebrow>
-          <H1 $center>You&apos;re verified <span aria-hidden="true">🎉</span></H1>
-          <Sub $center>Sending is unlocked. Your {total} matched brand{total === 1 ? '' : 's'} and the pitches you prepared are ready to go.</Sub>
-        </Center>
-        <List>{brands.slice(0, 3).map((b, i) => <BrandRow key={b.brand_id} brand={b} index={i} />)}</List>
-      </>
-    );
+    body = <VerifiedTour brands={brands} total={total} />;
     foot = <Primary type="button" onClick={() => setStep('choose')}>Choose how to start <ArrowRight size={18} aria-hidden="true" /></Primary>;
   } else if (step === 'matches') {
     const list = more ? brands : brands.slice(0, SHOWN);

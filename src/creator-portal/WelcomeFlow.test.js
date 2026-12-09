@@ -148,9 +148,10 @@ test('back after verification: opens on "You\'re verified", then how to start, n
   mockPosts.length = 0;
   const onTrial = jest.fn();
   render(<WelcomeFlow data={{ ...data, verified: true, back_verified: true }} onTrial={onTrial} onClose={() => {}} />);
-  expect(screen.getByText(/You.re verified/)).toBeInTheDocument();
-  expect(screen.getByText(/Sending is unlocked/)).toBeInTheDocument();
-  expect(screen.getByText('Wander')).toBeInTheDocument();
+  expect(screen.getByText(/Profile verified/i)).toBeInTheDocument();
+  expect(screen.getByText('Meet Polly, your creator assistant')).toBeInTheDocument();
+  ['Sources brands', 'Plans your outreach', 'Reaches out for you', 'Keeps track'].forEach((s) => expect(screen.getByText(s)).toBeInTheDocument());
+  expect(screen.queryByText(/repl/i)).toBeNull(); // sells the process, never replies
   expect(screen.queryByLabelText('Back')).toBeNull();
   snap('back_verified');
   fireEvent.click(screen.getByText('Choose how to start'));
@@ -158,7 +159,7 @@ test('back after verification: opens on "You\'re verified", then how to start, n
   expect(screen.getByText(/Get 3 free pitches/)).toBeInTheDocument();
   expect(screen.queryByText(/Unlocks once your profile is verified/)).toBeNull();
   fireEvent.click(screen.getByLabelText('Back'));
-  expect(screen.getByText(/You.re verified/)).toBeInTheDocument();
+  expect(screen.getByText(/Profile verified/i)).toBeInTheDocument();
 });
 
 test('matches: tapping a brand opens its quick description, tapping again closes it', () => {
