@@ -1108,7 +1108,9 @@ export default function CreatorOnboarding() {
       // Extract follower count from scrape result (use 1000 as fallback for pending scrapes)
       const followerCount = scrapeData?.summary?.follower_count ||
                            scrapeData?.profile?.followers_count;
-      if (!followerCount) {
+      // Instagram check is paused: the handle goes through and the team reviews it by hand.
+      const manualReview = Boolean(scrapeData?.manual_review);
+      if (!followerCount && !manualReview) {
         setError('We could not verify your profile stats. Please try again.');
         setShowScraping(false);
         return;
@@ -1118,7 +1120,7 @@ export default function CreatorOnboarding() {
       await apiClient.post('/api/user/onboarding/step1', {
         username: username.trim().toLowerCase(),
         platform,
-        followers: followerCount,
+        followers: followerCount || 0,
       });
 
       // Proceed to profile step 2

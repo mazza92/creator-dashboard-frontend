@@ -306,8 +306,13 @@ export default function ProfileScrapingLoader({
       {(scrapeResult?.summary || scrapeResult?.scrape) && (
         <SummaryCard>
           <SummaryHeader>
-            <span>✓</span> Verified @{handle.replace('@', '')}
+            <span>✓</span> {scrapeResult.manual_review ? 'Got it' : 'Verified'} @{handle.replace('@', '')}
           </SummaryHeader>
+          {scrapeResult.manual_review ? (
+            <SummaryStats>
+              <StatItem>Our team will check your profile shortly.</StatItem>
+            </SummaryStats>
+          ) : (
           <SummaryStats>
             {(scrapeResult.summary?.follower_display ||
               scrapeResult.scrape?.follower_count != null) && (
@@ -349,6 +354,7 @@ export default function ProfileScrapingLoader({
               </StatItem>
             )}
           </SummaryStats>
+          )}
         </SummaryCard>
       )}
     </Container>
