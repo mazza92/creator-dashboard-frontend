@@ -24,6 +24,7 @@ import SentCheck from '../creator-portal/SentCheck';
 import DirectPitch, { BrandMini } from '../components/creator/DirectPitch';
 import HotTag from '../creator-portal/HotTag';
 import { isHotBrand, useHotBrandIds } from '../creator-portal/hotBrands';
+import PitchDrawer from '../creator-portal/matches/PitchDrawer';
 
 /** A post the creator pasted: full TikTok or Instagram post link, cleaned, with a preview still. */
 export function ownPostFromLink(raw) {
@@ -218,10 +219,8 @@ function cardStats(brand) {
   }
 
   const ships = regionLabel(brand.regions);
-  if (ships) stats.push({ value: ships, label: 'ships to' });
+  if (ships) stats.push({ value: ships, label: 'creators in' });
 
-  if (brand.hasForm) stats.push({ value: 'PR form', label: 'we submit it' });
-  else if (brand.microFriendly) stats.push({ value: 'Micro OK', label: 'open to small accounts' });
 
   const namedPlatforms = (brand.platforms || []).filter((p) => p && !/^socials?$/i.test(String(p)));
   if (namedPlatforms.length && stats.length < 4) {
@@ -238,6 +237,27 @@ function productLine(brand) {
   if (hero) return `PR box could include ${hero}`;
   if (value) return `PR box typically ~$${value}`;
   return 'PR box: gifted product if they pick you';
+}
+
+// What the card says about a brand: UGC signals only (Dec 2026: no more "PR box" promises).
+export function ugcSignals(brand, hot) {
+  const out = [];
+  if (hot) out.push({ id: 'hot', label: 'Running UGC ads now' });
+  if (brand.microFriendly) out.push({ id: 'creators', label: 'Works with micro-creators' });
+  if (brand.hasForm) out.push({ id: 'gifting', label: 'Has a creator program' });
+  if (brand.hasEmail) out.push({ id: 'active', label: 'Contact found by Polly' });
+  return out.slice(0, 3);
+}
+
+// The Matches pitch drawer, fed from a Directory card.
+export function drawerCard(brand, hot) {
+  return {
+    brand: { id: brand.id, name: brand.name, logo_url: brand.logo, has_email: brand.hasEmail, category: brand.category },
+    posts: [],
+    signals: ugcSignals(brand, hot),
+    why: '',
+    description: brand.description || '',
+  };
 }
 
 function brandMatchesCreatorNiches(brand, niches) {
@@ -499,6 +519,8 @@ export default function BrandPRHome() {
   const [doneBrand, setDoneBrand] = useState(null);
   const [relatedRemote, setRelatedRemote] = useState([]);
   const [showUpgrade, setShowUpgrade] = useState(false);
+  const [drawer, setDrawer] = useState(null); // { card, tab }: Polly's pitch drawer, same as Matches
+  const [saved, setSaved] = useState(() => new Set()); // brands added to Polly's plan from here
   const [forYouLane, setForYouLane] = useState(() => {
     try {
       if (sessionStorage.getItem('foryouForceOpportunities')) {
@@ -612,6 +634,7 @@ export default function BrandPRHome() {
       const params = {
         page,
         limit: 24,
+        rank: 'ugc', // brands running UGC ads first; open gift lists no longer lead (Dec 2026)
       };
       const q = (queryOverride !== undefined ? queryOverride : f.dirQuery).trim();
       if (q) params.search = q;
@@ -1222,6 +1245,27 @@ export default function BrandPRHome() {
     navigate(`/creator/dashboard/for-you?${params.toString()}`);
   }
 
+  function openPitch(brand, hot) {
+    trackApplyEvent('apply_opened', { source: 'directory_pitch', brand_id: brand.id });
+    setDrawer({ card: drawerCard(brand, hot), tab: 'email' });
+  }
+
+  async function toggleSaved(brand) {
+    const on = !saved.has(brand.id);
+    const flip = (yes) => setSaved((prev) => {
+      const next = new Set(prev);
+      if (yes) next.add(brand.id); else next.delete(brand.id);
+      return next;
+    });
+    flip(on);
+    try {
+      if (on) await api.post(`/api/pr-crm/targets/${brand.id}`, { source: 'directory' });
+      else await api.delete(`/api/pr-crm/targets/${brand.id}`);
+    } catch (_) {
+      flip(!on);
+    }
+  }
+
   function renderCard(brand, variant) {
     const stats = cardStats(brand);
     const cat = brand.category || '';
@@ -1295,16 +1339,14 @@ export default function BrandPRHome() {
               {brand.needsConfirm && <AppliedBadge>Confirm your spot</AppliedBadge>}
             </Badges>
           </Row1>
-          <Offer>
-            <OfferKicker>Could be in the PR box</OfferKicker>
-            <strong>{brand.heroProduct || 'A gifted product they choose'}</strong>
-            <span>
-              {brand.estimatedValue
-                ? `Typical value ~$${brand.estimatedValue} if they pick you`
-                : 'Gifted product if they pick you — they pick what’s in the box'}
-            </span>
-          </Offer>
           {variant === 'dir' && brand.description && <Blurb>{brand.description}</Blurb>}
+          {ugcSignals(brand, hot).length > 0 && (
+            <Signals>
+              {ugcSignals(brand, hot).map((sg) => (
+                <li key={sg.id}><span aria-hidden="true">{SIGNAL_ICONS[sg.id]}</span>{sg.label}</li>
+              ))}
+            </Signals>
+          )}
           {stats.length > 0 && (
             <StatGrid>
               {stats.map((s) => (
@@ -1329,12 +1371,18 @@ export default function BrandPRHome() {
             <Tracker stage={statusToStage(brand.applyStatus)} compact />
           ) : brand.needsConfirm ? (
             <Cta type="button" onClick={() => openApply(brand)}>Confirm my spot</Cta>
-          ) : noCredits ? (
-            <Cta type="button" onClick={() => showPaywall('card_credits')}>{PRO_OFFER.ctaShort}</Cta>
+          ) : isRecruiting || live ? (
+            noCredits
+              ? <Cta type="button" onClick={() => showPaywall('card_credits')}>{PRO_OFFER.ctaShort}</Cta>
+              : <Cta type="button" onClick={() => openApply(brand)}>Join the list</Cta>
           ) : (
-            <Cta type="button" onClick={() => openApply(brand)}>
-              {isRecruiting || live ? 'Join the list' : 'Email brand'}
-            </Cta>
+            <CtaRow>
+              <Cta type="button" onClick={() => openPitch(brand, hot)}>Pitch {brand.name}</Cta>
+              <SaveBtn type="button" aria-pressed={saved.has(brand.id)} onClick={() => toggleSaved(brand)}
+                title={quota?.is_unlimited ? 'Polly pitches it on her next run' : 'Saved brands are pitched first'}>
+                {saved.has(brand.id) ? '✓ ' : '+ '}{quota?.is_unlimited ? "Polly's plan" : 'Save'}
+              </SaveBtn>
+            </CtaRow>
           )}
         </CardBody>
       </Card>
@@ -1969,14 +2017,14 @@ export default function BrandPRHome() {
             <Eyebrow>
               {tab === 'foryou'
                 ? (forYouLane === 'jobs' ? 'Paid collaborations' : 'For your following')
-                : 'Search the roster'}
+                : 'Brand directory'}
             </Eyebrow>
             <h1>
               {tab === 'foryou'
                 ? (forYouLane === 'jobs'
                   ? <>UGC jobs for your <em>niche</em></>
                   : <>Brands waiting to <em>gift you</em></>)
-                : <>Find a box you <em>want</em></>}
+                : <>Find brands that work with <em>creators</em></>}
             </h1>
             {tab === 'foryou' && (
             <p>
@@ -2256,8 +2304,9 @@ export default function BrandPRHome() {
               </DirMeta>
             </FilterRow>
           </StickyDock>
-          {renderOpenDesk(dirRecruitingCampaigns, 'directory_recruiting', 'recruit')}
-          {renderOpenDesk(dirOpenCampaigns, 'directory_open_list')}
+          {/* Gift lists are a filter now, not the top of the page: shown only with "Open lists" on. */}
+          {dirRecruiting && renderOpenDesk(dirRecruitingCampaigns, 'directory_recruiting', 'recruit')}
+          {dirRecruiting && renderOpenDesk(dirOpenCampaigns, 'directory_open_list')}
           <List aria-busy={loadingDir} aria-label="Brand directory">
             {loadingDir && !dirCards.length && (
               <PrFeedSkeleton count={6} label="Searching brands" />
@@ -2288,6 +2337,15 @@ export default function BrandPRHome() {
         </>
       )}
 
+      {drawer ? (
+        <PitchDrawer card={drawer.card} tab={drawer.tab} source="directory"
+          onTab={(tab) => setDrawer((d) => ({ ...d, tab }))}
+          onClose={() => setDrawer(null)}
+          onTargeted={(id) => setSaved((prev) => new Set(prev).add(id))}
+          onOpenBrand={(b) => setDrawer({ card: { brand: { id: b.id, name: b.name, logo_url: b.logo_url }, posts: [], signals: [], why: '', description: '' }, tab: 'email' })}
+          onSent={() => { try { window.dispatchEvent(new Event('nc-credits-changed')); } catch (_) { /* ignore */ } }} />
+      ) : null}
+
       <Paywall quota={quota} isOpen={showUpgrade} onClose={() => setShowUpgrade(false)} />
       <UpgradeModal isOpen={skipReview} onClose={() => setSkipReview(false)} feature="waitlist_skip" />
     </Page>
@@ -2317,7 +2375,7 @@ function CreditMeter({ quota, onClick }) {
       )}
       <span>{creditCopy(quota)}</span>
       {!quota?.is_unlimited && Number.isFinite(remaining) && remaining > 0 && (
-        <CreditHint>this month · first PR starts here</CreditHint>
+        <CreditHint>this month · Polly writes each one</CreditHint>
       )}
     </QuotaBtn>
   );
@@ -2836,37 +2894,6 @@ const AppliedBadge = styled.span`
     line-height: 1;
   }
 `;
-const Offer = styled.div`
-  margin-top: 18px;
-  padding: 12px 14px 12px 16px;
-  border-radius: 14px;
-  background: #fff7f3;
-  border: 1px solid #f3d4c8;
-  box-shadow: inset 3px 0 0 ${HOT};
-
-  strong {
-    display: block;
-    font-size: 16px;
-    font-weight: 650;
-    letter-spacing: -.02em;
-    line-height: 1.3;
-  }
-  span {
-    display: block;
-    margin-top: 4px;
-    font-size: 13px;
-    color: ${HOT};
-    font-weight: 600;
-  }
-`;
-const OfferKicker = styled.div`
-  font-size: 10px;
-  font-weight: 750;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: ${HOT};
-  margin-bottom: 4px;
-`;
 const StatGrid = styled.div`
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -2936,6 +2963,21 @@ const Cta = styled.button`
   grid-column: ${(p) => (p.$ghost ? '1 / -1' : 'auto')};
   &:disabled { background: #e5e5e5; color: #888; cursor: default; }
   &:hover:not(:disabled) { background: ${(p) => (p.$ghost ? tokens.subtle : tokens.actionHover)}; }
+`;
+const SIGNAL_ICONS = { hot: '🔥', creators: '👥', gifting: '🎁', active: '✉️' };
+const Signals = styled.ul`
+  list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 6px;
+  li { display: flex; align-items: center; gap: 8px; font-size: 13.5px; color: ${INK}; font-weight: 550; }
+  li span { width: 22px; height: 22px; border-radius: 7px; display: grid; place-items: center; background: #f4f4f2; font-size: 12px; }
+`;
+const CtaRow = styled.div`
+  display: flex; gap: 8px; margin-top: auto; padding-top: 20px;
+  > button:first-child { margin-top: 0; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+`;
+const SaveBtn = styled.button`
+  flex: none; border: 1px solid ${LINE}; background: #fff; color: ${INK}; border-radius: 12px; padding: 0 14px;
+  font: inherit; font-size: 13.5px; font-weight: 650; cursor: pointer; white-space: nowrap;
+  &[aria-pressed='true'] { background: #eef6f3; border-color: #b8d5cb; color: #095a46; }
 `;
 const Blurb = styled.p`
   margin-top: 12px;

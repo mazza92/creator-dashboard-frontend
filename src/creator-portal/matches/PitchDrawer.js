@@ -41,7 +41,7 @@ const PRO_PERKS = [
 ];
 
 /** Out of free pitches: one clear card, not a wall of chat text. */
-export function Paywall({ brandName }) {
+export function Paywall({ brandName, source = 'matches' }) {
   return (
     <Pay>
       <span className="ic" aria-hidden="true">🔥</span>
@@ -50,13 +50,13 @@ export function Paywall({ brandName }) {
       <ul>
         {PRO_PERKS.map(([e, b, x]) => <li key={b}><span aria-hidden="true">{e}</span><span><b>{b}</b><small>{x}</small></span></li>)}
       </ul>
-      <Primary type="button" onClick={() => startProCheckout('matches_pitch')}>Go Pro · $19/mo</Primary>
+      <Primary type="button" onClick={() => startProCheckout(`${source}_pitch`)}>Go Pro · $19/mo</Primary>
       <small className="fine">Cancel anytime. Your free pitches come back next month.</small>
     </Pay>
   );
 }
 
-function EmailTab({ card, onOpenBrand, onSent = () => {} }) {
+function EmailTab({ card, onOpenBrand, onSent = () => {}, source = 'matches' }) {
   const brand = card.brand;
   const [draft, setDraft] = useState({ status: 'writing' });
   const [subject, setSubject] = useState('');
@@ -73,7 +73,7 @@ function EmailTab({ card, onOpenBrand, onSent = () => {} }) {
     setError('');
     try {
       const { data } = await api.post('/api/polly/pitch/draft', {
-        brand_id: brand.id, sample_posts: [], confirm_cold: confirmCold, source: 'matches',
+        brand_id: brand.id, sample_posts: [], confirm_cold: confirmCold, source,
         ...(tone ? { tone } : {}), ...(angle ? { angle } : {}), ...(swapOut ? { swap_out: swapOut } : {}),
       }, { timeout: 60000 });
       if (data.style) setStyle(data.style);
@@ -184,12 +184,12 @@ function EmailTab({ card, onOpenBrand, onSent = () => {} }) {
             </div>
           </Alt>
         ) : null}
-        <ProNote>Want to pitch {brand.name} too? <button type="button" onClick={() => startProCheckout('matches_waiting')}>Go Pro · $19/mo</button></ProNote>
+        <ProNote>Want to pitch {brand.name} too? <button type="button" onClick={() => startProCheckout(`${source}_waiting`)}>Go Pro · $19/mo</button></ProNote>
       </Hold>
     );
   }
   if (draft.status === 'paywall') {
-    return <Paywall brandName={brand.name} />;
+    return <Paywall brandName={brand.name} source={source} />;
   }
   if (draft.status === 'locked') {
     return (
@@ -254,7 +254,7 @@ function EmailTab({ card, onOpenBrand, onSent = () => {} }) {
   );
 }
 
-function AssistantTab({ card, onTargeted, onClose }) {
+function AssistantTab({ card, onTargeted, onClose, source = 'matches' }) {
   const brand = card.brand;
   const [status, setStatus] = useState(null);
   const [active, setActive] = useState(0);
@@ -274,7 +274,7 @@ function AssistantTab({ card, onTargeted, onClose }) {
   }, []);
 
   const mode = assistantMode(status);
-  const target = () => api.post(`/api/pr-crm/targets/${brand.id}`, { source: 'matches_assistant' })
+  const target = () => api.post(`/api/pr-crm/targets/${brand.id}`, { source: `${source}_assistant` })
     .then(() => onTargeted(brand.id)).catch(() => {});
 
   const start = async () => {
@@ -282,7 +282,7 @@ function AssistantTab({ card, onTargeted, onClose }) {
     setBusy(true);
     try {
       await target();
-      if (mode === 'upgrade') return startProCheckout('matches_assistant');
+      if (mode === 'upgrade') return startProCheckout(`${source}_assistant`);
       if (mode === 'connect') {
         onClose();
         return openPolly({ autopilot: true });
@@ -348,7 +348,8 @@ function AssistantTab({ card, onTargeted, onClose }) {
 }
 
 /** Right-hand drawer from a brand card: write one email now, or hand the brand to the assistant. */
-export default function PitchDrawer({ card, tab = 'email', onTab, onClose, onTargeted = () => {}, onOpenBrand = () => {}, onSent = () => {} }) {
+// `source` labels where the drawer was opened (matches, directory): checkouts read `${source}_pitch` etc.
+export default function PitchDrawer({ card, tab = 'email', onTab, onClose, onTargeted = () => {}, onOpenBrand = () => {}, onSent = () => {}, source = 'matches' }) {
   const brand = card.brand;
   useEffect(() => {
     const esc = (e) => { if (e.key === 'Escape') onClose(); };
@@ -382,8 +383,8 @@ export default function PitchDrawer({ card, tab = 'email', onTab, onClose, onTar
             </WhyNow>
           ) : null}
           {tab === 'assistant'
-            ? <AssistantTab card={card} onTargeted={onTargeted} onClose={onClose} />
-            : <EmailTab key={brand.id} card={card} onOpenBrand={onOpenBrand} onSent={onSent} />}
+            ? <AssistantTab card={card} onTargeted={onTargeted} onClose={onClose} source={source} />
+            : <EmailTab key={brand.id} card={card} onOpenBrand={onOpenBrand} onSent={onSent} source={source} />}
         </Scroll>
       </Panel>
     </Backdrop>
