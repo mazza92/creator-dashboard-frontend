@@ -25,6 +25,7 @@ import DirectPitch, { BrandMini } from '../components/creator/DirectPitch';
 import HotTag from '../creator-portal/HotTag';
 import { isHotBrand, useHotBrandIds } from '../creator-portal/hotBrands';
 import PitchDrawer from '../creator-portal/matches/PitchDrawer';
+import BrandSheet from '../creator-portal/BrandSheet';
 
 /** A post the creator pasted: full TikTok or Instagram post link, cleaned, with a preview still. */
 export function ownPostFromLink(raw) {
@@ -523,6 +524,7 @@ export default function BrandPRHome() {
   const [relatedRemote, setRelatedRemote] = useState([]);
   const [showUpgrade, setShowUpgrade] = useState(false);
   const [drawer, setDrawer] = useState(null); // { card, tab }: Polly's pitch drawer, same as Matches
+  const [sheet, setSheet] = useState(null); // { brand, hot }: brand details (no AI), Pitch / Save inside
   const [saved, setSaved] = useState(() => new Set()); // brands added to Polly's plan (Directory or Matches)
   const savedRef = useRef(saved);
   savedRef.current = saved;
@@ -1274,6 +1276,11 @@ export default function BrandPRHome() {
     navigate(`/creator/dashboard/for-you?${params.toString()}`);
   }
 
+  function openSheet(brand, hot) {
+    trackApplyEvent('apply_opened', { source: 'directory_details', brand_id: brand.id });
+    setSheet({ brand, hot });
+  }
+
   function openPitch(brand, hot) {
     trackApplyEvent('apply_opened', { source: 'directory_pitch', brand_id: brand.id });
     setDrawer({ card: drawerCard(brand, hot), tab: 'email' });
@@ -1306,7 +1313,7 @@ export default function BrandPRHome() {
     return (
       <Card key={brand.id} $live={live} $recruit={isRecruiting}>
         {brand.cover && (
-          <CardMedia>
+          <CardMedia onClick={variant === 'dir' ? () => openSheet(brand, hot) : undefined} $tap={variant === 'dir'}>
             <CardCover src={brand.cover} alt="" />
             <CoverChips>
               {hot && <HotTag variant="chip" />}
@@ -1330,6 +1337,14 @@ export default function BrandPRHome() {
           </CardMedia>
         )}
         <CardBody>
+          <CardHit
+            {...(variant === 'dir' ? {
+              role: 'button', tabIndex: 0, 'aria-label': `See ${brand.name} details`,
+              onClick: () => openSheet(brand, hot),
+              onKeyDown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openSheet(brand, hot); } },
+            } : {})}
+            $tap={variant === 'dir'}
+          >
           <Row1>
             {brand.logo ? (
               <LogoImg src={brand.logo} alt="" onError={(e) => { e.currentTarget.style.display = 'none'; }} />
@@ -1386,6 +1401,8 @@ export default function BrandPRHome() {
               ))}
             </StatGrid>
           )}
+          {variant === 'dir' && <SeeDetails aria-hidden="true">See details ›</SeeDetails>}
+          </CardHit>
           {brand.applied && brand.applyStale ? (
             <StaleNote>
               <p>
@@ -2382,6 +2399,18 @@ export default function BrandPRHome() {
         </>
       )}
 
+      {sheet ? (
+        <BrandSheet
+          brand={sheet.brand}
+          hot={sheet.hot}
+          saved={saved.has(Number(sheet.brand.id))}
+          isPro={!!quota?.is_unlimited}
+          onClose={() => setSheet(null)}
+          onToggleSave={() => toggleSaved(sheet.brand)}
+          onPitch={() => { const { brand: b, hot: h } = sheet; setSheet(null); openPitch(b, h); }}
+        />
+      ) : null}
+
       {drawer ? (
         <PitchDrawer card={drawer.card} tab={drawer.tab} source="directory"
           onTab={(tab) => setDrawer((d) => ({ ...d, tab }))}
@@ -2787,6 +2816,7 @@ const Card = styled.article`
   }
 `;
 const CardMedia = styled.div`
+  ${(p) => (p.$tap ? 'cursor: pointer;' : '')}
   position: relative;
   isolation: isolate;
 
@@ -3008,6 +3038,14 @@ const Cta = styled.button`
   grid-column: ${(p) => (p.$ghost ? '1 / -1' : 'auto')};
   &:disabled { background: #e5e5e5; color: #888; cursor: default; }
   &:hover:not(:disabled) { background: ${(p) => (p.$ghost ? tokens.subtle : tokens.actionHover)}; }
+`;
+const CardHit = styled.div`
+  display: flex; flex-direction: column; border-radius: 12px;
+  ${(p) => (p.$tap ? 'cursor: pointer;' : '')}
+  &:focus-visible { outline: 3px solid ${tokens.accent || '#0d7a5f'}; outline-offset: 4px; }
+`;
+const SeeDetails = styled.span`
+  margin-top: 12px; font-size: 13.5px; font-weight: 650; color: ${tokens.accentDeep || '#095a46'};
 `;
 const SIGNAL_ICONS = { hot: '🔥', creators: '👥', gifting: '🎁', active: '✉️' };
 const Signals = styled.ul`

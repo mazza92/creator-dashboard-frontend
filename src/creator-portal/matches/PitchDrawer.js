@@ -79,6 +79,16 @@ function EmailTab({ card, onOpenBrand, onSent = () => {}, source = 'matches' }) 
       if (data.style) setStyle(data.style);
       if (data.balance) emitCredits(data.balance);
       if (data.verification_locked) return setDraft({ status: 'locked' });
+      // Rewrites are capped per brand per day: keep the pitch on screen and say why nothing changed.
+      if (data.status === 'rewrite_limit') {
+        if (data.pitch && !restyle) {
+          setSubject(data.pitch.subject || '');
+          setBody(data.pitch.body || '');
+          setDraft({ status: 'ready', pitch: data.pitch, gmail: Boolean(data.gmail_connected) });
+        }
+        setError(data.message || 'You have rewritten this pitch a few times today. Edit it directly instead.');
+        return undefined;
+      }
       // Written-but-unsent pitches hold the credits: show those first, even when the server also says paywall.
       if (data.waiting && (data.waiting.brands || []).length) return setDraft({ status: 'waiting', waiting: data.waiting });
       if (data.paywall) return setDraft({ status: 'paywall', message: data.message || '' });
@@ -97,7 +107,7 @@ function EmailTab({ card, onOpenBrand, onSent = () => {}, source = 'matches' }) 
     } finally {
       setRewriting(false);
     }
-  }, [brand.id]);
+  }, [brand.id, source]);
 
   const restyle = (patch) => {
     if (rewriting || !style) return;
