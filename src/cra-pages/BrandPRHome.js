@@ -233,10 +233,10 @@ function cardStats(brand) {
 function productLine(brand) {
   const hero = brand.heroProduct;
   const value = brand.estimatedValue;
-  if (hero && value) return `PR box could include ${hero} · ~$${value}`;
-  if (hero) return `PR box could include ${hero}`;
-  if (value) return `PR box typically ~$${value}`;
-  return 'PR box: gifted product if they pick you';
+  if (hero && value) return `Product to feature: ${hero} · ~$${value}`;
+  if (hero) return `Product to feature: ${hero}`;
+  if (value) return `Product value ~$${value}`;
+  return 'Product sent if they pick you';
 }
 
 // What the card says about a brand: UGC signals only (Dec 2026: no more "PR box" promises).
@@ -452,6 +452,7 @@ export default function BrandPRHome() {
   const [dirUS, setDirUS] = useState(false);
   const [dirRecruiting, setDirRecruiting] = useState(false);
   const [dirHot, setDirHot] = useState(false);
+  const [dirSaved, setDirSaved] = useState(false); // only the brands this creator saved
   const hotIds = useHotBrandIds();
   const [dirPage, setDirPage] = useState(1);
   const [suggestions, setSuggestions] = useState([]);
@@ -469,6 +470,7 @@ export default function BrandPRHome() {
     dirUS: false,
     dirRecruiting: false,
     dirHot: false,
+    dirSaved: false,
     dirQuery: '',
     userNiches: [],
   });
@@ -478,6 +480,7 @@ export default function BrandPRHome() {
     dirUS,
     dirRecruiting,
     dirHot,
+    dirSaved,
     dirQuery,
     userNiches,
   };
@@ -521,6 +524,8 @@ export default function BrandPRHome() {
   const [showUpgrade, setShowUpgrade] = useState(false);
   const [drawer, setDrawer] = useState(null); // { card, tab }: Polly's pitch drawer, same as Matches
   const [saved, setSaved] = useState(() => new Set()); // brands added to Polly's plan (Directory or Matches)
+  const savedRef = useRef(saved);
+  savedRef.current = saved;
   useEffect(() => {
     let live = true;
     api.get('/api/pr-crm/targets')
@@ -650,6 +655,16 @@ export default function BrandPRHome() {
       if (f.dirMicro) params.micro_friendly = '1';
       if (f.dirRecruiting) params.recruiting = '1';
       if (f.dirHot) params.hot = '1';
+      if (f.dirSaved) {
+        const ids = [...savedRef.current];
+        if (!ids.length) {
+          setDirBrands([]);
+          setDirTotal(0);
+          setDirPage(page);
+          return;
+        }
+        params.ids = ids.join(',');
+      }
       if (f.userNiches.length) params.prefer_niches = f.userNiches.join(',');
       const { data } = await api.get('/api/public/brands', { params });
       if (dirReqRef.current !== req) return;
@@ -715,7 +730,14 @@ export default function BrandPRHome() {
     const delay = dirQuery.trim() ? 280 : 0;
     const t = setTimeout(() => loadDirectory(1, false), delay);
     return () => clearTimeout(t);
-  }, [tab, view, dirCat, dirMicro, dirUS, dirRecruiting, dirHot, dirQuery, loadDirectory]);
+  }, [tab, view, dirCat, dirMicro, dirUS, dirRecruiting, dirHot, dirSaved, dirQuery, loadDirectory]);
+
+  // In the Saved view, saving or removing a brand (or the saved list arriving) refreshes the list.
+  const savedKey = [...saved].sort((x, y) => x - y).join(',');
+  useEffect(() => {
+    if (tab === 'dir' && view === 'list' && dirSaved) loadDirectory(1, false);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [savedKey]);
 
   useEffect(() => {
     if (tab !== 'dir') {
@@ -1219,7 +1241,7 @@ export default function BrandPRHome() {
     [dirCards]
   );
   const hasMoreDir = dirCards.length > 0 && dirCards.length < dirTotal;
-  const dirFiltersOn = dirCat !== 'all' || dirMicro || dirUS || dirRecruiting || dirHot || Boolean(dirQuery.trim());
+  const dirFiltersOn = dirCat !== 'all' || dirMicro || dirUS || dirRecruiting || dirHot || dirSaved || Boolean(dirQuery.trim());
   const filteredDirCategories = useMemo(() => {
     const q = catQuery.trim().toLowerCase();
     if (!q) return dirCategories;
@@ -1299,9 +1321,9 @@ export default function BrandPRHome() {
                 </CatChip>
               )}
               {isRecruiting ? (
-                <CatChip $tone="recruit">Open list</CatChip>
+                <CatChip $tone="recruit">Recruiting</CatChip>
               ) : live ? (
-                <CatChip $tone="hot">Open list</CatChip>
+                <CatChip $tone="hot">Recruiting</CatChip>
               ) : null}
               <ReplySignalChip signal={brand.replySignal} compact />
             </CoverChips>
@@ -1330,9 +1352,9 @@ export default function BrandPRHome() {
                     </CatChip>
                   )}
                   {isRecruiting ? (
-                    <CatChip $tone="recruit">Open list</CatChip>
+                    <CatChip $tone="recruit">Recruiting</CatChip>
                   ) : live ? (
-                    <CatChip $tone="hot">Open list</CatChip>
+                    <CatChip $tone="hot">Recruiting</CatChip>
                   ) : null}
                   <ReplySignalChip signal={brand.replySignal} compact />
                 </ChipRow>
@@ -1381,7 +1403,7 @@ export default function BrandPRHome() {
           ) : isRecruiting || live ? (
             noCredits
               ? <Cta type="button" onClick={() => showPaywall('card_credits')}>{PRO_OFFER.ctaShort}</Cta>
-              : <Cta type="button" onClick={() => openApply(brand)}>Join the list</Cta>
+              : <Cta type="button" onClick={() => openApply(brand)}>Apply</Cta>
           ) : (
             <CtaRow>
               <Cta type="button" onClick={() => openPitch(brand, hot)}>Pitch {brand.name}</Cta>
@@ -1402,14 +1424,14 @@ export default function BrandPRHome() {
     if (!brands.length) return null;
     const recruit = variant === 'recruit';
     return (
-      <CampaignDesk aria-label={recruit ? 'Live brand recruitment' : 'Open gift lists'} $recruit={recruit}>
+      <CampaignDesk aria-label="Brands recruiting creators now" $recruit={recruit}>
         <CampaignHead>
           <CampaignLive $recruit={recruit}>
-            <i /> Open lists
+            <i /> Recruiting now
           </CampaignLive>
-          <h2>Open gift lists</h2>
+          <h2>Brands recruiting creators</h2>
           <p>
-            We send the brand your profile with the other creators who applied. They pick who gets a box. One credit.
+            These brands asked for creators. Apply and we send them your portfolio with the other applicants. One free pitch.
           </p>
         </CampaignHead>
         <CampaignRail $count={brands.length}>
@@ -1436,17 +1458,19 @@ export default function BrandPRHome() {
                     <em>{[catName, status.line].filter(Boolean).join(' · ')}</em>
                   </div>
                 </CampaignBrand>
-                <CampaignOffer>
-                  <span>Could be in the box</span>
-                  <strong>{brand.heroProduct || 'A gifted product they choose'}</strong>
-                </CampaignOffer>
+                {brand.heroProduct ? (
+                  <CampaignOffer>
+                    <span>Product to feature</span>
+                    <strong>{brand.heroProduct}</strong>
+                  </CampaignOffer>
+                ) : null}
                 <ListFill $recruit={recruit}>
                   <span>{applied}</span>
                 </ListFill>
                 {noCredits ? (
                   <Cta type="button" onClick={() => showPaywall(recruit ? 'recruit_credits' : 'campaign_credits')}>{PRO_OFFER.ctaShort}</Cta>
                 ) : (
-                  <Cta type="button" onClick={() => openApply(brand, source)}>Join the list</Cta>
+                  <Cta type="button" onClick={() => openApply(brand, source)}>Apply</Cta>
                 )}
               </CampaignCard>
             );
@@ -1500,6 +1524,7 @@ export default function BrandPRHome() {
     setDirUS(false);
     setDirRecruiting(false);
     setDirHot(false);
+    setDirSaved(false);
     setDirQuery('');
     setSuggestions([]);
     setShowAc(false);
@@ -1581,7 +1606,7 @@ export default function BrandPRHome() {
           </Stepper>
           <span style={{ width: 28 }} />
         </ApplyTop>
-        <StepLabel>{pitchMode ? 'Pitch this brand in 3 steps' : 'Request PR package in 3 steps'}</StepLabel>
+        <StepLabel>{pitchMode ? 'Pitch this brand in 3 steps' : 'Apply in 3 steps'}</StepLabel>
         {step === 3 && pitchMode ? (
           <Block style={{ marginTop: 8, padding: '12px 14px' }}>
             <BrandMini name={current.name} logo={current.logo} handle={current.instagram || current.tiktok} />
@@ -1634,7 +1659,7 @@ export default function BrandPRHome() {
                 {current.responseRate != null && Number(current.responseRate) > 0 && (
                   <Fact><b>{Math.round(Number(current.responseRate))}%</b><em>reply rate</em></Fact>
                 )}
-                <Fact><b>{current.estimatedValue ? `~$${current.estimatedValue}` : 'Gifted'}</b><em>PR value</em></Fact>
+                <Fact><b>{current.estimatedValue ? `~$${current.estimatedValue}` : 'Gifted'}</b><em>Product value</em></Fact>
                 <Fact><b>{fmtFollowers(current.minFollowers)}</b><em>min followers</em></Fact>
                 {current.avgResponseTime ? (
                   <Fact><b>~{current.avgResponseTime}d</b><em>avg reply</em></Fact>
@@ -1681,7 +1706,7 @@ export default function BrandPRHome() {
             )}
             <Foot>
               {outreachLocked && !pitchMode ? (
-                <VerificationLock title="Gifting applications unlock once your profile is verified"
+                <VerificationLock title="Applications unlock once your profile is verified"
                   note="Brands send product to creators who are ready for collabs. Skip the wait with Pro to apply today, or keep exploring brands while we check your profile."
                   onSkip={() => setSkipReview(true)} />
               ) : outreachLocked && previewUsed ? (
@@ -1786,7 +1811,7 @@ export default function BrandPRHome() {
         {step === 3 && !pitchMode && (
           <>
             <Block>
-              <h2>Where should the box go?</h2>
+              <h2>Where should they send the product?</h2>
               <Sub>Only used if they pick you. Saved after the first apply.</Sub>
               <Lab htmlFor="ship-name">Full name <Req>*</Req></Lab>
               <Input
@@ -1972,14 +1997,14 @@ export default function BrandPRHome() {
         </DoneActions>
         {noCredits && (
           <OutBanner type="button" onClick={() => showPaywall('done_last_credit')}>
-            <b>That was your last free credit</b>
+            <b>That was your last free pitch</b>
             <span>{PRO_OFFER.outOfCredits}</span>
           </OutBanner>
         )}
         {!doneBrand.pitched && <Tracker stage={0} />}
         <Related>
           <h3>More brands like this</h3>
-          <p className="sub">Same kind of gift. Tap a row to apply.</p>
+          <p className="sub">Same kind of brand. Tap a row to apply.</p>
           <RelGrid>
             {related.length ? related.map((b) => (
               <Rel
@@ -2005,7 +2030,7 @@ export default function BrandPRHome() {
                 <RelGo>{b.rosterLive ? 'Apply →' : 'Pitch →'}</RelGo>
               </Rel>
             )) : (
-              <EmptyNote className="empty">Browse Directory for more brands that gift your size.</EmptyNote>
+              <EmptyNote className="empty">Browse the Directory for more brands in your niche.</EmptyNote>
             )}
           </RelGrid>
           <DirBrowse type="button" onClick={() => { setView('list'); setTab('dir'); }}>
@@ -2273,12 +2298,21 @@ export default function BrandPRHome() {
                 </FilterToggle>
                 <FilterToggle
                   type="button"
+                  $on={dirSaved}
+                  aria-pressed={dirSaved}
+                  title="Brands you saved here or in Matches. Polly pitches them first."
+                  onClick={() => setDirSaved((v) => !v)}
+                >
+                  {`★ Saved${saved.size ? ` (${saved.size})` : ''}`}
+                </FilterToggle>
+                <FilterToggle
+                  type="button"
                   $on={dirRecruiting}
                   $accent
                   aria-pressed={dirRecruiting}
                   onClick={() => setDirRecruiting((v) => !v)}
                 >
-                  Open lists
+                  Recruiting now
                 </FilterToggle>
                 <FilterToggle
                   type="button"
@@ -2294,7 +2328,7 @@ export default function BrandPRHome() {
                   aria-pressed={dirUS}
                   onClick={() => setDirUS((v) => !v)}
                 >
-                  Ships US
+                  US creators
                 </FilterToggle>
               </FilterToggles>
               <DirMeta>
@@ -2323,8 +2357,10 @@ export default function BrandPRHome() {
             {!loadingDir && !dirCards.length && (
               <EmptyNote as="div">
                 {dirRecruiting
-                  ? 'No open gift lists right now. New ones appear when brands post a gifting call.'
-                  : 'No brands match.'}
+                  ? 'No brands recruiting right now. New ones appear when a brand asks for creators.'
+                  : dirSaved
+                    ? 'No saved brands yet. Tap + Save on any brand and it shows up here. Polly pitches saved brands first.'
+                    : 'No brands match.'}
                 {dirFiltersOn && (
                   <>
                     {' '}

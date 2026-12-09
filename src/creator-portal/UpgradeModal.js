@@ -9,15 +9,8 @@ import { PRO_OFFER, PRO_COMPARE } from '../config/proOffer';
 import { useTrialDays } from '../utils/trialOffer';
 import { money, paywallGoal } from './tracker/trackerModel';
 import { startProCheckout } from '../utils/startProCheckout';
+import { sourceFromPath } from '../utils/checkoutSource';
 
-function sourceFromPath(pathname) {
-  const path = String(pathname || '');
-  if (path.includes('/for-you') || path.includes('/polly')) return 'polly';
-  if (path.includes('/pr-brands') || path.includes('/directory')) return 'directory';
-  if (path.includes('/timeline') || path.includes('/tracker')) return 'tracker';
-  if (path.includes('/my-kit')) return 'my_kit';
-  return 'other';
-}
 
 function matchedLine({ names = [], count = 0 }) {
   if (!names.length) return null;
@@ -86,7 +79,7 @@ const UpgradeModal = ({ isOpen, onClose, currentCount = 0, limit = 3, feature, p
     if (tier !== 'pro') return;
     setLoading(true);
     if (isWinback) dismissUpgradeDeeplink();
-    const src = isWinback ? 'winback' : (source || sourceFromPath(window.location.pathname));
+    const src = isWinback ? 'winback' : (source || sourceFromPath(window.location.pathname, feature));
     await startProCheckout(src, { interval, offer: isWinback ? 'winback' : '' });
     setLoading(false);
     if (onClose) onClose();
