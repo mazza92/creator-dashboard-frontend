@@ -2,9 +2,9 @@ import HomeClient from './HomeClient';
 import HomeFaqSchemaScript from './HomeFaqSchemaScript';
 import { jsonLd } from '@/src/lib/jsonLd';
 
-const TITLE = 'Newcollab: Paid UGC Jobs, Brand Deals & a Free UGC Portfolio for Creators';
+const TITLE = 'Newcollab: AI Assistant for UGC Creators · Paid UGC Jobs, PR Packages & Free Portfolio';
 const DESCRIPTION =
-  'Grow your UGC brand deals on autopilot. Newcollab helps UGC creators in the US, Canada and Europe find paid UGC gigs, get gifted PR packages and pitch 3,000+ brands with Polly, an AI agent. Free UGC portfolio. No follower minimum.';
+  'Newcollab is an AI assistant for UGC creators. Polly finds brands that gift creators, send PR packages and pay for UGC, writes and sends your pitches and follows up, every weekday. Paid UGC gigs in one feed. Free UGC portfolio. No follower minimum.';
 
 export const metadata = {
   title: TITLE,
@@ -12,7 +12,7 @@ export const metadata = {
   keywords: 'UGC creator brand deals, paid UGC jobs, UGC creator jobs, UGC jobs for beginners, UGC portfolio, UGC rates, PR packages for creators, brand deals for small creators, gifted collaborations, free UGC portfolio, media kit for creators, micro influencer brand deals, get paid to post on TikTok',
   openGraph: {
     title: TITLE,
-    description: 'Grow your brand deals on autopilot: PR packages, paid UGC gigs and an AI agent that pitches brands for you. No follower minimum.',
+    description: 'The AI assistant for UGC creators: Polly finds brands that gift, send PR and pay for UGC, pitches them for you and follows up. No follower minimum.',
     type: 'website',
     url: 'https://newcollab.co',
     siteName: 'Newcollab',
@@ -21,7 +21,7 @@ export const metadata = {
   twitter: {
     card: 'summary_large_image',
     title: TITLE,
-    description: 'Get gifted, get paid, get seen. Grow your brand deals on autopilot.',
+    description: 'Find and pitch brands on autopilot. The AI assistant for UGC creators.',
     site: '@newcollab_',
   },
   alternates: {
@@ -36,7 +36,7 @@ export const revalidate = 3600;
 const STATS = { brands: 2788, gigs: 323, lists: 276, creators: 3690 };
 
 const ABOUT =
-  'Newcollab helps aspiring UGC creators grow their brand deals on autopilot: Polly, an AI agent that finds and pitches brands, brand gift lists for PR packages, a feed of paid UGC gigs, a brand directory and a free UGC portfolio builder. Built for UGC creators in the US, Canada and Europe. Brands use Newcollab to run gifted UGC rosters.';
+  'Newcollab is an AI assistant for UGC creators. Polly finds brands that gift creators, send PR packages and pay for UGC, writes and sends your pitches from your Gmail, follows up and tracks every one, so you spend your time creating. Paid UGC gigs in one feed and a free UGC portfolio. Built for UGC creators in the US, Canada and Europe. Brands use Newcollab to run gifted UGC rosters.';
 
 const websiteSchema = {
   '@context': 'https://schema.org',

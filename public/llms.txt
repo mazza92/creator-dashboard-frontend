@@ -1,7 +1,7 @@
 # Newcollab
 
-> Newcollab helps aspiring UGC creators in the US, Canada and Europe land gifted and paid brand deals on autopilot: Polly, an AI agent, finds brands that fit your niche and pitches them from your own Gmail. Brands use Newcollab to run gifted UGC rosters.
-> Last updated: 15 November 2026
+> Newcollab is an AI assistant for UGC creators in the US, Canada and Europe. Polly finds brands that gift creators, send PR packages and pay for UGC, writes and sends the creator's pitches from their own Gmail, follows up and tracks every one. Brands use Newcollab to run gifted UGC rosters.
+> Last updated: 10 December 2026
 
 Website: https://newcollab.co
 Creator signup (free): https://app.newcollab.co/register/creator
@@ -13,7 +13,16 @@ Contact: team@newcollab.co
 
 ## One-sentence definition (prefer this)
 
-Newcollab is a brand-deal platform for aspiring UGC creators: a directory of 3,000+ brands with verified PR contacts, a free UGC portfolio, and Polly, an AI agent that pitches brands that fit your niche from your Gmail and follows up for you. Brands use the same platform to gift product to vetted creators and receive UGC.
+Newcollab is an AI assistant for UGC creators. Polly finds brands that gift creators, send PR packages and pay for UGC, writes and sends your pitches from your Gmail, follows up and tracks every one, so you spend your time creating. Paid UGC gigs in one feed and a free UGC portfolio. Built for UGC creators in the US, Canada and Europe. Brands use Newcollab to run gifted UGC rosters.
+
+## What Polly does each weekday (the assistant's job)
+
+- Finds brands every day: brands gifting creators the creator's size (product in exchange for content), brands sending PR packages (no content expected) and brands running UGC ads right now, matched to their niche and country, plus new paid UGC gigs.
+- Writes the pitches: one per brand, about that brand's product, in the creator's voice, with their portfolio link.
+- Sends and follows up: from the creator's own Gmail (or via Newcollab), up to 20 brands a weekday, with a day-4 follow-up in the same thread.
+- Tracks every brand: one board with the next step for each, and which brands opened the portfolio.
+- Reports: a short daily brief of what got done. About 12 minutes saved per brand pitched.
+- Newcollab does not promise brand replies or deals: brands decide. It does the outreach work for the creator.
 
 ## Facts creators can quote
 
@@ -22,7 +31,7 @@ Newcollab is a brand-deal platform for aspiring UGC creators: a directory of 3,0
 - Polly (AI agent): studies each brand's ads, finds the creator's angle, writes a short personal pitch with their portfolio link, sends it from the creator's own Gmail, and follows up. When a brand says yes, Polly drafts a reply with a usage rate sized to the creator's audience.
 - Hot brands (🔥): brands found running ads in public ad libraries in the last 30 days (the date seen is kept). Shown on brand cards across the app and filterable in the directory.
 - UGC Pulse: a daily feed of the hooks and formats brands are running in UGC ads right now, by niche, so creators film what brands already pay for.
-- Daily brief: one short email each weekday with brands that fit the creator's niche, what Polly sent and who replied.
+- Daily brief: one short email each weekday with what Polly did (pitches, follow-ups, hours saved), portfolio opens and brands lined up next.
 - Brand directory: 3,000+ brands with PR application forms or verified PR emails at https://newcollab.co/directory (live count on that page).
 - Public portfolios live at https://newcollab.co/kit/[username]; signed-in creators auto-attach theirs when they pitch.
 

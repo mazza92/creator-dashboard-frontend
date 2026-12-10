@@ -18,6 +18,11 @@ export const HOME_FAQ = [
       "Newcollab scans paid UGC gigs from SideShift, Upwork, Craigslist and more every day and puts them in one feed you can filter by niche. Polly writes your application and you apply on the brand's site. Free accounts see a preview of the feed; Pro shows every gig.",
   },
   {
+    question: 'What is Newcollab?',
+    answer:
+      'Newcollab is an AI assistant for UGC creators. Polly finds brands that gift creators, send PR packages and pay for UGC, writes and sends your pitches from your Gmail, follows up and tracks every one, so you spend your time creating. Paid UGC gigs in one feed and a free UGC portfolio. Built for UGC creators in the US, Canada and Europe. Brands use Newcollab to run gifted UGC rosters.',
+  },
+  {
     question: 'How do I get gifted PR packages as a small creator?',
     answer:
       'Join the open gift lists on Newcollab. Brands list the products they want to send, you apply in one tap with your portfolio, and when a brand picks you they ship the product for you to film. You can also apply to over 3,000 brands through their public PR forms in the brand directory.',

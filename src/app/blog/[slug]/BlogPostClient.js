@@ -422,7 +422,7 @@ export default function BlogPostClient({ post, article, topic, author, relatedPo
   const ctaCtx = { ref: 'blog', slug: post.slug, page: `/blog/${post.slug}` };
   const stickyText = isBrandListPost(contentHtml)
     ? 'Let Polly pitch the brands on this list for you'
-    : 'Get PR packages from brands that fit your niche';
+    : 'Your creator assistant finds brands that gift, send PR and pay for UGC, and pitches them for you';
   const updated = post.dateModified && post.dateModified > post.date;
   const authorHref = `/blog/author/${author?.slug || 'newcollab-editorial-team'}`;
   const signupHref = `https://app.newcollab.co/register/creator?ref=blog&source_page=${encodeURIComponent(post.slug)}&location=toc_rail`;

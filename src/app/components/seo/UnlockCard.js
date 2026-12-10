@@ -35,7 +35,7 @@ export default function UnlockCard({ ctx, locked, location = 'unlock_gate', titl
       <Title id={`${location}-title`}>{title || 'Unlock the full list with verified creator contacts — free'}</Title>
       <Body>
         {body ||
-          'Create a free account to see the creator contact email or creator program link for every brand below, save the ones you like and let Polly draft your pitch.'}
+          'Create a free account to see the creator contact or program link for every brand below. Your creator assistant writes each pitch, sends it from your Gmail and follows up for you.'}
       </Body>
       <SignupButtons ctx={ctx} location={location} />
       <Trust>

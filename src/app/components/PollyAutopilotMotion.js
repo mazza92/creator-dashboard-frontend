@@ -5,8 +5,8 @@
 //   2. Pitching        -> pitches go out from their own Gmail
 //   3. Lack of time    -> the week is scheduled (pitches, day-4 follow-ups) and every pitch is tracked
 //   4. ...and a daily brief says what got done and what needs them
-// Real UGC TikToks (our stored copies) float around the Polly phone. Brand moments are true to Newcollab data:
-// Anua and Rhode answer creators who pitch them; logos come from /api/public/brands-replying.
+// Real UGC TikToks (our stored copies) float around the Polly phone. Dec 2026 pivot: it shows only the work Polly
+// does (found, pitched, followed up, portfolio opens, hours saved), never replies. Logos: /api/public/brands-replying.
 // Loops while on screen; reduced motion shows the end state.
 import React, { useEffect, useRef, useState } from 'react';
 import styled, { keyframes } from 'styled-components';
@@ -46,15 +46,15 @@ const STEPS = [
   { at: 5200, beat: 1, polly: 'Pitches written for each brand and sent from your Gmail.', notes: ['match', 'pitch'], counters: { pitches: 6 } },
   { at: 7000, counters: { pitches: 42 } },
   { at: 8600, beat: 2, polly: 'Your week is planned: 20 pitches a day, follow-ups on day 4.', notes: ['plan', 'track'], counters: { hours: 9 } },
-  { at: 10400, tracked: true, counters: { replies: 6 } },
-  { at: 12800, beat: 3, polly: '<b>Anua replied</b> and wants to collab. Your answer is drafted.', notes: ['track', 'brief'], counters: { hours: 12 } },
+  { at: 10400, tracked: true, counters: { followups: 18 } },
+  { at: 12800, beat: 3, polly: 'Done for today: <b>20 pitches</b> and <b>8 follow-ups</b> sent. <b>Anua</b> opened your portfolio.', notes: ['track', 'brief'], counters: { hours: 12 } },
   { at: 14200, briefDone: true },
 ];
 const LOOP_MS = 20500;
 const EMPTY = { beat: -1, msgs: [], notes: [], matched: false, tracked: false, briefDone: false,
-  counters: { brands: 0, pitches: 0, replies: 0, hours: 0 } };
+  counters: { brands: 0, pitches: 0, followups: 0, hours: 0 } };
 const FINAL = { beat: 3, msgs: [msg('me', STEPS[0].me), msg('polly', STEPS[3].polly), msg('polly', STEPS[6].polly), msg('polly', STEPS[8].polly)],
-  notes: ['track', 'brief'], matched: true, tracked: true, briefDone: true, counters: { brands: 6, pitches: 42, replies: 6, hours: 12 } };
+  notes: ['track', 'brief'], matched: true, tracked: true, briefDone: true, counters: { brands: 6, pitches: 42, followups: 18, hours: 12 } };
 
 function useBrandLogos() {
   const [logos, setLogos] = useState({});
@@ -195,7 +195,7 @@ export default function PollyAutopilotMotion() {
       </div>
       <div className={`note track wide ${on('track') ? 'show' : ''}`}>
         <div className="row"><b><BarChart3 size={13} /> Every pitch tracked</b><small>This week</small></div>
-        {[['Pitched', 42, 100], ['Opened', 18, 43], ['Replied', 6, 14], ['Deals', 3, 7]].map(([label, n, pct]) => (
+        {[['Pitched', 42, 70], ['Followed up', 18, 30], ['Portfolio opens', 9, 15], ['Lined up next', 60, 100]].map(([label, n, pct]) => (
           <div key={label} className="bar">
             <span>{label}</span>
             <i><u style={{ width: s.tracked ? `${Math.max(pct, 6)}%` : '0%' }} /></i>
@@ -209,17 +209,17 @@ export default function PollyAutopilotMotion() {
         <div className="row"><b><Sun size={13} /> Your daily brief · 8:00 AM</b><small>Today</small></div>
         <ul>
           <li className="ok">20 pitches sent, 8 follow-ups sent</li>
-          <li className="ok">Anua replied: your answer is drafted</li>
+          <li className="ok">Anua and rhode opened your portfolio</li>
           <li className={s.briefDone ? 'ok' : ''}>1 paid brief matched: $250 for 2 videos</li>
-          <li className="you">Your part today: approve 1 reply (2 min)</li>
+          <li className="you">Your part today: nothing. Keep filming.</li>
         </ul>
       </div>
 
       <div className="ribbon">
-        <span className="t">You create. <b>Polly finds, pitches and follows up, all tracked.</b></span>
+        <span className="t">You create. <b>Your assistant finds, pitches and follows up, all tracked.</b></span>
         <span className="counters">
           <span><i>{c.brands}</i>matched</span><span><i>{c.pitches}</i>pitches</span>
-          <span><i>{c.replies}</i>replies</span><span><Clock size={11} /><i>{c.hours}h</i>saved</span>
+          <span><i>{c.followups}</i>follow-ups</span><span><Clock size={11} /><i>{c.hours}h</i>saved</span>
         </span>
       </div>
     </Stage>
