@@ -39,9 +39,9 @@ export function checkoutFaq(trialDays, trialEndsOn, plan = {}) {
         + 'Newcollab, and brand replies still land in your inbox.',
     },
     {
-      q: "What if brands don't reply?",
-      a: 'Polly follows up on day 4 and day 10, and moves you toward brands that are replying to creators like you. '
-        + 'Most replies take 2 to 4 weeks.',
+      q: 'What does Polly do for me, exactly?',
+      a: 'The outreach you would otherwise do by hand: she finds brands that fit you, writes a pitch for each one, '
+        + 'sends it, and follows up on day 4 and day 10. About 12 minutes saved per brand. You create; brands decide.',
     },
   ];
 }
@@ -67,7 +67,7 @@ export function trialTimeline(trialDays, trialEndsOn) {
   return [
     ['Day 1', 'Polly sends your first pitches, then builds up to 20 brands a day, weekends included'],
     ['Every day', 'She scans brands running UGC ads and new gigs, and pitches the ones that fit you'],
-    ['Day 3–5', 'Follow-ups go out, and most brand replies arrive'],
+    ['Day 3–5', 'Follow-ups go out for you, and your weekly pipeline fills up'],
     [`Day ${trialDays}`, `$19/mo starts${ends ? ` on ${ends}` : ''}, unless you cancel from your settings`],
   ];
 }

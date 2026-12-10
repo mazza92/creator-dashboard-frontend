@@ -17,7 +17,7 @@ const DASHBOARD = '/creator/dashboard/matches';
 const TRIAL_POINTS = [
   ['Finds hot brands daily.', 'Scans brands running UGC ads and new UGC gigs that fit you'],
   ['Pitches up to 20 brands a day.', 'Each pitch written for that brand, sent from your Gmail'],
-  ['Follows up and tracks everything.', 'Every open, reply and deal in one place'],
+  ['Follows up and tracks everything.', 'Every pitch, follow-up and portfolio open in one place'],
   ['Reports to you every morning.', 'A daily brief with what happened and what needs you'],
 ];
 
@@ -80,8 +80,8 @@ export default function StartChoicePage() {
               <Pill>Free for 7 days</Pill>
             </CardHead>
             <p className="intro">
-              Your full-time collab assistant: she finds the brands, pitches them, follows up and tracks every
-              reply. <b>You just create.</b>
+              Your full-time collab assistant: she finds the brands, pitches them, follows up and keeps your
+              pipeline moving. <b>You just create.</b>
             </p>
             <List>
               {TRIAL_POINTS.map(([lead, rest]) => (

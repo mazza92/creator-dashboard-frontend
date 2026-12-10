@@ -41,7 +41,7 @@ test('first win and Pro card', () => {
   expect(screen.getByText('3 pitches sent to Anua, Twisted Lily and belif!')).toBeInTheDocument();
   expect(screen.getByText('0 free pitches left')).toBeInTheDocument();
   fireEvent.click(screen.getByText(/Upgrade to Pro/));
-  fireEvent.click(screen.getByText(/wait for replies on these 3 first/));
+  fireEvent.click(screen.getByText(/pitch by hand/));
   expect(onUpgrade).toHaveBeenCalled();
   expect(onWait).toHaveBeenCalled();
 });

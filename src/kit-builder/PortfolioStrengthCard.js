@@ -9,7 +9,7 @@ export default function PortfolioStrengthCard({ score = 0, onStart, onDismiss, c
       <Text>
         <T>Your portfolio is {score}% ready</T>
         <D>
-          Brands open it from every pitch. Finished portfolios get <b>~25× more brand replies</b>. Takes 2 minutes.
+          Brands open it from every pitch Polly sends. <b>Show them your best work</b>. Takes 2 minutes.
         </D>
         <Meter aria-hidden="true"><i style={{ width: `${Math.max(6, score)}%`, background: tone }} /></Meter>
       </Text>
