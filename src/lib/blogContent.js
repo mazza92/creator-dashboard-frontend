@@ -583,18 +583,18 @@ function introCta(slug, listPost) {
       slug,
       location: 'inline_intro',
       kicker: 'Faster than applying one by one',
-      title: 'Let Polly pitch the brands on this list for you',
-      body: 'Polly finds the right PR contact, writes a short pitch in your voice with your portfolio link, and follows up. Made for UGC creators with 1k to 50k followers.',
-      button: 'Try Polly free',
+      title: 'Pitch the brands on this list on autopilot',
+      body: 'Your creator assistant finds the right contact, writes a short pitch in your voice with your portfolio link, sends it from your Gmail and follows up.',
+      button: 'Start free',
       meta: 'Free plan · No follower minimum',
     })
     : inlineCtaHtml({
       slug,
       location: 'inline_intro',
-      kicker: 'For UGC creators',
-      title: 'Find brands that send PR to creators your size',
-      body: 'Newcollab lists 3,000+ brands with open PR programs, the verified contact for each one, and drafts the pitch for you.',
-      button: 'Find my brands, free',
+      kicker: 'The AI assistant for UGC creators',
+      title: 'Find and pitch brands on autopilot',
+      body: 'Your creator assistant finds brands for gifted collabs, PR packages and paid UGC every day, then pitches and follows up for you.',
+      button: 'Start free',
       meta: 'Free plan · No follower minimum',
     });
 }
@@ -604,10 +604,10 @@ function midCta(slug) {
     slug,
     location: 'inline_mid',
     kicker: 'Found a brand you like?',
-    title: 'Get its verified PR contact in one click',
-    body: 'A free account shows PR emails and application links for 3,000+ brands, plus a free UGC portfolio to send with your pitch.',
-    button: 'Unlock contacts free',
-    meta: 'Takes 30 seconds',
+    title: 'Let your creator assistant pitch it for you',
+    body: 'A free account shows the creator contact for 3,000+ brands. Your assistant writes the pitch with your portfolio link, sends it from your Gmail and follows up.',
+    button: 'Pitch it free',
+    meta: 'Free plan · No follower minimum',
   });
 }
 
