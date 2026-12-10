@@ -7,6 +7,7 @@ import { tokens } from '../../../theme/tokens';
 import useDashboardSession from '../../../hooks/useDashboardSession';
 import { seoSignupHref, signedInHref, trackCtaClick } from '../../../lib/seoConversion';
 import { LiftScrollTop } from '../../components/seo/StickyCtaBar';
+import { isUgcTest } from './ugcTest';
 
 /**
  * Above-the-fold primary CTA on /brand/[slug]: "Pitch {Brand} with Polly — free", plus a
@@ -51,6 +52,9 @@ export default function BrandPitchCta({ slug, brandName, similarCount, similarHr
         <Spark />
         {label}
       </Primary>
+      {!signedIn && !isUgcTest(slug) && (
+        <Assist>Your AI assistant writes the pitch, sends it from your Gmail and follows up. Then finds more brands like {brandName} every week.</Assist>
+      )}
       {similarHref && (
         <Secondary href={similarHref} prefetch={false} onClick={() => trackCtaClick({ location: 'brand_similar', page, brand: slug })}>
           {similarLabel} →
@@ -87,6 +91,18 @@ const Wrap = styled.div`
     align-items: stretch;
     width: 100%;
   }
+`;
+
+const Assist = styled.p`
+  margin: 0;
+  max-width: 360px;
+  color: ${tokens.textSecondary};
+  font-family: ${tokens.fontFamily};
+  font-size: 12.5px;
+  line-height: 1.45;
+  text-align: right;
+
+  @media (max-width: 640px) { max-width: none; text-align: left; }
 `;
 
 const Primary = styled.a`

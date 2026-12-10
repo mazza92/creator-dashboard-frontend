@@ -12,8 +12,8 @@ const inter = Inter({ subsets: ['latin'] });
 const GA_MEASUREMENT_ID = 'G-5RET5C6MZ8';
 
 export const metadata = {
-  title: 'Newcollab: The Platform for UGC Creators',
-  description: 'Newcollab helps UGC creators in the US, Canada and Europe get paid UGC work and gifted brand deals, with a free UGC portfolio brands can open.',
+  title: 'Newcollab: The AI Assistant for UGC Creators',
+  description: 'Newcollab is an AI assistant for UGC creators. Polly finds brands that send PR packages and pay for UGC, writes and sends your pitches and follows up. Free UGC portfolio.',
 };
 
 export default function RootLayout({ children }) {

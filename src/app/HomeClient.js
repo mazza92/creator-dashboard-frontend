@@ -50,12 +50,12 @@ export default function HomeClient({ brands = [], stats }) {
         {/* 1. Hero: who it's for, the outcome, one action */}
         <Hero>
           <div className="copy">
-            <Pill><span className="dot" /> For aspiring and working UGC creators</Pill>
-            <h1><span>Get gifted.</span> <span>Get <em>paid</em>.</span> <span>Get seen.</span></h1>
-            <p className="kw">Run your UGC business on autopilot.</p>
+            <Pill><span className="dot" /> The AI assistant for UGC creators</Pill>
+            <h1><span>Gifted PR</span> <span>and paid UGC,</span> <span><em>pitched for you.</em></span></h1>
+            <p className="kw">Polly finds the brands, writes and sends your pitches, follows up and tracks every one. You create.</p>
             <p>
-              Every week, Newcollab finds brands already paying for UGC ads, pitches them for you and chases the
-              follow-ups. You film, we fill your pipeline. No experience or followers needed.
+              Every week: brands that send PR to creators your size, brands running UGC ads right now and every paid
+              gig, found for you. About 12 minutes saved on every brand. No experience or followers needed.
             </p>
             <div className="ctas">
               <Primary href={SIGNUP}>Start free <ArrowRight size={18} /></Primary>
@@ -64,7 +64,7 @@ export default function HomeClient({ brands = [], stats }) {
             <small>Free plan · No card needed · For creators in the US, Canada and Europe</small>
             <ListedInBadges campaign="home-hero" style={{ marginTop: 22 }} />
           </div>
-          <HeroVisual />
+          <PollyAutopilotMotion />
         </Hero>
 
         {/* 2. Proof: real numbers */}
@@ -115,7 +115,7 @@ export default function HomeClient({ brands = [], stats }) {
               </Flow>
               <Primary href={SIGNUP}>Start free <ArrowRight size={18} /></Primary>
             </div>
-            <PollyAutopilotMotion />
+            <HeroVisual />
           </Split>
         </Section>
 
@@ -312,9 +312,9 @@ function HeroVisual() {
       <AutoTikTok {...b} className="side left" radius={22} branded={false} />
       <AutoTikTok {...c} className="side right" radius={22} branded={false} />
       <AutoTikTok {...a} className="front" radius={24} branded={false} />
-      <Bubble className="b1"><Gift size={15} /> <span><b>Gifted</b> PR package shipped</span></Bubble>
-      <Bubble className="b2"><BadgeDollarSign size={15} /> <span><b>Paid</b> UGC gig approved</span></Bubble>
-      <Bubble className="b3"><Eye size={15} /> <span><b>Seen</b> a brand opened your portfolio</span></Bubble>
+      <Bubble className="b1"><Gift size={15} /> <span><b>Found</b> 6 brands that send PR</span></Bubble>
+      <Bubble className="b2"><BadgeDollarSign size={15} /> <span><b>Pitched</b> 20 brands today</span></Bubble>
+      <Bubble className="b3"><Eye size={15} /> <span><b>Followed up</b> on day 4, for you</span></Bubble>
     </Stack>
   );
 }
