@@ -242,7 +242,7 @@ function MatchesFirst({ wrapRef, data, brands, picked, busy, onTrial, onPreview 
           <p>I&apos;ll pitch these brands for you, find new opportunities every day and follow up automatically.</p>
           <ul>
             {['Up to 20 personalized pitches daily', 'New brand opportunities every day',
-              'Automatic follow-ups and reply tracking'].map((text) => (
+              'Automatic follow-ups and a tracker for every brand'].map((text) => (
                 <li key={text}><span className="ok" aria-hidden="true"><Check size={14} strokeWidth={3} /></span>{text}</li>
             ))}
           </ul>

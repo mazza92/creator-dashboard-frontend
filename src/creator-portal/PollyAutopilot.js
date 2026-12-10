@@ -731,7 +731,7 @@ export function AutopilotCard({
         <span className="n">4</span>
         <div>
           <div className="t">You get {hoursSaved(target)} hours a month back</div>
-          <div className="d">Who I pitched, who replied, what&apos;s next, all in your Tracker. You just film.</div>
+          <div className="d">Who I pitched, who I followed up with, what&apos;s next, all in your Tracker. You just film.</div>
         </div>
       </li>
     </Steps>
@@ -770,7 +770,7 @@ export function AutopilotCard({
         <span className="n">4</span>
         <div>
           <div className="t">You just film</div>
-          <div className="d">Who I pitched, who replied and what&apos;s next, all in your Tracker.</div>
+          <div className="d">Who I pitched, who I followed up with and what&apos;s next, all in your Tracker.</div>
         </div>
       </li>
     </Steps>
@@ -1002,7 +1002,6 @@ export function AutopilotCard({
           <Stats aria-label="This month">
             <div><span>Pitched</span><b>{month.sent || 0}</b></div>
             <div><span>Follow-ups</span><b>{month.followups || 0}</b></div>
-            <div><span>Replied</span><b>{month.replied || 0}</b></div>
             <div><span>Left this month</span><b>{Math.max(0, target - (month.sent || 0))}</b></div>
           </Stats>
         ) : null}
@@ -1089,7 +1088,7 @@ export function AutopilotCard({
         <SetupNudge>
           <div>
             <b>{state.setup.step ? 'Finish your pitch style' : 'Set up your pitch style'}</b>
-            <span>2 minutes. Brands reply more to pitches that sound like you and lead with your best work.</span>
+            <span>2 minutes. Pitches land better when they sound like you and lead with your best work.</span>
           </div>
           <button type="button" onClick={() => onOpenSetup(null)}>{state.setup.step ? 'Continue' : 'Start'}</button>
         </SetupNudge>
@@ -1169,7 +1168,6 @@ export function AutopilotSettings({ isOpen, state, setState, onClose, onOpenSetu
             <div><strong>{month.scheduled || 0}</strong><span>Scheduled</span></div>
             <div><strong>{month.sent || 0}</strong><span>Pitched</span></div>
             <div><strong>{month.followups || 0}</strong><span>Followed up</span></div>
-            <div><strong>{month.replied || 0}</strong><span>Replied</span></div>
           </Funnel>
           <Progress style={{ marginTop: 10 }}>
             <div className="label"><span>{month.sent || 0} of {target} brands pitched</span></div>

@@ -32,7 +32,7 @@ export default function SentCheck({ brandId, brandName, method, onAnswered, comp
   if (state === 'sent') {
     return (
       <Done $compact={compact} role="status">
-        ✓ Logged as sent on Timeline. I&apos;ll check on day 4 whether {name} replied.
+        ✓ Logged as sent on Timeline. I&apos;ll line up a follow-up to {name} on day 4.
         {' '}<Undo type="button" onClick={() => answer(false)}>Undo</Undo>
       </Done>
     );

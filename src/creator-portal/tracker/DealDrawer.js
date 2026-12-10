@@ -9,17 +9,17 @@ import { Flame, LineIcon, HOT_COLOR } from './TrackerIcons';
 import HotTag from '../HotTag';
 import { isHotBrand, useHotBrandIds } from '../hotBrands';
 import {
-  ACTION_DONE, REPLY_CHOICES, centsFromInput, money, needsReplyFlow, pollyChipHref, shortDate, stageActions, typeLabel,
+  ACTION_DONE, REPLY_CHOICES, centsFromInput, money, needsReplyFlow, plainLabel, pollyChipHref, shortDate, stageActions, typeLabel,
 } from './trackerModel';
 
-// One brand: its history (GET /api/tracker/brand/<id>), "Brand replied" (gifted / paid offer, question, not now)
+// One brand: its history (GET /api/tracker/brand/<id>), "Log an update" (gifted / paid offer, question, not now)
 // and the next stage buttons (POST /api/tracker/deal). Side panel on desktop, bottom sheet on phones.
 
 const CLOSE_REASONS = ['Not a fit right now', 'No budget', 'They went with someone else', 'Other'];
 
 const PATHS = {
-  paid: [['pitched', 'Pitched'], ['replied', 'Replied'], ['negotiating', 'Negotiating'], ['booked', 'Booked'], ['done', 'Paid']],
-  gifted: [['pitched', 'Pitched'], ['replied', 'Replied'], ['booked', 'Box on its way'], ['done', 'Posted']],
+  paid: [['pitched', 'Pitched'], ['replied', 'In talks'], ['negotiating', 'Negotiating'], ['booked', 'Booked'], ['done', 'Paid']],
+  gifted: [['pitched', 'Pitched'], ['replied', 'In talks'], ['booked', 'Box on its way'], ['done', 'Posted']],
 };
 const COLUMN_RANK = { lined_up: 0, pitched: 1, followed_up: 1, replied: 2, negotiating: 3, booked: 4, done: 5, closed: -1 };
 
@@ -225,7 +225,7 @@ export default function DealDrawer({ brandId, card: boardCard, startStep, onClos
           {card.next?.label ? (
             <Next $move={Boolean(card.next.your_move)}>
               <span className="k">{card.next.your_move ? 'Your move' : 'Next'}</span>
-              <span className="v">{card.next.label}</span>
+              <span className="v">{plainLabel(card.next.label)}</span>
             </Next>
           ) : null}
 
@@ -274,8 +274,8 @@ export default function DealDrawer({ brandId, card: boardCard, startStep, onClos
 
           {replyFlow && !loading ? (
             <Box>
-              <span className="q">{card.stage === 'replied' ? 'Any news? What did they say?' : 'Brand replied? What did they say?'}</span>
-              <div className="row" role="group" aria-label="What did they say">
+              <span className="q">{card.stage === 'replied' ? "What's the latest?" : 'Log an update from this brand'}</span>
+              <div className="row" role="group" aria-label="Update type">
                 {REPLY_CHOICES.map((c) => (
                   <Choice key={c.id} type="button" aria-pressed={choice === c.id} $on={choice === c.id}
                     onClick={() => { setChoice(choice === c.id ? null : c.id); setError(''); }}>

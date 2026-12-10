@@ -29,7 +29,7 @@ export function ago(iso, now = Date.now()) {
 }
 
 export default function PollyActivityCard({ activity, onChip, disabled }) {
-  const items = activity?.items || [];
+  const items = (activity?.items || []).filter((i) => i.type !== 'reply');
   if (!items.length) return null;
   const counts = activity.counts || {};
   const month = activity.month || {};
@@ -39,7 +39,6 @@ export default function PollyActivityCard({ activity, onChip, disabled }) {
     counts.sent ? `${counts.sent} sent` : null,
     counts.followups ? `${counts.followups} follow-up${counts.followups > 1 ? 's' : ''}` : null,
     counts.kit_views ? `${counts.kit_views} kit view${counts.kit_views > 1 ? 's' : ''}` : null,
-    counts.replies ? `${counts.replies} repl${counts.replies > 1 ? 'ies' : 'y'}` : null,
   ].filter(Boolean);
   const pct = month.goal ? Math.min(100, Math.round((100 * (month.pitches || 0)) / month.goal)) : 0;
 
@@ -59,7 +58,7 @@ export default function PollyActivityCard({ activity, onChip, disabled }) {
             ) : null}
           </Meta>
         </RowText>
-        {item.chip ? (
+        {item.chip && item.chip.id !== 'checkin_replied' ? (
           <RowBtn type="button" className={tone === 'todo' ? 'primary' : ''} disabled={disabled}
             onClick={() => onChip && onChip(item.chip)}>
             {item.chip.label}

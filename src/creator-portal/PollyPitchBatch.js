@@ -179,7 +179,7 @@ export default function PitchBatchCard({
           <Check />
           <span>
             {handSent.size && !items.some(isSent)
-              ? 'All sent. Replies land in your inbox. I’ll remind you on day 4 if a brand hasn’t answered.'
+              ? 'All sent. Replies land in your inbox. I’ll remind you on day 4 to follow up.'
               : 'All sent. Replies land in your inbox, and I follow up on day 4 and day 10 if a brand is quiet.'}
           </span>
         </Done>

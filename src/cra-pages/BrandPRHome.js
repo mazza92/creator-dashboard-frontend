@@ -9,7 +9,7 @@ import OpportunitiesTab from '../creator-portal/OpportunitiesTab';
 import SegmentTabs from '../components/creator/SegmentTabs';
 import PickedBrands from '../components/creator/PickedBrands';
 import BrandSocialHeader, { parseSocial } from '../components/creator/BrandSocialHeader';
-import { ColdBrandNote, ReplySignalChip } from '../components/ReplySignal';
+import { ReplySignalChip } from '../components/ReplySignal';
 import {
   ApplyExamplesSkeleton,
   CreditChipSkeleton,
@@ -111,19 +111,9 @@ function formatApplicants(n, { afterApply } = {}) {
   };
 }
 
-function formatReplyRate(rate) {
-  const n = Number(rate);
-  if (Number.isFinite(n) && n > 0) {
-    return { value: `${Math.round(n)}%`, label: 'avg brand reply rate' };
-  }
-  return { value: 'New', label: 'reply rate still building' };
-}
-
 function ApplyTransparency({ stats, afterApply = false }) {
   if (!stats) return null;
   const applicants = formatApplicants(stats.applicants, { afterApply });
-  const reply = formatReplyRate(stats.response_rate);
-  const days = Number(stats.avg_response_days);
   return (
     <TransparencyBox>
       <StatPair>
@@ -131,21 +121,16 @@ function ApplyTransparency({ stats, afterApply = false }) {
           <b>{applicants.value}</b>
           <em>{applicants.label}</em>
         </StatCell>
-        <StatCell>
-          <b>{reply.value}</b>
-          <em>{reply.label}</em>
-        </StatCell>
       </StatPair>
       {afterApply ? (
         <TransparencyNote>
           We’ll email you when they pick or pass. Track every step on your Tracker.
-          {Number.isFinite(days) && days > 0 ? ` Typical reply window is about ${days} day${days === 1 ? '' : 's'}.` : ''}
         </TransparencyNote>
       ) : (
         <TransparencyNote>
           {Number(stats.applicants) > 0
-            ? 'Live count for this campaign. Reply rate is this brand’s history — not a guarantee.'
-            : 'You’ll be first on this list. Reply rate is this brand’s history when we have it.'}
+            ? 'Live count for this campaign.'
+            : 'You’ll be first on this list.'}
         </TransparencyNote>
       )}
     </TransparencyBox>
@@ -209,15 +194,6 @@ function cardStats(brand) {
     value: min > 0 ? fmtFollowers(min) : 'Any size',
     label: 'min following',
   });
-
-  const rate = Number(brand.responseRate);
-  if (brand.replySignal?.tier === 'cold') {
-    stats.push({ value: `${Math.round(rate) || 0}%`, label: 'creators heard back' });
-  } else if (Number.isFinite(rate) && rate > 0) {
-    stats.push({ value: `${Math.round(rate)}%`, label: 'reply rate' });
-  } else if (brand.avgResponseTime) {
-    stats.push({ value: `~${brand.avgResponseTime}d`, label: 'avg reply' });
-  }
 
   const ships = regionLabel(brand.regions);
   if (ships) stats.push({ value: ships, label: 'creators in' });
@@ -353,7 +329,7 @@ function listStatus(brand) {
   const viewed = daysAgoText(brand?.brandViewedAt);
   if (viewed) return { tone: 'open', label: 'Brand viewed list', line: `Opened ${viewed}, no picks yet` };
   const emailed = daysAgoText(brand?.brandEmailedAt);
-  if (emailed) return { tone: 'mid', label: 'Sent to brand', line: `Emailed ${emailed}, no reply yet` };
+  if (emailed) return { tone: 'mid', label: 'Sent to brand', line: `Emailed ${emailed}` };
   const joined = Number(brand?.rosterFillCount) || 0;
   return { tone: 'open', label: 'Open list', line: joined >= 3 ? '' : 'We send it once 3 creators join' };
 }
@@ -491,7 +467,6 @@ export default function BrandPRHome() {
   const [step, setStep] = useState(1);
   const [current, setCurrent] = useState(null);
   const [pitchMode, setPitchMode] = useState(false);
-  const [coldWarn, setColdWarn] = useState(null);
   const [pack, setPack] = useState(null);
   const [packLoading, setPackLoading] = useState(false);
   const [extraPosts, setExtraPosts] = useState([]);
@@ -835,17 +810,6 @@ export default function BrandPRHome() {
     trackApplyEvent('apply_opened', { source: applySourceRef.current, brand_id: brand.id });
     setCurrent(brand);
     setPitchMode(!brand.rosterLive);
-    setColdWarn(null);
-    if (!brand.rosterLive && !quota?.is_unlimited) {
-      api.get(`/api/pr-crm/brands/${brand.id}/reply-signal`)
-        .then(({ data }) => {
-          if (applyReqRef.current === req && data?.warn) {
-            setColdWarn(data);
-            trackApplyEvent('apply_cold_warned', { source: applySourceRef.current, brand_id: brand.id });
-          }
-        })
-        .catch(() => {});
-    }
     setView('apply');
     setStep(1);
     setPicked([]);
@@ -1651,19 +1615,6 @@ export default function BrandPRHome() {
 
         {step === 1 && (
           <>
-            {coldWarn?.warn && (
-              <ColdBrandNote
-                brandName={current.name}
-                signal={coldWarn.signal}
-                remaining={coldWarn.remaining}
-                alternatives={coldWarn.alternatives || []}
-                pickLabel={pitchMode ? 'Pitch instead' : 'Apply instead'}
-                onPick={(alt) => {
-                  trackApplyEvent('apply_cold_switched', { source: applySourceRef.current, brand_id: alt.id });
-                  openApply(normalizeBrand(alt, appliedMap), applySourceRef.current);
-                }}
-              />
-            )}
             {current.description && current.description.trim() !== String(current.social?.bio || '').trim() && current.description.trim().length > 220 && (
               <Block>
                 <h2>About</h2>
@@ -1673,14 +1624,8 @@ export default function BrandPRHome() {
             <Block>
               <h2>What they look for</h2>
               <FactGrid>
-                {current.responseRate != null && Number(current.responseRate) > 0 && (
-                  <Fact><b>{Math.round(Number(current.responseRate))}%</b><em>reply rate</em></Fact>
-                )}
                 <Fact><b>{current.estimatedValue ? `~$${current.estimatedValue}` : 'Gifted'}</b><em>Product value</em></Fact>
                 <Fact><b>{fmtFollowers(current.minFollowers)}</b><em>min followers</em></Fact>
-                {current.avgResponseTime ? (
-                  <Fact><b>~{current.avgResponseTime}d</b><em>avg reply</em></Fact>
-                ) : null}
               </FactGrid>
               <Pills>
                 <Pill>{current.collaborationType || 'gifted'}</Pill>
@@ -1989,7 +1934,7 @@ export default function BrandPRHome() {
             <>
               <h2>Pitch sent to {doneBrand.name}</h2>
               <p>
-                It’s on your Tracker. Polly checks on day 4 whether they replied and writes the follow-up for you.
+                It’s on your Tracker. Polly writes the day-4 follow-up for you.
               </p>
             </>
           ) : (

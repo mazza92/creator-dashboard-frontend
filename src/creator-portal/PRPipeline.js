@@ -103,13 +103,13 @@ const getPipelineMessage = (items) => {
     return { title: 'You\'re winning', message: `${won} PR package${won > 1 ? 's' : ''} secured. Keep the momentum.` };
   }
   if (replied > 0) {
-    return { title: 'Replies coming in', message: 'Your first reply is in. This is how it starts.' };
+    return { title: 'In talks', message: 'A brand conversation is going. Keep pitching while it moves.' };
   }
   if (waiting >= 3) {
     return { title: 'Pipeline active', message: '3+ pitches sent. Brands are reviewing. Check back in a few days.' };
   }
   if (waiting > 0) {
-    return { title: 'Pitches sent', message: 'Your pitches are out there. Most replies come in 3 to 7 days.' };
+    return { title: 'Pitches sent', message: 'Your pitches are out there. Follow up after a week.' };
   }
   return { title: 'Keep pitching', message: 'Keep pitching to build momentum.' };
 };
@@ -481,7 +481,7 @@ const PRPipeline = () => {
         confirmLabel: '✓ Yes, I sent the follow-up',
         laterLabel: "Not yet, I'll send later",
         success: "✓ Follow-up sent! Most brands respond within a few days after a nudge.",
-        hint: "Follow-ups double your reply rate"
+        hint: "A follow-up keeps your pitch on top of their inbox"
       };
     }
 
@@ -576,7 +576,7 @@ const PRPipeline = () => {
       fetchPipelineData();
     } catch (error) {
       console.error('Error logging reply:', error);
-      message.error('Failed to update reply');
+      message.error('Failed to save the update');
     }
   };
 
@@ -798,7 +798,7 @@ const PRPipeline = () => {
               {isWaiting && item.pitched_at && `Pitched ${formatDate(item.pitched_at)}`}
               {isWon && 'Package confirmed ✓'}
               {isReceived && 'Received ✓'}
-              {isReplied && 'Replied to your pitch 🎉'}
+              {isReplied && 'In talks'}
             </CardMeta>
           </CardInfo>
           <StatusBadge
@@ -810,7 +810,7 @@ const PRPipeline = () => {
             $replied={isReplied}
             $followupSent={isFollowupStage && !isOverdue}
           >
-            {isReplied && '💬 Replied!'}
+            {isReplied && '💬 In talks'}
             {isWaiting && isOverdue && `⚠ ${daysSinceLastContact}d`}
             {isWaiting && !isOverdue && (isFollowupStage ? 'Followed up' : 'Sent')}
             {isWon && '🎁 Won'}
@@ -837,7 +837,7 @@ const PRPipeline = () => {
           return (
             <CountdownBar $urgent={countdown.urgent}>
               <CountdownLeft>⏳ {countdown.text}</CountdownLeft>
-              <CountdownSub>Reply chance drops after day 14</CountdownSub>
+              <CountdownSub>Follow up before day 14</CountdownSub>
             </CountdownBar>
           );
         })()}
@@ -886,7 +886,7 @@ const PRPipeline = () => {
         {/* Replied celebration banner */}
         {isReplied && !cardSuccessStates[item.id] && (
           <RepliedBanner>
-            <RepliedBannerText>🎉 They replied to your pitch!</RepliedBannerText>
+            <RepliedBannerText>💬 You're in talks</RepliedBannerText>
             <RepliedBannerSub>Check your email to continue the conversation</RepliedBannerSub>
           </RepliedBanner>
         )}

@@ -152,16 +152,16 @@ export const MENTOR_SECTIONS = {
 
 // ============================================
 // POST-PITCH NEXT ACTIONS (silence workaround)
-// Value continues even if the brand never replies
+// Value continues while the pitch is out
 // ============================================
 export const NEXT_ACTIONS = {
   title: 'Pitch opened',
-  subline: 'Brands often take time to reply. Keep moving while you wait.',
+  subline: 'Brands often take time to review pitches. Keep moving in the meantime.',
   improveTitle: 'Improve for this brand first',
   improveBody: 'A few profile tweaks raise your odds before you pitch more brands.',
   improveCta: 'Review tips',
   opportunitiesTitle: 'Apply where brands are already hiring',
-  opportunitiesBody: 'Open gigs mean no waiting on a cold reply.',
+  opportunitiesBody: 'Open gigs are already looking for creators.',
   opportunitiesCta: 'See open opportunities',
   anotherTitle: 'Unlock another brand',
   anotherBody: 'Build your next strategy while this one sits in their inbox.',
@@ -231,7 +231,7 @@ export const ACCORDION_ROWS = {
 // ============================================
 export const EXPANDED_CONTENT = {
   row2: {
-    gainPill: '🟢 Better chance of reply', // Free tier - no percentages
+    gainPill: '🟢 Stronger pitch', // Free tier - no percentages
   },
   row6: {
     freePreview: '3 more improvements available',

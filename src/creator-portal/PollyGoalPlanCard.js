@@ -24,7 +24,7 @@ export default function PollyGoalPlanCard({ plan, chips = [], onChip, disabled }
         <div><b>{plan.paid}</b><span>paid asks this week</span></div>
       </Stats>
       {plan.reply_one_in && plan.deal_one_in ? (
-        <Why>Usually 1 in {plan.reply_one_in} brands writes back, and 1 in {plan.deal_one_in} of those says yes.
+        <Why>Usually about 1 in {plan.reply_one_in * plan.deal_one_in} pitches turns into a collab.
           That&apos;s why we pitch a lot of brands, and I do the writing.</Why>
       ) : null}
       <Days>

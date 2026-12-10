@@ -158,7 +158,7 @@ function EmailTab({ card, onOpenBrand, onSent = () => {}, source = 'matches' }) 
       <Done>
         <span className="big" aria-hidden="true">🎉</span>
         <h3>Pitch sent to {brand.name}</h3>
-        <p>It's in your Tracker. Polly tells you as soon as they reply.</p>
+        <p>It's in your Tracker. Polly follows up on day 4 and day 10 for you.</p>
       </Done>
     );
   }
@@ -315,7 +315,7 @@ function AssistantTab({ card, onTargeted, onClose, source = 'matches' }) {
     <Auto>
       <Badge><i className="pulse" aria-hidden="true" />Runs every morning</Badge>
       <h3>Your outreach,<br />on autopilot.</h3>
-      <p className="sub">You create. It finds, pitches and follows up. You step in when a brand replies.</p>
+      <p className="sub">You create. It finds, pitches and follows up. You step in when it's time to talk.</p>
       <Foot className="top">
         {doneMsg ? <Success role="status">✅ {doneMsg}</Success> : (
           <AutoBtn type="button" onClick={start} disabled={busy || mode === 'loading'}>{busy ? 'Starting…' : cta}</AutoBtn>

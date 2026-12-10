@@ -9,7 +9,7 @@ test('yes logs the send and says what happens next', async () => {
   const onAnswered = jest.fn();
   render(<SentCheck brandId={5} brandName="Glow" method="copy_pitch" onAnswered={onAnswered} />);
   fireEvent.click(screen.getByRole('button', { name: 'Yes, sent' }));
-  expect(await screen.findByText(/check on day 4 whether Glow replied/)).toBeInTheDocument();
+  expect(await screen.findByText(/follow-up to Glow on day 4/)).toBeInTheDocument();
   expect(apiClient.post).toHaveBeenCalledWith('/api/polly/pitch/sent-check',
     { brand_id: 5, brand_name: 'Glow', sent: true, method: 'copy_pitch' });
   expect(onAnswered).toHaveBeenCalledWith(true);

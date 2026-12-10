@@ -17,7 +17,6 @@ import { CountryDropdown } from 'react-country-region-selector';
 import { ALLOWED_REGION_CODES, PRIORITY_REGION_CODES } from '../../constants/allowedRegions';
 import PitchBodyEditor from '../PitchBodyEditor';
 import { copyPitchRich, pitchPlainForEmail } from '../../utils/pitchBodyFormat';
-import { ColdBrandNote } from '../../components/ReplySignal';
 import { rememberCheckoutReturn } from '../../utils/checkoutReturn';
 
 const LOCATION_PLACEHOLDER = '[CITY, COUNTRY]';
@@ -2954,38 +2953,11 @@ const NextActionLink = styled.button`
 `;
 
 // Loading/Flash states
-const ColdGateWrap = styled.div`
-  padding: 4px 2px 8px;
-`;
-
-const ColdGateActions = styled.div`
-  display: flex;
-  gap: 10px;
-  justify-content: flex-end;
-  flex-wrap: wrap;
-
-  button {
-    border: 0;
-    border-radius: 999px;
-    padding: 10px 16px;
-    font-weight: 600;
-    font-size: 14px;
-    cursor: pointer;
-    background: #111827;
-    color: #fff;
-  }
-  button.ghost {
-    background: #f3f4f6;
-    color: #111827;
-  }
-`;
-
 const PHASE_LOADING = 'loading';
 const PHASE_FLASH = 'flash';
 const PHASE_MODAL = 'modal';
 const PHASE_OUTREACH = 'outreach';
 const PHASE_NEXT = 'next_actions';
-const PHASE_COLD = 'cold_check';
 
 // ============================================
 // PROGRESS RING SVG COMPONENT
@@ -3137,7 +3109,6 @@ const UnlockModalV2 = ({
   const startGenerationRef = useRef(null);
   const genIdRef = useRef(0);
   const [showQuotaUpgrade, setShowQuotaUpgrade] = useState(false);
-  const [coldGate, setColdGate] = useState(null);
   const [pitchCity, setPitchCity] = useState('');
   const [pitchCountry, setPitchCountry] = useState('');
   const [needsLocation, setNeedsLocation] = useState(false);
@@ -3341,8 +3312,8 @@ const UnlockModalV2 = ({
           const quickWin = response.data.quick_win || {
             emoji: '📹',
             action_title: 'Post content this week',
-            note: 'Brands check your latest posts before replying.',
-            gain_pill: '🟢 Better chance of reply'
+            note: 'Brands check your latest posts before deciding.',
+            gain_pill: '🟢 Stronger pitch'
           };
 
           setPackageData({
@@ -3484,27 +3455,7 @@ const UnlockModalV2 = ({
       cardTimersRef.current.forEach(timer => clearTimeout(timer));
       cardTimersRef.current = [];
 
-      setColdGate(null);
-      const openId = genIdRef.current;
-      const begin = () => {
-        if (genIdRef.current === openId) startGenerationRef.current?.();
-      };
-      const coldCheckId = brand?.brand_id || brand?.id;
-      if (!isFollowup && !isPro && coldCheckId) {
-        apiClient.get(`/api/pr-crm/brands/${coldCheckId}/reply-signal`, { timeout: 4000 })
-          .then(({ data }) => {
-            if (genIdRef.current !== openId) return;
-            if (data?.warn) {
-              setColdGate(data);
-              setPhase(PHASE_COLD);
-              return;
-            }
-            begin();
-          })
-          .catch(begin);
-      } else {
-        begin();
-      }
+      startGenerationRef.current?.();
 
       // Fallback timer for "Almost done..."
       fallbackTimerRef.current = setTimeout(() => {
@@ -3633,10 +3584,10 @@ const UnlockModalV2 = ({
       <ManagerInviteBand>
         <ManagerInviteIcon aria-hidden>✦</ManagerInviteIcon>
         <ManagerInviteCopy>
-          Reply chance {managerBar.score}% · Improve your chance of landing this deal with AI Manager
+          Pitch score {managerBar.score}% · Improve your chance of landing this deal with AI Manager
         </ManagerInviteCopy>
         <ManagerInviteCta type="button" onClick={goToAiManager}>
-          Improve reply chance
+          Improve my pitch
         </ManagerInviteCta>
       </ManagerInviteBand>
     );
@@ -3919,35 +3870,6 @@ const UnlockModalV2 = ({
           )}
 
           <ModalBody>
-            {phase === PHASE_COLD && coldGate && (
-              <ColdGateWrap>
-                <ColdBrandNote
-                  brandName={brandName}
-                  signal={coldGate.signal}
-                  remaining={coldGate.remaining}
-                  alternatives={coldGate.alternatives || []}
-                  pickLabel="Open"
-                  onPick={(alt) => {
-                    onClose?.();
-                    navigate(`/creator/dashboard/pr-brands?brand=${encodeURIComponent(alt.slug || '')}`);
-                  }}
-                />
-                <ColdGateActions>
-                  <button type="button" className="ghost" onClick={onClose}>Not now</button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setColdGate(null);
-                      setShowFallback(false);
-                      setPhase(PHASE_LOADING);
-                      startGenerationRef.current?.();
-                    }}
-                  >
-                    Use a credit on {brandName} anyway
-                  </button>
-                </ColdGateActions>
-              </ColdGateWrap>
-            )}
 
             {phase === PHASE_LOADING && (
               <LootBoxLoading
@@ -4159,7 +4081,7 @@ const UnlockModalV2 = ({
                                 <MentorSection>
                                   <SectionLabel>
                                     <SectionIcon>⭐</SectionIcon>
-                                    Increase your chance of a reply
+                                    Make your pitch stronger
                                   </SectionLabel>
                                   <NextMoveCard>
                                     <NextMoveAction>
@@ -4238,7 +4160,7 @@ const UnlockModalV2 = ({
                     <SentSubtitle>
                       {packageData?.is_followup
                         ? 'You already sent a follow-up recently. Wait before sending another so it does not look like spam.'
-                        : 'Sending the same pitch twice can look like spam and hurt replies. Follow up from your pipeline after a week if they have not replied.'}
+                        : 'Sending the same pitch twice can look like spam. Send a follow-up from your pipeline after a week instead.'}
                     </SentSubtitle>
                     <SentSecondaryBtn onClick={() => navigate('/creator/dashboard/pr-pipeline')}>
                       Open pipeline
@@ -4513,7 +4435,7 @@ const UnlockModalV2 = ({
                                   : `Send pitch to ${brandName}`}
                           </PrimaryActionBtn>
                           <SendOnceHint>
-                            Send once. Brands see every copy, and repeats can hurt your reply rate.
+                            Send once. Brands see every copy, and repeats can look like spam.
                           </SendOnceHint>
 
                           <SecondaryLinks>
@@ -4633,7 +4555,7 @@ const UnlockModalV2 = ({
           >
             <FrictionModalTitle>Send without personalizing?</FrictionModalTitle>
             <FrictionModalText>
-              Personalized pitches reply at 5x the rate. Send this one as-is?
+              A personal detail makes a pitch stand out. Send this one as-is?
             </FrictionModalText>
             <FrictionModalButtons>
               <FrictionModalBtn onClick={() => setShowFrictionModal(false)}>

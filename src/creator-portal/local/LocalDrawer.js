@@ -224,7 +224,7 @@ export function PitchStep({ spots, onBack, onClose, onSent }) {
           <p>You've used your 3 free local pitches. Pro unlocks every spot on the map.</p>
           <ul>
             <li><Check size={16} aria-hidden="true" /> Unlimited local pitches, any area on the map</li>
-            <li><Check size={16} aria-hidden="true" /> Follow-ups and replies tracked for you</li>
+            <li><Check size={16} aria-hidden="true" /> Follow-ups and next steps tracked for you</li>
             <li><Check size={16} aria-hidden="true" /> Brand pitches every day, on autopilot</li>
           </ul>
           <button type="button" className="go" onClick={() => startProCheckout('local_pitch')}>Unlock local pitching · $19/mo</button>

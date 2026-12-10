@@ -7,7 +7,7 @@ export const COLUMN_LABELS = {
   lined_up: 'Lined up',
   pitched: 'Pitched',
   followed_up: 'Followed up',
-  replied: 'Wrote back',
+  replied: 'In talks',
   negotiating: 'Talking money',
   booked: 'Confirmed',
   done: 'Paid / received',
@@ -15,6 +15,14 @@ export const COLUMN_LABELS = {
 };
 
 export const COLUMN_ORDER = ['lined_up', 'pitched', 'followed_up', 'replied', 'negotiating', 'booked', 'done', 'closed'];
+
+// Never show reply-waiting wording to creators, even from an older backend label.
+export function plainLabel(label) {
+  const s = String(label || '');
+  if (/^waiting (for|on) (a |their )?(reply|response)/i.test(s)) return 'Follow-up scheduled';
+  if (/^(they )?replied$/i.test(s.trim())) return 'In talks';
+  return s;
+}
 
 export function money(cents, { approx = false } = {}) {
   const n = Number(cents);
@@ -109,7 +117,7 @@ export function cardValue(card) {
   return '';
 }
 
-// A card with no deal yet (or a brand that only asked a question / passed) answers "Brand replied" first.
+// A card with no deal yet (or a brand that only asked a question / passed) shows "Log an update" first.
 export function needsReplyFlow(card, deal) {
   const stage = deal?.stage || card?.stage;
   if (!stage) return true;

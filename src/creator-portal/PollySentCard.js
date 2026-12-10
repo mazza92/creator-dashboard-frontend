@@ -77,8 +77,8 @@ export default function PollySentCard({ summary, onChip, disabled, onOpenTracker
         <Pipeline>
           <b>Your pipeline is running</b>
           <span>
-            Every pitch, follow-up date and next brand is on your Tracker, scheduled and updated as brands open and
-            reply.
+            Every pitch, follow-up date and next brand is on your Tracker, scheduled and updated as brands open your
+            kit.
           </span>
           <button type="button" onClick={onOpenTracker}>See my Tracker →</button>
         </Pipeline>
