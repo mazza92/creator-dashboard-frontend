@@ -20,7 +20,7 @@ export const HOME_FAQ = [
   {
     question: 'What is Newcollab?',
     answer:
-      'Newcollab is an AI assistant for UGC creators. Polly finds brands that send PR packages and pay for UGC, writes and sends your pitches from your Gmail, follows up and tracks every one, so you spend your time creating. Paid UGC gigs in one feed and a free UGC portfolio. Built for UGC creators in the US, Canada and Europe. Brands use Newcollab to run gifted UGC rosters.',
+      'Newcollab is an AI assistant for UGC creators. Polly finds brands that gift creators, send PR packages and pay for UGC, writes and sends your pitches from your Gmail, follows up and tracks every one, so you spend your time creating. Paid UGC gigs in one feed and a free UGC portfolio. Built for UGC creators in the US, Canada and Europe. Brands use Newcollab to run gifted UGC rosters.',
   },
   {
     question: 'How do I get gifted PR packages as a small creator?',

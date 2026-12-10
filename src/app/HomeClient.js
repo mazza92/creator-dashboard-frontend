@@ -51,11 +51,12 @@ export default function HomeClient({ brands = [], stats }) {
         <Hero>
           <div className="copy">
             <Pill><span className="dot" /> The AI assistant for UGC creators</Pill>
-            <h1><span>Gifted PR</span> <span>and paid UGC,</span> <span><em>pitched for you.</em></span></h1>
-            <p className="kw">Polly finds the brands, writes and sends your pitches, follows up and tracks every one. You create.</p>
+            <h1><span>Find and pitch</span> <span>brands on</span> <span><em>autopilot.</em></span></h1>
+            <p className="kw">Gifted collabs, PR packages and paid UGC. Polly finds the brands, pitches them and follows up for you.</p>
             <p>
-              Every week: brands that send PR to creators your size, brands running UGC ads right now and every paid
-              gig, found for you. About 12 minutes saved on every brand. No experience or followers needed.
+              Every day: brands gifting creators your size, brands sending PR and brands running UGC ads right now,
+              matched to your niche. Pitches and follow-ups go out from your Gmail every weekday, about 12 minutes
+              saved on each brand. No experience or followers needed.
             </p>
             <div className="ctas">
               <Primary href={SIGNUP}>Start free <ArrowRight size={18} /></Primary>
@@ -98,7 +99,7 @@ export default function HomeClient({ brands = [], stats }) {
               <Flow>
                 <li>
                   <span className="n">1</span>
-                  <div><b>Every week: fresh brands</b><p>Brands found running ads this month, matched to your niche, plus open gift lists and paid gigs.</p></div>
+                  <div><b>Every day: fresh brands</b><p>New brands running UGC ads, gifting creators or sending PR, matched to your niche, plus paid gigs.</p></div>
                 </li>
                 <li>
                   <span className="n">2</span>

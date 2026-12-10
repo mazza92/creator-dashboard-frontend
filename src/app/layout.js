@@ -13,7 +13,7 @@ const GA_MEASUREMENT_ID = 'G-5RET5C6MZ8';
 
 export const metadata = {
   title: 'Newcollab: The AI Assistant for UGC Creators',
-  description: 'Newcollab is an AI assistant for UGC creators. Polly finds brands that send PR packages and pay for UGC, writes and sends your pitches and follows up. Free UGC portfolio.',
+  description: 'Newcollab is an AI assistant for UGC creators. Polly finds brands that gift creators, send PR packages and pay for UGC, writes and sends your pitches and follows up. Free UGC portfolio.',
 };
 
 export default function RootLayout({ children }) {

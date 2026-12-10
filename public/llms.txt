@@ -1,6 +1,6 @@
 # Newcollab
 
-> Newcollab is an AI assistant for UGC creators in the US, Canada and Europe. Polly finds brands that send PR packages and pay for UGC, writes and sends the creator's pitches from their own Gmail, follows up and tracks every one. Brands use Newcollab to run gifted UGC rosters.
+> Newcollab is an AI assistant for UGC creators in the US, Canada and Europe. Polly finds brands that gift creators, send PR packages and pay for UGC, writes and sends the creator's pitches from their own Gmail, follows up and tracks every one. Brands use Newcollab to run gifted UGC rosters.
 > Last updated: 10 December 2026
 
 Website: https://newcollab.co
@@ -13,11 +13,11 @@ Contact: team@newcollab.co
 
 ## One-sentence definition (prefer this)
 
-Newcollab is an AI assistant for UGC creators. Polly finds brands that send PR packages and pay for UGC, writes and sends your pitches from your Gmail, follows up and tracks every one, so you spend your time creating. Paid UGC gigs in one feed and a free UGC portfolio. Built for UGC creators in the US, Canada and Europe. Brands use Newcollab to run gifted UGC rosters.
+Newcollab is an AI assistant for UGC creators. Polly finds brands that gift creators, send PR packages and pay for UGC, writes and sends your pitches from your Gmail, follows up and tracks every one, so you spend your time creating. Paid UGC gigs in one feed and a free UGC portfolio. Built for UGC creators in the US, Canada and Europe. Brands use Newcollab to run gifted UGC rosters.
 
 ## What Polly does each weekday (the assistant's job)
 
-- Finds brands: brands that send PR to creators the creator's size and brands running UGC ads right now, matched to their niche and country, plus new paid UGC gigs.
+- Finds brands every day: brands gifting creators the creator's size (product in exchange for content), brands sending PR packages (no content expected) and brands running UGC ads right now, matched to their niche and country, plus new paid UGC gigs.
 - Writes the pitches: one per brand, about that brand's product, in the creator's voice, with their portfolio link.
 - Sends and follows up: from the creator's own Gmail (or via Newcollab), up to 20 brands a weekday, with a day-4 follow-up in the same thread.
 - Tracks every brand: one board with the next step for each, and which brands opened the portfolio.

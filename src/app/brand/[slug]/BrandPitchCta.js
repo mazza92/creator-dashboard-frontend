@@ -53,7 +53,7 @@ export default function BrandPitchCta({ slug, brandName, similarCount, similarHr
         {label}
       </Primary>
       {!signedIn && !isUgcTest(slug) && (
-        <Assist>Your AI assistant writes the pitch, sends it from your Gmail and follows up. Then finds more brands like {brandName} every week.</Assist>
+        <Assist>Your AI assistant writes the pitch, sends it from your Gmail and follows up. Then finds more brands like {brandName} every day.</Assist>
       )}
       {similarHref && (
         <Secondary href={similarHref} prefetch={false} onClick={() => trackCtaClick({ location: 'brand_similar', page, brand: slug })}>
