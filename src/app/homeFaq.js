@@ -25,7 +25,7 @@ export const HOME_FAQ = [
   {
     question: 'Why do brands not reply to my pitches?',
     answer:
-      'Most pitches go to the wrong brands, say too little about what you would make, or never get a follow-up. On Newcollab, Polly picks brands that fit your niche, writes a short personal pitch with your portfolio link and follows up for you, so far fewer pitches go unanswered.',
+      'Brands answer on their own schedule, and nobody can make them reply. What you control is reaching enough of the right brands, with a pitch about their product and a follow-up. That part takes hours by hand. On Newcollab, Polly does it for you: she picks brands that fit your niche, writes a short personal pitch with your portfolio link, sends it and follows up.',
   },
   {
     question: 'How should I price my UGC?',
