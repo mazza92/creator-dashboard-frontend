@@ -52,20 +52,18 @@ export default function HomeClient({ brands = [], stats }) {
           <div className="copy">
             <Pill><span className="dot" /> The AI assistant for UGC creators</Pill>
             <h1><span>Find and pitch</span> <span>brands on</span> <span><em>autopilot.</em></span></h1>
-            <p className="kw">Gifted collabs, PR packages and paid UGC. Polly finds the brands, pitches them and follows up for you.</p>
-            <p>
-              Every day: brands gifting creators your size, brands sending PR and brands running UGC ads right now,
-              matched to your niche. Pitches and follow-ups go out from your Gmail every weekday, about 12 minutes
-              saved on each brand. No experience or followers needed.
+            <p className="kw">
+              Your creator assistant finds brands for <b>gifted collabs, PR packages and paid UGC</b> every day, then
+              pitches and follows up for you.
             </p>
             <div className="ctas">
               <Primary href={SIGNUP}>Start free <ArrowRight size={18} /></Primary>
               <Ghost href="/media-kit"><LayoutTemplate size={18} /> Build a free UGC portfolio</Ghost>
             </div>
-            <small>Free plan · No card needed · For creators in the US, Canada and Europe</small>
+            <small>Free plan · No card needed · No followers needed</small>
             <ListedInBadges campaign="home-hero" style={{ marginTop: 22 }} />
           </div>
-          <PollyAutopilotMotion />
+          <div className="motion"><PollyAutopilotMotion /></div>
         </Hero>
 
         {/* 2. Proof: real numbers */}
@@ -342,12 +340,22 @@ const Hero = styled.section`
   h1 { margin: 0; font-size: clamp(40px, 6.4vw, 68px); line-height: 1; letter-spacing: -0.035em; font-weight: 800; }
   h1 span { white-space: nowrap; }
   h1 em { font-style: normal; color: ${t.accent}; }
-  .kw { font-size: clamp(18px, 2.2vw, 21px); font-weight: 700; color: ${t.ink}; }
+  .kw { font-size: clamp(17px, 2vw, 20px); font-weight: 500; line-height: 1.5; color: ${t.muted}; }
+  .kw b { color: ${t.ink}; font-weight: 700; }
+  .motion { display: grid; min-width: 0; }
   p { margin: 0; color: ${t.muted}; font-size: 16.5px; line-height: 1.55; max-width: 540px; }
   p b { color: ${t.ink}; }
   .ctas { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 6px; }
   small { color: ${t.muted}; font-size: 13px; }
-  @media (max-width: 860px) { grid-template-columns: 1fr; gap: 40px; }
+  @media (max-width: 860px) {
+    grid-template-columns: 1fr; gap: 16px;
+    /* Phones: the product motion sits right under the one-line pitch, above the buttons. */
+    .copy { display: contents; }
+    .copy > * { order: 3; }
+    .copy > h1, .copy > span:first-child { order: 1; }
+    .copy > .kw { order: 2; }
+    .motion { order: 2; margin: 8px 0; }
+  }
   @media (max-width: 480px) { .ctas a { flex: 1 1 100%; justify-content: center; } }
 `;
 const Pill = styled.span`

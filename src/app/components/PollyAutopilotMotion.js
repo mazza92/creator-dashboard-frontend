@@ -216,7 +216,7 @@ export default function PollyAutopilotMotion() {
       </div>
 
       <div className="ribbon">
-        <span className="t">You create. <b>Polly finds, pitches and follows up, all tracked.</b></span>
+        <span className="t">You create. <b>Your assistant finds, pitches and follows up, all tracked.</b></span>
         <span className="counters">
           <span><i>{c.brands}</i>matched</span><span><i>{c.pitches}</i>pitches</span>
           <span><i>{c.followups}</i>follow-ups</span><span><Clock size={11} /><i>{c.hours}h</i>saved</span>
