@@ -14,7 +14,7 @@ import { creatorTokens as t } from '../theme/creatorTokens';
 export const PRO_PERKS = [
   ['📨', `Up to ${MAX_DAILY_PITCHES} brand pitches daily, matched to you and sent from your Gmail`],
   ['🔁', 'Follow-ups on day 4 and day 10, sent for you'],
-  ['💬', 'Replies answered: Polly drafts your answer, rates included'],
+  ['⏱️', 'Hours of outreach saved: about 12 minutes per brand, done for you'],
   ['🔥', 'Hot brands running UGC ads, added as they appear'],
   ['💸', 'Paid UGC gigs, gathered in one place'],
   ['☀️', 'A daily brief: what got done and what’s next'],
@@ -159,7 +159,7 @@ const SubscriptionSuccess = () => {
             </>
           )}
 
-          <p className="note">Brands usually reply in 2–4 weeks, so a quiet first week is normal.</p>
+          <p className="note">From here Polly runs your outreach every weekday. Your daily brief shows everything she did.</p>
         </div>
       </Card>
     </Page>

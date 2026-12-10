@@ -12,8 +12,8 @@ export const STEPS = [
   { emoji: '🔎', title: 'Fresh brands daily', text: 'New brands hiring UGC creators' },
   { emoji: '🗓️', title: 'Smart pipeline', text: 'Best brands, scheduled across your week' },
   { emoji: '✉️', title: 'Custom pitches, sent on auto', text: 'Written for each brand, in your voice' },
-  { emoji: '🔁', title: 'Follow-ups scheduled', text: "One nudge if they don't reply" },
-  { emoji: '📊', title: 'Daily report + UGC trends', text: 'Replies, hot hooks and new brands' },
+  { emoji: '🔁', title: 'Follow-ups scheduled', text: 'Day 4 and day 10, sent for you' },
+  { emoji: '📊', title: 'Daily report + UGC trends', text: 'What got done, hot hooks and new brands' },
 ];
 
 /** What the assistant button does for this creator, from /api/polly/autopilot/status. */
@@ -36,8 +36,8 @@ export function Md({ text }) {
 
 const PRO_PERKS = [
   ['✉️', 'Pitch every brand you like', 'Up to 20 pitches a day, each written for that brand'],
-  ['🔁', 'Follow-ups on autopilot', 'One polite nudge if they don\'t reply'],
-  ['📊', 'A daily report', 'Replies, trending hooks and fresh brands every morning'],
+  ['🔁', 'Follow-ups on autopilot', 'Day 4 and day 10, in the same thread, sent for you'],
+  ['📊', 'A daily report', 'What Polly did, trending hooks and fresh brands every morning'],
 ];
 
 /** Out of free pitches: one clear card, not a wall of chat text. */

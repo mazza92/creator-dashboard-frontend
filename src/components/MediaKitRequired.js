@@ -122,7 +122,7 @@ const MediaKitRequired = ({
           <StatsCallout>
             <StatIcon><FiFileText /></StatIcon>
             <StatText>
-              Creators with complete media kits get <strong>3x more brand replies</strong>
+              Every pitch links to your media kit: <strong>it's the first thing brands open</strong>
             </StatText>
           </StatsCallout>
 

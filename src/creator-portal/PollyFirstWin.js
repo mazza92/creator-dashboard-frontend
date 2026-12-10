@@ -48,7 +48,7 @@ export default function PollyFirstWin({ names, freeLeft = 0, isPro = false, onUp
             ))}
           </ul>
           <Upgrade type="button" onClick={onUpgrade}>Upgrade to Pro — $19/month <ArrowRight size={17} aria-hidden="true" /></Upgrade>
-          <Wait type="button" onClick={onWait}>I&apos;ll wait for replies on these {n} first</Wait>
+          <Wait type="button" onClick={onWait}>Not now, I&apos;ll pitch by hand</Wait>
         </Pro>
       )}
     </Wrap>

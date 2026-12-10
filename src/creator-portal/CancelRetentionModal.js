@@ -8,8 +8,8 @@ import { message } from 'antd';
 const REASONS = [
   {
     id: 'no_replies',
-    label: 'Brands have not replied',
-    hint: 'Pitches went out, no replies yet',
+    label: "I wasn't getting the results I wanted",
+    hint: 'Pitches went out, but it did not pay off yet',
   },
   {
     id: 'too_expensive',

@@ -212,7 +212,7 @@ export default function PortfolioCoach({
             {STEPS[step] === 'videos' ? (
               <>
                 <Q>Pick your 3 best videos</Q>
-                <Why>Brands decide in seconds. Portfolios with videos get <b>~25× more replies</b>.</Why>
+                <Why>Brands decide in seconds, and every pitch links here. <b>Your 3 best videos</b> are what they look at.</Why>
                 {!pasteMode ? (
                   <>
                     <VGrid>
