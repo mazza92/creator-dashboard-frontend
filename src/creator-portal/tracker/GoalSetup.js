@@ -153,7 +153,7 @@ export default function GoalSetup({
       {math && !tooLow ? (
         <MathLine aria-live="polite">
           <b>Your plan: pitch about {Math.max(1, Math.round(math.pitches / 4.3))} brands a week.</b> Usually about 1 in
-          {' '}{Math.max(1, Math.round(1 / ((math.reply_rate || 1) * (math.deal_rate || 1))))} pitches becomes a collab. Polly finds the brands for you.
+          {' '}{Math.max(1, Math.round(1 / ((math.reply_rate || 0.08) * (math.deal_rate || 0.3))))} pitches becomes a collab. Polly finds the brands for you.
         </MathLine>
       ) : null}
       <Note>Free products count at their store price. You can change your goal any time.</Note>

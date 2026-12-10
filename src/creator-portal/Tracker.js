@@ -98,7 +98,7 @@ export function goalPlan(m) {
     <>
       <b>Pitch about {perWeek} brand{perWeek === 1 ? '' : 's'} a week</b> to get there.
       <span className="src"> {m.rates_source === 'yours' ? 'From your results so far' : 'Usually'}, about 1 in
-      {' '}{oneIn((Number(m.reply_rate) || 1) * (Number(m.deal_rate) || 1))} pitches becomes a collab (about {money(m.avg_deal_cents)} each).</span>
+      {' '}{oneIn((Number(m.reply_rate) || 0.08) * (Number(m.deal_rate) || 0.3))} pitches becomes a collab (about {money(m.avg_deal_cents)} each).</span>
     </>
   );
 }
