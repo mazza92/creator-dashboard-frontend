@@ -51,7 +51,7 @@ const STARTER_LABELS = {
   paid_ugc: 'Show paid UGC I can apply to now',
   line_up: 'Pitch 3 gifted brands for me today',
   name_a_brand: 'Write a pitch for a brand I name',
-  more_replies: 'Make my kit get more replies',
+  more_replies: 'Make my kit stronger',
 };
 
 const STARTER_HINTS = {
@@ -104,12 +104,11 @@ const STARTERS = [
   { id: 'line_up', label: 'Pitch 3 gifted brands for me today', hint: STARTER_HINTS.line_up, action: 'suggest_brands', skip_discovery: true, deal: 'gifted' },
   { id: 'gifted_lists', label: 'Find brands to contact', hint: STARTER_HINTS.gifted_lists, action: 'suggest_brands', deal: 'gifted', skip_discovery: true },
   { id: 'name_a_brand', label: 'Write a pitch for a brand I name', hint: STARTER_HINTS.name_a_brand, action: 'ask_brand' },
-  { id: 'more_replies', label: 'Make my kit get more replies', hint: STARTER_HINTS.more_replies, action: 'coach_profile' },
+  { id: 'more_replies', label: 'Make my kit stronger', hint: STARTER_HINTS.more_replies, action: 'coach_profile' },
   { id: 'paid_ugc', label: 'Show paid UGC I can apply to now', hint: STARTER_HINTS.paid_ugc, action: 'suggest_gigs', skip_discovery: true },
 ];
 
 const DEEP_LINK_CHIPS = {
-  checkin_replied: { label: 'Got a reply?', action: 'task_act' },
   checkin_quiet: { label: 'Still quiet', action: 'task_act' },
   checkin_not_sent: { label: 'I never sent it', action: 'task_act' },
   // Email one-tap already logged the bounce and looked for a new inbox; Polly answers with what it found.
@@ -122,7 +121,7 @@ const DEEP_LINK_CHIPS = {
   help_reply: { label: 'Help me reply', action: 'chat' },
   // Renewal note: we can't read their inbox, so the creator tells Polly how outreach is going.
   a_brand_replied: { label: 'A brand replied to my pitch. Help me answer it', action: 'chat' },
-  tune_outreach: { label: 'No replies yet. What should we change to get more?', action: 'coach_profile' },
+  tune_outreach: { label: 'How can we make my pitches stronger?', action: 'coach_profile' },
   paid_reply: { label: 'Write my reply', action: 'paid_reply' },
   ad_usage: { label: 'Ask them to run it as an ad', action: 'ad_usage' },
   open_board: { label: 'Open my weekly report', action: 'board' },
@@ -493,6 +492,8 @@ export function visibleChips(msg) {
   return (msg?.task_chips || []).filter((c) => (
     !(msg.brands?.length && (c.action === 'pitch_batch' || isUnlockChip(c)))
     && !(msg.pitch && PITCH_CARD_HIDDEN_CHIPS.has(c.id))
+    // Older saved threads can still carry the retired "Got a reply?" check-in.
+    && c.id !== 'checkin_replied'
   ));
 }
 
@@ -2074,7 +2075,7 @@ export default function Polly({ docked = false } = {}) {
 
   const [sendingBatch, setSendingBatch] = useState(false);
 
-  // Live proof while Polly is open: a brand opening the creator's media kit (or a logged reply) pops up here.
+  // Live proof while Polly is open: a brand opening the creator's media kit pops up here.
   // In-app only, no email. Checks every 45s while the tab is visible.
   const [liveToast, setLiveToast] = useState(null);
   useEffect(() => {
@@ -2087,7 +2088,7 @@ export default function Polly({ docked = false } = {}) {
       try {
         const { data } = await apiClient.get('/api/polly/activity/live', { params: { since } });
         if (data?.now) since = data.now;
-        const ev = (data?.events || [])[0];
+        const ev = (data?.events || []).find((e) => e && e.type !== 'reply');
         if (ev && !stopped) {
           setLiveToast(ev);
           clearTimeout(hideTimer);
@@ -2674,8 +2675,7 @@ export default function Polly({ docked = false } = {}) {
     const brandId = Number(searchParams.get('brand_id')) || undefined;
     const taskId = Number(searchParams.get('task_id')) || undefined;
     let label = base.label;
-    if (chipId === 'checkin_replied' && brandName) label = `Got a reply from ${brandName}?`;
-    else if (chipId === 'checkin_result' && brandName) label = `My ${brandName} email bounced`;
+    if (chipId === 'checkin_result' && brandName) label = `My ${brandName} email bounced`;
     else if (chipId === 'draft_followup') label = brandName ? `Draft a follow-up to ${brandName}` : 'Draft a follow-up to the brand that viewed my kit';
     else if (chipId === 'send_draft' && brandName) label = `Send my ${brandName} pitch`;
     else if (chipId === 'paid_reply' && brandName) label = `Write my reply to ${brandName}`;
@@ -2975,8 +2975,8 @@ export default function Polly({ docked = false } = {}) {
       ) : null}
       {liveToast ? (
         <LiveToast role="status" aria-live="polite">
-          <span aria-hidden="true">{liveToast.type === 'reply' ? '🎉' : '👀'}</span>
-          <span><b>{liveToast.brand_name}</b> {liveToast.type === 'reply' ? 'replied to your pitch' : 'just opened your media kit'}</span>
+          <span aria-hidden="true">👀</span>
+          <span><b>{liveToast.brand_name}</b> just opened your media kit</span>
           <button type="button" aria-label="Dismiss" onClick={() => setLiveToast(null)}>×</button>
         </LiveToast>
       ) : null}

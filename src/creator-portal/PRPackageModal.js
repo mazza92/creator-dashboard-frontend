@@ -452,7 +452,7 @@ const PRPackageModal = ({
                     </EditCounterLine>
                     {!hasMinimumEdits && (
                       <EditNudge>
-                        Personalize to 3x your reply rate. Add one real detail about your routine or style.
+                        Make it yours. Add one real detail about your routine or style.
                       </EditNudge>
                     )}
                   </EditCounter>
@@ -467,7 +467,7 @@ const PRPackageModal = ({
                       <KitPromptIcon><FiStar /></KitPromptIcon>
                       <KitPromptText>
                         <KitPromptMain>Brands prioritize creators with portfolios</KitPromptMain>
-                        <KitPromptSub>Add yours to increase reply rates</KitPromptSub>
+                        <KitPromptSub>Add yours to make your pitch stronger</KitPromptSub>
                       </KitPromptText>
                     </KitPrompt>
                   )}
@@ -542,7 +542,7 @@ const PRPackageModal = ({
         <FrictionContent>
           <FrictionTitle>Send without personalizing?</FrictionTitle>
           <FrictionText>
-            Personalized pitches get <strong>5x higher reply rates</strong>. Adding just one personal detail makes a huge difference.
+            Personalized pitches <strong>stand out</strong>. Adding just one personal detail makes a huge difference.
           </FrictionText>
           <FrictionButtons>
             <FrictionSecondary onClick={() => setShowFrictionModal(false)}>

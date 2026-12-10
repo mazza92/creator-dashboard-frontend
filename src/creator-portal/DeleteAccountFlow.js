@@ -17,7 +17,7 @@ const TIPS = {
   too_many_emails: 'You can stop marketing emails with the unsubscribe link at the bottom of any of our emails and keep your account.',
   not_approved: 'Profiles are reviewed by hand. Adding a TikTok or Instagram with recent posts in Settings usually gets you approved.',
   no_brands_for_me: 'New brands join every week. Updating your niches in Settings changes who we match you with.',
-  no_replies: 'Your pitches, replies and brand history are deleted too, so you would start from zero if you come back.',
+  no_replies: 'Your pitches, follow-ups and brand history are deleted too, so you would start from zero if you come back.',
   too_expensive: 'Your free plan keeps working after Pro ends: you can keep your account and stay on Free.',
 };
 
@@ -82,7 +82,6 @@ export default function DeleteAccountFlow({ accountEmail, onClose, onNeedCancel 
 
   const loseItems = [
     loses.pitches_sent ? `${loses.pitches_sent} pitches sent and their follow-ups` : null,
-    loses.brand_replies ? `${loses.brand_replies} brand replies tracked` : null,
     loses.kit_views ? `${loses.kit_views} times brands opened your media kit` : null,
     loses.brands_tracked ? `${loses.brands_tracked} brands in your pipeline` : null,
   ].filter(Boolean);

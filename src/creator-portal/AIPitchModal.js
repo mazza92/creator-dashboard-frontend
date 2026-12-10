@@ -798,17 +798,9 @@ ${creatorName}`;
                 <SuccessTip>
                   <SuccessTipIcon><FiZap /></SuccessTipIcon>
                   <SuccessTipText>
-                    <strong>Follow-up reminder set.</strong> We'll remind you in 7 days if you haven't heard back. That's when reply rates are highest.
+                    <strong>Follow-up reminder set.</strong> We'll remind you in 7 days to send a follow-up.
                   </SuccessTipText>
                 </SuccessTip>
-                {brand.response_rate > 0 && (
-                  <SuccessTip>
-                    <SuccessTipIcon>📊</SuccessTipIcon>
-                    <SuccessTipText>
-                      <strong>{brandName} replies to {brand.response_rate}% of pitches.</strong> Creators who follow up on day 7 are 2x more likely to get a response.
-                    </SuccessTipText>
-                  </SuccessTip>
-                )}
               </SuccessTips>
 
               {/* Show kit nudge OR pool nudge based on activity */}
@@ -823,7 +815,7 @@ ${creatorName}`;
               ) : (
                 <SuccessKitNudge>
                   <SuccessKitText>
-                    <SuccessKitTitle>Build your media kit before they reply</SuccessKitTitle>
+                    <SuccessKitTitle>Build your media kit while they review</SuccessKitTitle>
                     <SuccessKitSub>Brands ask for it when they're interested. Be ready.</SuccessKitSub>
                   </SuccessKitText>
                   <SuccessKitBtn onClick={() => { handleClose(); navigate('/creator/dashboard/my-kit'); }}>
@@ -1192,7 +1184,7 @@ ${creatorName}`;
                   <MediaKitNudgeIcon>✨</MediaKitNudgeIcon>
                   <MediaKitNudgeText>
                     <MediaKitNudgeTitle>Add your media kit link</MediaKitNudgeTitle>
-                    <MediaKitNudgeSub>Brands check your best work before replying</MediaKitNudgeSub>
+                    <MediaKitNudgeSub>Brands check your best work before deciding</MediaKitNudgeSub>
                   </MediaKitNudgeText>
                   <MediaKitNudgeBtnPulse onClick={() => { onClose(); navigate('/creator/dashboard/my-kit'); }}>
                     Build kit

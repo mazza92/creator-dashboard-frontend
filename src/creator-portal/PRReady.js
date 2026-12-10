@@ -2091,7 +2091,7 @@ export default function PRReady() {
   const meterWarn = !isPro && primaryMeter && primaryMeter.remaining === 0;
   const openFixes = fixes.length;
   const projectedScore = data?.projected_score;
-  const scoreLabel = data?.score_label || 'Reply Chance';
+  const scoreLabel = data?.score_label && !/repl/i.test(data.score_label) ? data.score_label : 'Pitch readiness';
   const manager = data?.manager || {};
   const freeRunwayDone = !isPro && !!manager.free_runway_done;
   const nextMove = manager.next_move;
@@ -2155,7 +2155,7 @@ export default function PRReady() {
             <PathLine>{manager.path_line}</PathLine>
           ) : openFixes > 0 ? (
             <PathLine>
-              Your reply chance is {score}% today. Finish these priorities to become campaign-ready.
+              Your pitch readiness is {score}% today. Finish these priorities to become campaign-ready.
             </PathLine>
           ) : (
             <PathLine>{manager.path_line || "Here's your path to your first brand deal."}</PathLine>
@@ -2189,8 +2189,8 @@ export default function PRReady() {
               Meet your AI creator manager
             </ModalTitle>
             <HeroLead>
-              Scan your Instagram or TikTok once — we score your reply chance and coach the
-              gaps that block brand replies.
+              Scan your Instagram or TikTok once — we score your pitch readiness and coach the
+              gaps that hold your pitches back.
             </HeroLead>
             <Btn $variant="primary" onClick={openCoachModal}>
               Get my personal UGC coaching
@@ -2229,7 +2229,7 @@ export default function PRReady() {
                 </ScoreWrap>
                 <MetricGrid>
                   <Metric>
-                    Current reply chance
+                    Current pitch readiness
                     <b>{score}%</b>
                   </Metric>
                   <Metric>
@@ -2494,7 +2494,7 @@ export default function PRReady() {
                   : openFixes > 0
                     ? `Your manager found ${openFixes} change${
                         openFixes === 1 ? '' : 's'
-                      } that could make brands more likely to reply. Start with #1.`
+                      } that could make your pitches stronger. Start with #1.`
                     : 'No open gaps — you look campaign-ready. Keep pitching on For You.'}
               </p>
 
@@ -2691,7 +2691,7 @@ export default function PRReady() {
                       <h5>
                         #{freeFixes.length + i + 1} · {fix.title || fix.label}
                       </h5>
-                      <PeekLabel>Why this blocks replies:</PeekLabel>
+                      <PeekLabel>Why this holds you back:</PeekLabel>
                       <PeekBody>
                         {fix.why_blocks ||
                           fix.why ||
@@ -2785,7 +2785,7 @@ export default function PRReady() {
                 )}
               </CardHead>
               <p style={{ margin: 0, fontSize: 12, color: t.muted, minHeight: 40 }}>
-                Your shareable portfolio — the posts and proof brands ask for before they reply.
+                Your shareable portfolio — the posts and proof brands look for.
               </p>
               <Thumbs>
                 {previewPosts.map((p, i) => (
@@ -2828,8 +2828,8 @@ export default function PRReady() {
                 <ProBadge>{isPro ? 'Pro pack' : '1 sample'}</ProBadge>
               </CardHead>
               <p style={{ margin: '0 0 10px', fontSize: 12, color: t.muted, minHeight: 40 }}>
-                Weekly shoots your manager would assign so you stay pitchable while waiting on
-                replies.
+                Weekly shoots your manager would assign so you stay pitchable while your pitches
+                are out.
               </p>
               <ActionBtn
                 $variant="ghost"

@@ -235,7 +235,7 @@ export default function PollyProSetup({
             <Done>
               <div className="ok"><Check size={34} /></div>
               <h2>Autopilot is on.</h2>
-              <p>Your first pitches go out within the hour. I&apos;ll tell you here when a brand replies.</p>
+              <p>Your first pitches go out within the hour. I&apos;ll show you here what I sent and who opened your kit.</p>
             </Done>
           ) : (
             <StepView key={step}>
@@ -361,7 +361,7 @@ function VoiceStep({ form, set, tones, single }) {
   return (
     <>
       <Q single={single} k="1 → Your voice" title="How should your pitches sound?"
-        sub="Brands reply to people, not templates. Pick a tone or let me learn yours." />
+        sub="Brands notice people, not templates. Pick a tone or let me learn yours." />
       <Seg role="group" aria-label="Voice">
         <Opt type="button" aria-pressed={form.voice === 'preset'} onClick={() => set({ voice: 'preset' })}>
           <span className="l">A</span>

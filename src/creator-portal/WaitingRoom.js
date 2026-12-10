@@ -153,11 +153,11 @@ export default function WaitingRoom({ room: initial, trial = false, onUpgrade, o
         </section>
       ) : null}
       <section className="momentum">
-        <div className="hd"><b>Your pitches so far</b><span>Replies usually take 2–4 weeks</span></div>
+        <div className="hd"><b>Your pitches so far</b><span>Follow-ups go out on day 4 and day 10</span></div>
         <div className="stats">
           <div><b>{m.sent || 0}</b><span>sent</span></div>
           <div><b>{m.opened || 0}</b><span>opened your kit</span></div>
-          <div><b>{m.replied || 0}</b><span>{m.replied ? 'replied' : 'replied yet'}</span></div>
+          <div><b>{m.followups || 0}</b><span>follow-ups</span></div>
         </div>
         <FollowUp followup={fu} onFollowup={(f) => { trackWaitingRoom('followup', meta); if (onFollowup) onFollowup(f); }} disabled={disabled} />
       </section>

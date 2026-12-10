@@ -12,7 +12,7 @@ import { AgentBar, GoalPath } from './agent/AgentHome';
 import { openPolly } from './matches/PollyDock';
 import { Flame, KindIcon, KIND_LABEL, HOT_COLOR, LineIcon } from './tracker/TrackerIcons';
 import {
-  TRACKER_PATH, agendaDays, allCards, cardMatches, dayLabel, findCard, localIso, mondayOf, money, monthName, monthWeeks, parseIso, paywallGoal, weekGroups, weekTarget,
+  TRACKER_PATH, agendaDays, allCards, cardMatches, dayLabel, findCard, localIso, mondayOf, money, monthName, monthWeeks, parseIso, plainLabel, paywallGoal, weekGroups, weekTarget,
 } from './tracker/trackerModel';
 
 // Tracker (replaces Timeline): the monthly goal, every brand on one calendar, the dates that matter.
@@ -90,15 +90,15 @@ export function GoalHeader({ tracker, onEditGoal }) {
   );
 }
 
-// Plain words for aspiring creators: brands per week, "1 in N write back", collabs. No rates or funnels.
+// Plain words for aspiring creators: brands per week, "1 in N pitches becomes a collab". No rates or funnels.
 export function goalPlan(m) {
   const perWeek = Math.max(1, Math.round((m.pitches || 0) / 4.3));
   const oneIn = (r) => Math.max(1, Math.round(1 / (Number(r) || 1)));
   return (
     <>
       <b>Pitch about {perWeek} brand{perWeek === 1 ? '' : 's'} a week</b> to get there.
-      <span className="src"> {m.rates_source === 'yours' ? 'From your results so far' : 'Usually'}, 1 in {oneIn(m.reply_rate)} brands
-      writes back and 1 in {oneIn(m.deal_rate)} of those becomes a collab (about {money(m.avg_deal_cents)} each).</span>
+      <span className="src"> {m.rates_source === 'yours' ? 'From your results so far' : 'Usually'}, about 1 in
+      {' '}{oneIn((Number(m.reply_rate) || 1) * (Number(m.deal_rate) || 1))} pitches becomes a collab (about {money(m.avg_deal_cents)} each).</span>
     </>
   );
 }
@@ -109,7 +109,6 @@ function FunnelStrip({ funnel }) {
     <Funnel>
       <div className="s"><span className="v">{f.pitched || 0}{f.pitches_needed ? <small> / {f.pitches_needed}</small> : null}</span><span className="k">brands pitched</span></div>
       <div className="s opened"><span className="v"><LineIcon name="eye" size={16} /> {f.opened || 0}</span><span className="k">opened your kit</span></div>
-      <div className="s"><span className="v">{f.replied || 0}</span><span className="k">wrote back</span></div>
       <div className="s"><span className="v">{f.negotiating || 0}</span><span className="k">talking money{f.negotiating_cents ? <>, <b>{money(f.negotiating_cents)}</b></> : null}</span></div>
       <div className="s"><span className="v">{f.booked_or_paid || 0}</span><span className="k">collabs confirmed</span></div>
     </Funnel>
@@ -127,7 +126,7 @@ function KitOpens({ views }) {
         {views.slice(0, 3).map((v) => (
           <li key={v.brand_id}>
             <span className="t">{isHotBrand({ id: v.brand_id }, hotIds) ? <HotTag /> : null}<b>{v.brand_name}</b> opened your kit {v.when}{v.count > 1 ? ` · ${v.count}×` : ''}</span>
-            {v.replied ? <span className="ok">They wrote back</span> : v.followup_on ? (
+            {v.replied ? <span className="ok">In talks</span> : v.followup_on ? (
               // Opens usually land the day of the pitch: a follow-up then reads as pushy, so say when it opens.
               <span className="wait">Follow-up {v.followup_on}</span>
             ) : (
@@ -150,9 +149,9 @@ function EventChip({ ev, onOpen }) {
   return (
     <Ev type="button" $hot={hot || ev.kind === 'hot'} disabled={!clickable}
       onClick={() => clickable && onOpen({ brand_id: ev.brand_id })}
-      title={`${ev.brand_name}: ${ev.label}${hot && ev.kind !== 'hot' ? ' · Hot brand: found running ads in the last 30 days' : ''}`}>
+      title={`${ev.brand_name}: ${plainLabel(ev.label)}${hot && ev.kind !== 'hot' ? ' · Hot brand: found running ads in the last 30 days' : ''}`}>
       <KindIcon kind={hot && ev.kind === 'sched' ? 'hot' : ev.kind} small />
-      <span className="txt"><b>{ev.brand_name}</b><span>{ev.label}</span></span>
+      <span className="txt"><b>{ev.brand_name}</b><span>{plainLabel(ev.label)}</span></span>
     </Ev>
   );
 }
@@ -383,7 +382,7 @@ export default function Tracker() {
         <Title>Tracker</Title>
         <EmptyBox>
           <h2>{error ? 'Your Tracker didn’t load' : 'No Tracker yet'}</h2>
-          <p>Every brand you pitch, every reply and every deal lands here with its next step.</p>
+          <p>Every brand you pitch, every follow-up and every deal lands here with its next step.</p>
           <button type="button" onClick={reload}>Try again</button>
         </EmptyBox>
       </Shell>
@@ -445,7 +444,7 @@ export default function Tracker() {
           {!totalCards && filter === 'all' ? (
             <EmptyBox $inline>
               <h2>Polly lines up brands here</h2>
-              <p>Pitch brands from your matches and they show up here: pitched, wrote back, confirmed, then paid.</p>
+              <p>Pitch brands from your matches and they show up here: pitched, in talks, confirmed, then paid.</p>
               <button type="button" onClick={() => navigate('/creator/dashboard/matches')}>See my brand matches</button>
             </EmptyBox>
           ) : (

@@ -129,7 +129,7 @@ export default function ActivityBell({ enabled = true, onPulse, onGigs, onOpen }
               <Empty>
                 <div className="i"><Bell /></div>
                 <b>You're all caught up</b>
-                <span>Replies, kit opens and the pitches Polly sends for you show up here.</span>
+                <span>Kit opens and the pitches Polly sends for you show up here.</span>
               </Empty>
             ) : (
               <>

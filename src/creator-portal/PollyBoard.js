@@ -140,7 +140,6 @@ export default function MondayBoard({ board: initial, live, busy, onChip }) {
       <Foot>
         This week so far: {plural(stats.pitched || 0, 'pitch', 'pitches')} sent ·{' '}
         {plural(stats.followups || 0, 'follow-up')} · {plural(stats.kit_views || 0, 'portfolio open')}
-        {stats.replies ? <> · {plural(stats.replies, 'reply', 'replies')}</> : null}
       </Foot>
     </Card>
   );

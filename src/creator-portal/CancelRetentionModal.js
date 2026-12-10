@@ -41,7 +41,6 @@ const STATS = [
   ['pitches_sent_30d', 'pitches sent'],
   ['followups_30d', 'follow-ups'],
   ['kit_opens_30d', 'kit opens'],
-  ['replies_30d', 'replies'],
 ];
 
 const CancelRetentionModal = ({ isOpen, onClose, onChanged, endsAt }) => {

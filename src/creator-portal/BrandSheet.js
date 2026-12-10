@@ -71,7 +71,6 @@ export default function BrandSheet({ brand, hot = false, saved = false, isPro = 
   const site = d.website || brand.website;
   const regions = (d.requirements?.regions || brand.regions || []).filter(Boolean);
   const minF = Number(d.requirements?.minFollowers ?? brand.minFollowers) || 0;
-  const replyDays = d.stats?.avgResponseTime || brand.avgResponseTime;
   const masked = d.gated?.maskedEmail;
   const hasContact = brand.hasEmail || d.gated?.hasEmailContact;
   const cat = brand.category || d.category || '';
@@ -80,7 +79,6 @@ export default function BrandSheet({ brand, hot = false, saved = false, isPro = 
   const facts = [
     { v: minF > 0 ? `${fmtFollowers(minF)}+` : 'Any size', k: 'min following' },
     regions.length ? { v: regions.slice(0, 3).join(', '), k: 'creators in' } : null,
-    replyDays ? { v: `~${replyDays} days`, k: 'avg reply' } : null,
   ].filter(Boolean);
 
   const sheet = (

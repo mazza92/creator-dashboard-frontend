@@ -51,7 +51,7 @@ export default function PollyWelcome({ facts, firstName, avatar, onDone, trialDa
           <h2 id="polly-welcome-title">{firstName ? `Hi ${firstName}, I'm Polly` : "Hi, I'm Polly"} 👋</h2>
           <p>
             I handle your brand outreach: I find brands that gift and pay creators like you, write the pitches
-            and follow up. You just answer the brands who reply.
+            and follow up. You just handle the conversations.
             {facts?.followers ? <> I see <b>{fmt(facts.followers)} followers</b> on your profile.</> : null}
           </p>
         </div>
