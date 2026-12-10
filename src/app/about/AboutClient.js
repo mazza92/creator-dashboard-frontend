@@ -850,19 +850,19 @@ export default function AboutClient() {
                 </NumberContext>
               </NumberCard>
               <NumberCard>
-                <NumberVal>2,000+</NumberVal>
-                <NumberLabel>Brand PR contacts</NumberLabel>
+                <NumberVal>3,200+</NumberVal>
+                <NumberLabel>Brands that work with creators</NumberLabel>
                 <NumberContext>
-                  Verified brand contacts, direct PR emails, and reply rates. Updated
+                  Verified contacts, matched to your niche, with new brands running UGC ads added
                   weekly.
                 </NumberContext>
               </NumberCard>
               <NumberCard>
-                <NumberVal $color={colors.green}>52%</NumberVal>
-                <NumberLabel>Top brand reply rate</NumberLabel>
+                <NumberVal $color={colors.green}>~4h</NumberVal>
+                <NumberLabel>Saved for every 20 brands</NumberLabel>
                 <NumberContext>
-                  The highest reply rate on the platform — brands that respond fastest to
-                  creator pitches.
+                  Finding the contact, writing the pitch, sending it and following up: about 12
+                  minutes per brand, done for you.
                 </NumberContext>
               </NumberCard>
             </NumbersGrid>
@@ -953,7 +953,7 @@ export default function AboutClient() {
                   <RoadmapLabel $status="done">Shipped</RoadmapLabel>
                   <RoadmapTitle>Brand directory — 3,000+ PR contacts</RoadmapTitle>
                   <RoadmapDesc>
-                    Verified brand emails, reply rates, niche filters. Updated weekly.
+                    Verified brand emails, brands running UGC ads, niche filters. Updated weekly.
                   </RoadmapDesc>
                 </RoadmapContent>
               </RoadmapItem>
@@ -1054,7 +1054,7 @@ export default function AboutClient() {
                 <ul>
                   <li>Verified PR-friendly brands</li>
                   <li>Brands actively seeking small creators</li>
-                  <li>Contact info and reply rate data</li>
+                  <li>Verified contact for each brand</li>
                 </ul>
               </ForCard>
               <ForCard className="yes" style={{ cursor: 'pointer' }} onClick={() => window.location.href = '/blog/pr-emails-for-brands-2026'}>
@@ -1062,7 +1062,7 @@ export default function AboutClient() {
                 <h3>PR Emails for Brands</h3>
                 <ul>
                   <li>Copy-paste pitch emails with your kit attached</li>
-                  <li>Follow-up sequence that gets replies</li>
+                  <li>A polite follow-up for day 4</li>
                   <li>How to reach out without a cold DM</li>
                 </ul>
               </ForCard>

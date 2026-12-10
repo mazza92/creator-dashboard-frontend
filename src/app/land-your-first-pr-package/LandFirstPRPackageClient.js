@@ -12,19 +12,19 @@ const INTENT_VARIANTS = {
   default: {
     headlinePart1: "Land your first",
     headlineAccent: "PR package.",
-    subheadline: "Even at 500 followers. Newcollab's AI manager finds brands that reply to creators like you, writes your pitch, and coaches you until brands say yes.",
+    subheadline: "Even at 500 followers. Newcollab finds brands that gift creators your size, writes each pitch and follows up for you.",
     ctaText: "Get my first PR match",
   },
   pr_small_creator: {
     headlinePart1: "Land PR as a",
     headlineAccent: "small creator.",
-    subheadline: "Most brands ignore you. But 23% of them gift creators under 5K. Your AI manager shows you which ones—and writes the pitch that gets replies.",
+    subheadline: "Most brands ignore you. But 23% of them gift creators under 5K. Newcollab finds them for you, writes each pitch and follows up.",
     ctaText: "Find brands that gift small creators",
   },
   pr_no_following: {
     headlinePart1: "No big following?",
     headlineAccent: "No problem.",
-    subheadline: "Brands don't only care about follower count. Newcollab matches you with brands that reply to creators your size and writes the pitch for you.",
+    subheadline: "Brands don't only care about follower count. Newcollab matches you with brands that work with creators your size and writes the pitch for you.",
     ctaText: "See my brand matches",
   },
   free_products: {
@@ -1019,11 +1019,11 @@ function LandFirstPRPackageClient() {
     },
     {
       q: "How is this different from just DMing brands?",
-      a: "DMs are one of 30 things that go into landing a deal. We show you which brands actually reply to creators your size with real reply-rate data, write personalized pitches for you, and coach the follow-up sequence that gets 67% of replies. Guessing is the slowest path. Newcollab is the fastest."
+      a: "DMs are one of 30 things that go into landing a deal. Newcollab finds brands that work with creators your size, writes a personal pitch for each one, sends it and follows up. You skip hours of research and writing every week."
     },
     {
       q: "What if brands don't reply?",
-      a: "About 5-15% of first pitches get replies. Most creators land their first PR box between pitch 5 and 8. Your manager sends daily coaching, plans your follow-ups, and shows you exactly what's blocking replies. The creators who quit at pitch 3 are the ones who never see it."
+      a: "Brands answer on their own schedule, and no tool can make them reply. What Newcollab does is the part you control: the right brands, a pitch about their product, and a follow-up, every week, so you keep showing up without spending your evenings on outreach."
     },
     {
       q: "Can I cancel Pro anytime?",
@@ -1102,7 +1102,7 @@ function LandFirstPRPackageClient() {
             <ProbCard>
               <ProbEmoji>🎯</ProbEmoji>
               <ProbH3>Wrong brands</ProbH3>
-              <ProbP>Most brands don&apos;t gift creators your size. You&apos;re spending unlocks on the ones who never reply, not the ones who do.</ProbP>
+              <ProbP>Most brands don&apos;t gift creators your size. Finding the ones that do takes hours of research.</ProbP>
             </ProbCard>
             <ProbCard>
               <ProbEmoji>✍️</ProbEmoji>
@@ -1111,8 +1111,8 @@ function LandFirstPRPackageClient() {
             </ProbCard>
             <ProbCard>
               <ProbEmoji>📉</ProbEmoji>
-              <ProbH3>Quit at pitch 3</ProbH3>
-              <ProbP>67% of brand replies come after a follow-up. Most creators send once and give up right before it works.</ProbP>
+              <ProbH3>No time to keep going</ProbH3>
+              <ProbP>Pitching brands every week, with follow-ups, is a part-time job. Most creators stop after a few.</ProbP>
             </ProbCard>
           </ProblemGrid>
         </Wrap>
@@ -1138,7 +1138,7 @@ function LandFirstPRPackageClient() {
             <HowStep>
               <StepNum>3</StepNum>
               <StepH3>We match you to brands</StepH3>
-              <StepP>8 brands ranked by fit and how often they reply to creators like you.</StepP>
+              <StepP>Brands ranked by fit with your niche and size, including brands running UGC ads right now.</StepP>
             </HowStep>
             <HowStep>
               <StepNum>4</StepNum>
@@ -1176,7 +1176,7 @@ function LandFirstPRPackageClient() {
                 </StoryInfo>
               </StoryHead>
               <StoryQuote>The manager told me exactly why brands were skipping me. Fixed my bio, added one Reel, next 3 pitches got replies. Poppi + Olipop shipped the same week.</StoryQuote>
-              <StoryResult><span>📦</span>4 brand replies in month 1</StoryResult>
+              <StoryResult><span>📦</span>Poppi + Olipop shipped</StoryResult>
             </StoryCard>
             <StoryCard>
               <StoryHead>
@@ -1212,13 +1212,13 @@ function LandFirstPRPackageClient() {
             </Feat>
             <Feat>
               <FeatEmoji>📊</FeatEmoji>
-              <FeatH3>Real reply rate data</FeatH3>
-              <FeatP>Fit scores and reply rates based on actual sent pitches, not category averages. Know what will convert before you spend an unlock.</FeatP>
+              <FeatH3>Brands that fit you</FeatH3>
+              <FeatP>Fit scores from your niche and size, plus brands running UGC ads right now. No hours of research.</FeatP>
             </Feat>
             <Feat>
               <FeatEmoji>📬</FeatEmoji>
               <FeatH3>Follow-up coaching</FeatH3>
-              <FeatP>67% of replies come after a follow-up. We draft yours, remind you when to send, and track opens.</FeatP>
+              <FeatP>A polite day-4 follow-up in the same thread, written and sent for you, with portfolio opens tracked.</FeatP>
             </Feat>
             <Feat>
               <FeatEmoji>📋</FeatEmoji>
@@ -1228,7 +1228,7 @@ function LandFirstPRPackageClient() {
             <Feat>
               <FeatEmoji>📈</FeatEmoji>
               <FeatH3>Hireability score</FeatH3>
-              <FeatP>Your manager audits your profile and shows exactly what&apos;s stopping brands from replying. Fix it and watch the score climb.</FeatP>
+              <FeatP>Your profile, audited in 30 seconds: what brands see first, and the quick wins to show your best work.</FeatP>
             </Feat>
           </FeatGrid>
         </Wrap>
@@ -1274,9 +1274,9 @@ function LandFirstPRPackageClient() {
               <PriceNum>$0<small> /month</small></PriceNum>
               <PriceDesc>Everything you need to land your first PR box.</PriceDesc>
               <PriceList>
-                <PriceItem><Check>✓</Check><span><b>3 brand unlocks per month</b> — real contacts, real reply data</span></PriceItem>
+                <PriceItem><Check>✓</Check><span><b>3 free pitches per month</b> to verified brand contacts</span></PriceItem>
                 <PriceItem><Check>✓</Check><span>AI-drafted pitches</span></PriceItem>
-                <PriceItem><Check>✓</Check><span>Fit scores and reply rates for every brand</span></PriceItem>
+                <PriceItem><Check>✓</Check><span>Fit scores for every brand</span></PriceItem>
                 <PriceItem><Check>✓</Check><span>Portfolio + media kit auto-built</span></PriceItem>
                 <PriceItem><Check>✓</Check><span>Hireability score audit</span></PriceItem>
               </PriceList>
@@ -1286,7 +1286,7 @@ function LandFirstPRPackageClient() {
               <ProBadge>MOST POPULAR</ProBadge>
               <PriceTier>PRO</PriceTier>
               <PriceNum>$19<small> /month</small></PriceNum>
-              <PriceDesc>Polly runs your week and turns a yes into a paid usage deal. Cancel anytime.</PriceDesc>
+              <PriceDesc>Polly runs your outreach every weekday: brands found, pitched and followed up. Cancel anytime.</PriceDesc>
               <PriceList>
                 <PriceItem><Check>✓</Check><span><b>Up to 20 brands pitched for you every weekday</b>, from your Gmail, with follow-ups and the paid usage ask when a brand replies</span></PriceItem>
                 <PriceItem><Check>✓</Check><span>Unlimited roster applications</span></PriceItem>

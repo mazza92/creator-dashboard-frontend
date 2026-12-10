@@ -106,7 +106,7 @@ export default function HomeClient({ brands = [], stats }) {
                 </li>
                 <li>
                   <span className="n">3</span>
-                  <div><b>Day 4: follow-ups</b><p>No more pitches dying in silence. Your pipeline shows who replied and who said yes.</p></div>
+                  <div><b>Day 4: follow-ups</b><p>One polite nudge in the same thread, sent for you. Your pipeline shows every brand you pitched and what&apos;s next.</p></div>
                 </li>
                 <li>
                   <span className="n">4</span>

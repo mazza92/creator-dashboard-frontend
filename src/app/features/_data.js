@@ -113,7 +113,7 @@ export const FEATURES = [
       ['Can I copy a hook word for word?', 'Use the pattern, not the exact words. Brands want your voice and your experience; the pattern tells you what structure works.'],
       ['Is UGC Pulse free?', 'Today’s top hook per niche is shown free on this page. The full daily feed, the weekly view and saving hooks for Polly are on Pro ($19 a month).'],
       ['Which niches are covered?', 'The niches with the most UGC ads, including skincare, makeup, fitness, food, home, pets, fashion and apps. Niches with too few ads that day are skipped.'],
-      ['How does this help me get brand deals?', 'A sample video that uses a hook brands already pay for, and a pitch that names that angle, gets more replies than a generic “I’d love to work with you”.'],
+      ['How does this help me get brand deals?', 'A sample video that uses a hook brands already pay for, and a pitch that names that angle, stands out far more than a generic “I’d love to work with you”.'],
     ],
     related: [
       ['/blog/how-to-make-ugc-videos-brands-pay-for-2026', 'How to make UGC videos brands pay for'],
@@ -209,7 +209,7 @@ export const FEATURES = [
       {
         h2: 'Why most creator pitch emails get ignored',
         body: [
-          'Brand inboxes are full of “I love your brand, I’d love to collaborate” emails with a media kit attached. They get skipped because they ask the brand to do the work of imagining the content. Pitches that get replies name one product, propose one specific video, and show one sample of that kind of video.',
+          'Brand inboxes are full of “I love your brand, I’d love to collaborate” emails with a media kit attached. They get skipped because they ask the brand to do the work of imagining the content. Pitches that stand out name one product, propose one specific video, and show one sample of that kind of video.',
           'Writing that well takes 15 to 20 minutes per brand, which is why most creators stop after a handful. Twenty a day by hand would be a full-time job. Polly does the research, writes each pitch and sends it, so you can reach up to 20 brands every weekday without it becoming a second job.',
         ],
       },
