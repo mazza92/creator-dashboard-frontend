@@ -43,9 +43,14 @@ afterEach(() => { playSpy.mockRestore(); pauseSpy.mockRestore(); window.history.
 
 const A = () => screen.getByTestId('intro-video-a');
 const B = () => screen.getByTestId('intro-video-b');
-const current = () => screen.getAllByTestId('intro-panel').findIndex((p) => p.getAttribute('aria-current') === 'true');
+const current = () => screen.getAllByRole('button', { name: /^Play part/ }).findIndex((b) => b.getAttribute('aria-current') === 'true');
 const playingNow = () => Array.from(audible);
 const bars = () => screen.getAllByRole('progressbar').map((b) => Number(b.getAttribute('aria-valuenow')));
+const tapAt = (x) => {
+  const tap = screen.getByTestId('intro-tap');
+  tap.getBoundingClientRect = () => ({ left: 0, top: 0, width: 300, height: 533, right: 300, bottom: 533 });
+  fireEvent.click(tap, { clientX: x, clientY: 200 });
+};
 
 test('introTakes sorts by take number and drops takes without video', () => {
   expect(introTakes(intro).map((t) => t.n)).toEqual([1, 2, 3]);
@@ -85,22 +90,22 @@ test('wantsIntro reads ?intro and #intro', () => {
   expect(wantsIntro(null)).toBe(false);
 });
 
-test('one frame, one play button: the takes play back to back in their panels, never two with sound', () => {
+test('plays the takes back to back in one frame, next take preloaded, never two with sound', () => {
   render(<IntroReel intro={intro} />);
-  expect(screen.getAllByRole('button', { name: 'Play intro' })).toHaveLength(1);
-  expect(screen.getAllByTestId('intro-panel')).toHaveLength(3);
-  expect(screen.queryByRole('button', { name: /^Play part/ })).toBeNull(); // no chapter buttons
   fireEvent.click(screen.getByRole('button', { name: 'Play intro' }));
   expect(A().getAttribute('src')).toBe('https://s/take1.mp4');
   expect(B().getAttribute('src')).toBe('https://s/take2.mp4'); // preloaded
   expect(B().preload).toBe('auto');
   expect(current()).toBe(0);
   expect(playingNow()).toEqual([A()]);
+  expect(screen.getByTestId('intro-where')).toHaveTextContent('1/3 · Meet me');
 
   fireEvent.ended(A());
   expect(current()).toBe(1);
   expect(playingNow()).toEqual([B()]);
   expect(A().getAttribute('src')).toBe('https://s/take3.mp4'); // the finished buffer preloads take 3
+  expect(screen.getByTestId('intro-where')).toHaveTextContent('2/3 · Product example');
+  expect(bars()).toEqual([100, 0, 0]);
 
   fireEvent.ended(B());
   expect(current()).toBe(2);
@@ -112,36 +117,54 @@ test('one frame, one play button: the takes play back to back in their panels, n
   expect(screen.getByRole('button', { name: 'Play intro' })).toBeInTheDocument();
 });
 
-test('one progress bar runs across the whole intro', () => {
+test('one progress bar per take fills as the take plays', () => {
   render(<IntroReel intro={intro} />);
   fireEvent.click(screen.getByRole('button', { name: 'Play intro' }));
   fireEvent.ended(A());
   Object.defineProperty(B(), 'currentTime', { value: 5, configurable: true });
   fireEvent.timeUpdate(B());
-  expect(bars()).toEqual([Math.round(((8000 + 5000) / 30000) * 100)]);
+  expect(bars()).toEqual([100, 50, 0]);
 });
 
-test('each panel has its small section label; captions show only in the active panel, in chunks', () => {
+test('captions show the transcript in chunks that advance over the take, else the section label', () => {
   render(<IntroReel intro={intro} />);
-  ['Meet me', 'Product example', 'Let’s create together'].forEach((l) => expect(screen.getByText(l)).toBeInTheDocument());
-  expect(screen.queryByTestId('intro-subtitle')).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Play intro' }));
   expect(screen.getByTestId('intro-subtitle')).toHaveTextContent("Hey, I'm Emilie, a beauty creator");
   Object.defineProperty(A(), 'currentTime', { value: 7, configurable: true });
   fireEvent.timeUpdate(A());
   expect(screen.getByTestId('intro-subtitle')).toHaveTextContent('film skincare every week.');
   fireEvent.ended(A());
-  expect(screen.queryByTestId('intro-subtitle')).toBeNull(); // take 2 has no transcript: its label pill is enough
+  expect(screen.getByTestId('intro-subtitle')).toHaveTextContent('Product example');
 });
 
-test('tap anywhere pauses and resumes', () => {
+test('chapter buttons jump to a take', () => {
+  render(<IntroReel intro={intro} />);
+  expect(screen.getAllByRole('button', { name: /^Play part/ }).map((b) => b.textContent)).toEqual(['Meet me', 'Product example', 'Let’s create']);
+  fireEvent.click(screen.getByRole('button', { name: /Play part 3/ }));
+  expect(current()).toBe(2);
+  expect(A().getAttribute('src')).toBe('https://s/take3.mp4');
+  expect(playingNow()).toEqual([A()]);
+
+  fireEvent.click(screen.getByRole('button', { name: /Play part 2/ }));
+  expect(current()).toBe(1);
+  expect(playingNow()).toEqual([B()]);
+});
+
+test('tap: middle pauses and resumes, right third next take, left third previous take', () => {
   render(<IntroReel intro={intro} />);
   fireEvent.click(screen.getByRole('button', { name: 'Play intro' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Pause intro' }));
+  tapAt(150);
   expect(playingNow()).toEqual([]);
-  fireEvent.click(screen.getByRole('button', { name: 'Resume intro' }));
+  expect(screen.getByRole('button', { name: 'Resume intro' })).toBeInTheDocument();
+  tapAt(150);
   expect(playingNow()).toEqual([A()]);
+
+  tapAt(280);
+  expect(current()).toBe(1);
+  expect(playingNow()).toEqual([B()]);
+  tapAt(20);
   expect(current()).toBe(0);
+  expect(playingNow()).toEqual([A()]);
 });
 
 test('sound toggle mutes and unmutes the playing take', () => {
@@ -186,11 +209,11 @@ test('renders nothing without takes', () => {
   expect(screen.queryByTestId('intro-reel')).toBeNull();
 });
 
-test('the intro is the first Example videos tile: intro badge, composed poster, plays in the tile', () => {
+test('the intro is the first Example videos tile: intro badge, Meet me poster, plays in the tile', () => {
   render(<IntroWorkTile intro={intro} />);
   const tile = screen.getByTestId('kit-video-tile');
   expect(within(tile).getByText('▶ 30s intro')).toBeInTheDocument();
-  expect(tile.querySelector('img').getAttribute('src')).toBe('https://s/thumb.jpg'); // eslint-disable-line testing-library/no-node-access
+  expect(tile.querySelector('img').getAttribute('src')).toBe('https://s/take1.jpg'); // eslint-disable-line testing-library/no-node-access
   fireEvent.click(screen.getByRole('button', { name: 'Play my 30-second intro' }));
   expect(within(tile).getByTestId('intro-reel')).toBeInTheDocument();
   expect(playingNow()).toEqual([within(tile).getByTestId('intro-video-a')]);
