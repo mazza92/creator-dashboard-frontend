@@ -24,6 +24,7 @@ import {
 import api, { getProxiedMediaUrl } from '../config/api';
 import { categoryLabel, normalizeCategory } from '../constants/brandCategories';
 import { countryLabel } from '../utils/countries';
+import IntroReel, { hasIntro } from '../components/intro/IntroReel';
 
 const { Text } = Typography;
 
@@ -410,6 +411,9 @@ export default function CreatorApprovalQueue({ getApiConfig, onSnapshot }) {
                       {formatNumber(c.review_followers)} · {c.display_platform || '—'}
                     </RowSub>
                   </RowMeta>
+                  {hasIntro(c.intro) && c.intro.thumb_url ? (
+                    <RowIntro src={c.intro.thumb_url} alt="Has intro" title="Has a 30-second intro" />
+                  ) : null}
                   <RowIndex>{i + 1}</RowIndex>
                 </QueueRow>
               );
@@ -456,6 +460,15 @@ export default function CreatorApprovalQueue({ getApiConfig, onSnapshot }) {
                     return <Tag key={f} color={color}>{copy.label}</Tag>;
                   })}
                 </FlagRow>
+              )}
+
+              <SectionLabel>30-second intro</SectionLabel>
+              {hasIntro(selected.intro) ? (
+                <IntroWrap>
+                  <IntroReel key={selected.creator_id} intro={selected.intro} compact />
+                </IntroWrap>
+              ) : (
+                <Muted>{selected.has_intro ? 'Intro saved, video not available.' : 'No intro yet.'}</Muted>
               )}
 
               {selected.bio ? (
@@ -663,6 +676,19 @@ const RowSub = styled.div`
   font-size: 12px;
   color: #6b7280;
   text-transform: capitalize;
+`;
+
+const RowIntro = styled.img`
+  width: 22px;
+  height: 39px;
+  object-fit: cover;
+  border-radius: 4px;
+  flex-shrink: 0;
+  background: #111827;
+`;
+
+const IntroWrap = styled.div`
+  margin: 4px 0 16px;
 `;
 
 const RowIndex = styled.div`

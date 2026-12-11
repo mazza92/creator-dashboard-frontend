@@ -8,10 +8,11 @@ import { CONTENT_FORMATS, formatIdsFromServices, servicesFromFormatIds } from '.
 import { ratesFromDraft, suggestRates } from './pricingOffers';
 import { COVER_GRID, COVER_LINEN, COVER_SAMPLES, coverStyle, getFont, getLook, useKitFonts } from './themes';
 import { STRENGTH_STEPS, strengthLabel } from './portfolioStrength';
+import IntroRecorder from '../creator-portal/intro/IntroRecorder';
 
 /**
- * Portfolio coach (Dec 2026): four one-question screens on top of the full builder, for creators who never
- * customise it. Look → 3 best videos → what you offer → done (strength + link). Every step saves through the
+ * Portfolio coach (Dec 2026): one-question screens on top of the full builder, for creators who never
+ * customise it. Look → 3 best videos → what you offer → 30-second intro → done (strength + link). Every step saves through the
  * builder's own save, can be skipped, and "Customize everything" opens the full builder.
  */
 
@@ -21,7 +22,8 @@ const PRESETS = [
   { id: 'fresh', name: 'Fresh', look: 'sage', font: 'fraunces', cover: (COVER_SAMPLES.find((c) => c.id === 'botanical') || COVER_SAMPLES[0]).url },
 ];
 const OFFER_FORMATS = ['ugc-videos', 'unboxings', 'product-stills', 'reviews', 'tutorials', 'grwm', 'vlog', 'ootd', 'voiceovers', 'haul'];
-const STEPS = ['look', 'videos', 'offer', 'done'];
+const STEPS = ['look', 'videos', 'offer', 'intro', 'done'];
+const LAST = STEPS.length - 1;
 
 function fmt(n) {
   const v = Number(n) || 0;
@@ -36,7 +38,7 @@ function exampleUrls(draft) {
 }
 
 export default function PortfolioCoach({
-  initial, extras = {}, onSave, onClose, onCustomize, scoreDraft, kitUrl = '',
+  initial, extras = {}, onSave, onClose, onCustomize, scoreDraft, kitUrl = '', hasIntro = false, onIntroSaved,
 }) {
   useKitFonts(initial.font);
   const videos = useMemo(() => (Array.isArray(extras.tiktokVideos) ? extras.tiktokVideos : [])
@@ -66,6 +68,7 @@ export default function PortfolioCoach({
   const [q, setQ] = useState('');
   const [hits, setHits] = useState([]);
   const [copied, setCopied] = useState(false);
+  const [recording, setRecording] = useState(false);
 
   useEffect(() => {
     const prev = document.body.style.overflow;
@@ -130,7 +133,7 @@ export default function PortfolioCoach({
     const name = STEPS[step];
     const merged = skip ? draft : { ...draft, ...patchFor(name) };
     setDraft(merged);
-    if (!skip) {
+    if (!skip && name !== 'intro') {
       setSaving(true);
       try { await onSave(merged); } catch { /* the builder shows its own error */ }
       setSaving(false);
@@ -164,10 +167,10 @@ export default function PortfolioCoach({
       <Wrap>
         <Panel>
           <Top>
-            <Bar>{[0, 1, 2, 3].map((i) => <i key={i} data-on={i <= step ? '1' : undefined} />)}</Bar>
+            <Bar>{STEPS.map((id, i) => <i key={id} data-on={i <= step ? '1' : undefined} />)}</Bar>
             <StepRow>
-              <span>{step < 3 ? `Step ${step + 1} of 3` : 'All set'}</span>
-              {step < 3 ? (
+              <span>{step < LAST ? `Step ${step + 1} of ${LAST}` : 'All set'}</span>
+              {step < LAST ? (
                 <button type="button" onClick={() => next(true)}>Skip</button>
               ) : (
                 <button type="button" onClick={() => onClose(true)} aria-label="Close">Close</button>
@@ -298,6 +301,21 @@ export default function PortfolioCoach({
               </>
             ) : null}
 
+            {STEPS[step] === 'intro' ? (
+              <>
+                <Q>{hasIntro ? 'Your 30-second intro' : 'Record your 30-second intro'}</Q>
+                <Why>
+                  Brands watch it first, at the top of your portfolio. <b>Three short takes</b>, we write what to say.
+                </Why>
+                <IntroSteps>
+                  <li><b>1</b><span><strong>Say hi</strong>Face to camera, 10 seconds.</span></li>
+                  <li><b>2</b><span><strong>Show a product</strong>Hold one you own close to the camera.</span></li>
+                  <li><b>3</b><span><strong>Your offer</strong>What brands can book you for.</span></li>
+                </IntroSteps>
+                {hasIntro ? <Tip>✓ Your intro is live. Record it again any time to replace it.</Tip> : null}
+              </>
+            ) : null}
+
             {STEPS[step] === 'done' ? (
               <>
                 <Q>Your portfolio is live 🎉</Q>
@@ -338,8 +356,14 @@ export default function PortfolioCoach({
                 ) : null}
               </>
             ) : null}
-            {step === 2 ? <Primary type="button" disabled={saving} onClick={() => next()}>{saving ? 'Saving…' : 'Next'}</Primary> : null}
-            {step === 3 ? (
+            {STEPS[step] === 'offer' ? <Primary type="button" disabled={saving} onClick={() => next()}>{saving ? 'Saving…' : 'Next'}</Primary> : null}
+            {STEPS[step] === 'intro' ? (
+              <>
+                <Primary type="button" onClick={() => setRecording(true)}>{hasIntro ? 'Replace my intro' : 'Start recording'}</Primary>
+                <Ghost type="button" onClick={() => next(true)}>{hasIntro ? 'Next' : 'Later'}</Ghost>
+              </>
+            ) : null}
+            {STEPS[step] === 'done' ? (
               <>
                 <Primary type="button" onClick={() => onClose(true)}>See my portfolio</Primary>
                 <Ghost type="button" onClick={onCustomize}>Customize everything →</Ghost>
@@ -352,6 +376,16 @@ export default function PortfolioCoach({
           <LiveFrame><PublicKitView kit={previewKit} username={previewKit.username} preview /></LiveFrame>
         </Live>
       </Wrap>
+      {recording ? (
+        <IntroRecorder
+          onClose={() => setRecording(false)}
+          onSaved={(intro) => {
+            setRecording(false);
+            if (onIntroSaved) onIntroSaved(intro);
+            setStep((s) => Math.min(s + 1, LAST));
+          }}
+        />
+      ) : null}
     </Scrim>
   );
   return typeof document !== 'undefined' ? createPortal(body, document.body) : body;
@@ -437,6 +471,13 @@ const Views = styled.span`
   position: absolute; left: 6px; bottom: 6px; color: #fff; font-size: 10.5px; font-weight: 700; text-shadow: 0 1px 3px rgba(0,0,0,.6);
 `;
 const Tip = styled.div` margin-top: 12px; background: #ECFDF5; color: #065F46; border-radius: 12px; padding: 10px 12px; font-size: 12.5px; line-height: 1.4; `;
+const IntroSteps = styled.ol`
+  list-style: none; margin: 0; padding: 0; display: grid; gap: 10px;
+  li { display: flex; gap: 12px; align-items: flex-start; background: #fff; border: 1px solid #E5E7EB; border-radius: 14px; padding: 12px 14px; }
+  li b { flex-shrink: 0; width: 26px; height: 26px; border-radius: 99px; background: #111827; color: #fff; display: grid; place-items: center; font-size: 12.5px; }
+  li span { font-size: 13px; color: #4B5563; line-height: 1.35; }
+  li strong { display: block; color: #111827; font-size: 14.5px; margin-bottom: 2px; }
+`;
 const Input = styled.input`
   display: block; width: 100%; box-sizing: border-box; margin: 0 0 10px; padding: 13px 14px; border-radius: 14px;
   border: 1.5px solid #E5E7EB; background: #fff; font: 500 16px/1.2 ${STUDIO_FONT}; color: #111827;

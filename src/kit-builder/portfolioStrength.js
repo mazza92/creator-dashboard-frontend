@@ -8,12 +8,18 @@
 const HAS = (v) => !!String(v || '').trim();
 
 export const STRENGTH_STEPS = [
-  { id: 'look', label: 'Look', points: 15 },
+  { id: 'look', label: 'Look', points: 10 },
   { id: 'videos', label: '3 example videos', points: 30 },
   { id: 'offer', label: 'Services + starting price', points: 25 },
-  { id: 'profile', label: 'Photo & one-liner', points: 15 },
+  { id: 'intro', label: '30-second intro', points: 10 },
+  { id: 'profile', label: 'Photo & one-liner', points: 10 },
   { id: 'brands', label: "Add a brand you've worked with", points: 15 },
 ];
+
+/** True when an intro (GET /api/creator/intro or the portfolio JSON) has at least one take. */
+export function introDone(intro) {
+  return !!(intro && Array.isArray(intro.takes) && intro.takes.some((t) => t && t.video_url));
+}
 
 function exampleCount(theme) {
   const rows = (Array.isArray(theme.example_posts) && theme.example_posts.length)
@@ -22,8 +28,11 @@ function exampleCount(theme) {
   return rows.filter((row) => HAS(typeof row === 'string' ? row : row && row.url)).length;
 }
 
-/** settings: GET /api/portfolio/settings (kit_theme, rates_*, avatar_url). */
-export function portfolioStrength(settings = {}, { avatarUrl } = {}) {
+/**
+ * settings: GET /api/portfolio/settings (kit_theme, rates_*, avatar_url).
+ * hasIntro: from GET /api/creator/intro when the caller knows it; otherwise read from settings.intro / has_intro.
+ */
+export function portfolioStrength(settings = {}, { avatarUrl, hasIntro } = {}) {
   const theme = (settings && settings.kit_theme && typeof settings.kit_theme === 'object') ? settings.kit_theme : {};
   const videos = exampleCount(theme);
   const services = Array.isArray(theme.services) ? theme.services.length : 0;
@@ -34,6 +43,7 @@ export function portfolioStrength(settings = {}, { avatarUrl } = {}) {
     videos: videos >= 3,
     offer: services > 0 && price > 0,
     profile: HAS(avatarUrl || settings.avatar_url) && (HAS(theme.headline) || HAS(settings.kit_tagline)),
+    intro: typeof hasIntro === 'boolean' ? hasIntro : (introDone(settings.intro) || settings.has_intro === true),
     brands: logos > 0,
   };
   let score = 0;
