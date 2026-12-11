@@ -69,8 +69,9 @@ export function IntroWorkTile({ intro }) {
   const [inline, setInline] = useState(false);
   const [overlay, setOverlay] = useState(false);
   if (!takes.length) return null;
-  const poster = (intro && intro.thumb_url) || takes[0].poster_url || '';
-  const fallback = takes[0].poster_url || '';
+  // Story format: the tile cover is the "Meet me" frame (the 3-band composite thumb is only a fallback).
+  const poster = takes[0].poster_url || (intro && intro.thumb_url) || '';
+  const fallback = (intro && intro.thumb_url) || '';
   const play = () => { if (isDesktop()) setInline(true); else setOverlay(true); };
   return (
     <>
