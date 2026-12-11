@@ -13,7 +13,7 @@ import { createUploadQueue } from './introUpload';
 import { clearIntroDraft, loadIntroDraft, saveIntroDraft } from './introDraft';
 
 /**
- * 30-second creator introduction recorder (v1b): three live sections of max 10 s (Meet me / Show me in action /
+ * 30-second creator introduction recorder (v1b): three live sections of max 10 s (Meet me / Product example /
  * Let's create together), each with one prompt, an example line and a tip. One redo per section. Each accepted
  * take uploads in the background (with retries) while the next one is recorded, and takes are kept on the
  * device (IndexedDB) until the intro is saved. The preview plays the three back to back as one clip; "Looks good"
@@ -44,6 +44,44 @@ async function restoreTake(saved) {
     url: URL.createObjectURL(saved.blob),
     poster: { canvas, blob: saved.posterBlob || null, url: saved.posterBlob ? URL.createObjectURL(saved.posterBlob) : '' },
   };
+}
+
+
+// Camera failures are reported to our logs (backend /api/track-event) with the browser and permission state,
+// so we can debug phones we can't hold. Never blocks or throws.
+function reportCameraError(api, err, where) {
+  try {
+    const nav = typeof navigator !== 'undefined' ? navigator : {};
+    const base = {
+      where,
+      name: err && err.name, message: err && String(err.message || '').slice(0, 200),
+      ua: nav.userAgent, secure: typeof window !== 'undefined' ? window.isSecureContext : null,
+      inFrame: typeof window !== 'undefined' ? window.top !== window.self : null,
+      hasMediaDevices: !!(nav.mediaDevices && nav.mediaDevices.getUserMedia),
+      hasRecorder: typeof MediaRecorder !== 'undefined',
+    };
+    const send = (extra) => api.post('/api/track-event', {
+      event: 'intro_camera_error', location: JSON.stringify({ ...base, ...extra }).slice(0, 1500),
+    }).catch(() => {});
+    const perms = nav.permissions && nav.permissions.query;
+    if (!perms) { send({}); return; }
+    Promise.all(['camera', 'microphone'].map((n) => nav.permissions.query({ name: n })
+      .then((r) => r.state).catch(() => 'n/a')))
+      .then(([camera, microphone]) => send({ camera, microphone }))
+      .catch(() => send({}));
+  } catch { /* ignore */ }
+}
+
+
+// A refusal for camera+mic may really be just the microphone (iPhone: Settings → Chrome → Microphone off).
+// Probe video alone; if that works, say so. Never throws.
+function refinedKind(err) {
+  const kind = cameraErrorKind(err);
+  const md = typeof navigator !== 'undefined' ? navigator.mediaDevices : null;
+  if (kind !== 'denied' || !md || !md.getUserMedia) return Promise.resolve(kind);
+  return md.getUserMedia({ video: true, audio: false })
+    .then((s) => { s.getTracks().forEach((t) => t.stop()); return 'mic'; })
+    .catch(() => kind);
 }
 
 export default function IntroRecorder({ onClose, onSaved, script: scriptProp, api = apiClient }) {
@@ -190,6 +228,8 @@ export default function IntroRecorder({ onClose, onSaved, script: scriptProp, ap
         if (!live) return;
         const detail = [err && err.name, err && err.message].filter(Boolean).join(': ').slice(0, 160);
         setCam({ status: 'error', kind: cameraErrorKind(err), detail });
+        refinedKind(err).then((k) => { if (live && k !== cameraErrorKind(err)) setCam({ status: 'error', kind: k, detail }); });
+        reportCameraError(api, err, 'open');
       });
     return () => { live = false; };
   }, [stage, facing, attempt, stopStream]);
@@ -380,6 +420,8 @@ export default function IntroRecorder({ onClose, onSaved, script: scriptProp, ap
             .catch((err) => {
               const detail = [err && err.name, err && err.message].filter(Boolean).join(': ').slice(0, 160);
               setCam({ status: 'error', kind: cameraErrorKind(err), detail });
+              refinedKind(err).then((k) => setCam({ status: 'error', kind: k, detail }));
+              reportCameraError(api, err, 'retry_tap');
             });
         }}
         onClose={close}
@@ -625,7 +667,11 @@ const ReviewPane = styled.div`
   background: #0b0f17;
 `;
 const ReviewSub = styled.p` margin: 6px 0 16px; color: rgba(255,255,255,.75); font-size: 14px; line-height: 1.4; `;
-const ReelBox = styled.div` width: min(300px, 31vh, 100%); margin: 0 auto; `;
+const ReelBox = styled.div`
+  width: min(280px, 31vh, 100%); margin: 0 auto;
+  --intro-chip-ink: #fff; --intro-chip-bg: rgba(255,255,255,.08); --intro-chip-line: rgba(255,255,255,.25);
+  --intro-chip-active-bg: #fff; --intro-chip-active-ink: #111827;
+`;
 const Redo = styled.div`
   display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 16px 0 4px;
   button {

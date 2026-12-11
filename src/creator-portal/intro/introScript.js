@@ -7,7 +7,14 @@
 export const INTRO_NAME = 'Your 30-second creator introduction';
 export const INTRO_SUB = 'Let brands meet you, see your style and imagine working with you.';
 
-export const SECTION_TITLES = { 1: 'Meet me', 2: 'Show me in action', 3: 'Let’s create together' };
+export const SECTION_TITLES = { 1: 'Meet me', 2: 'Product example', 3: 'Let’s create together' };
+
+/** Older intros and scripts stored take 2 as "Show me in action": show the current name instead. */
+const RENAMED = { 'show me in action': 'Product example' };
+export function sectionLabel(text) {
+  const t = String(text || '').trim();
+  return RENAMED[t.toLowerCase()] || t;
+}
 
 export const DEFAULT_TAKES = [
   {
@@ -21,11 +28,11 @@ export const DEFAULT_TAKES = [
   },
   {
     n: 2,
-    title: 'Show me in action',
+    title: 'Product example',
     prompt: 'Grab any product near you and show it the way you would to your audience.',
     say: "Here's how I'd introduce a product to my audience.",
     tip: 'Skincare, coffee, makeup, a snack: anything works. Keep it natural, not an ad.',
-    caption: 'Show me in action',
+    caption: 'Product example',
     camera: 'environment_ok',
   },
   {
@@ -45,11 +52,11 @@ export function normalizeScript(script) {
     const t = takes.find((x) => x && Number(x.n) === d.n) || {};
     return {
       n: d.n,
-      title: t.title || d.title,
+      title: sectionLabel(t.title) || d.title,
       prompt: t.prompt || d.prompt,
       say: t.say || d.say,
       tip: t.tip || d.tip,
-      caption: t.caption || t.title || d.caption,
+      caption: sectionLabel(t.caption || t.title) || d.caption,
       camera: t.camera === 'environment_ok' || t.camera === 'user' ? t.camera : d.camera,
     };
   });
@@ -60,7 +67,7 @@ export function takeCaption(take) {
   const text = String((take && take.transcript) || '').trim();
   if (text) return { text, transcript: true };
   const n = Number(take && take.n);
-  return { text: (take && take.caption) || SECTION_TITLES[n] || '', transcript: false };
+  return { text: sectionLabel(take && take.caption) || SECTION_TITLES[n] || '', transcript: false };
 }
 
 /** Smaller subtitle text for longer transcripts so it fits in two lines. */
