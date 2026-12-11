@@ -10,7 +10,7 @@ import { EXAMPLE_SLOTS, coverStyle, resolveCoverUrl, resolveThemeTokens, service
 import { normalizeKitLayout } from '../kit-builder/templates';
 import KitPostEmbed, { parseSocialUrl } from '../kit-builder/KitPostEmbed';
 import { hasIntro } from './intro/IntroReel';
-import IntroSpot from './intro/IntroSpot';
+import IntroSpot, { IntroWorkTile } from './intro/IntroSpot';
 
 const SOCIAL_META = {
   instagram: { Icon: FaInstagram, label: 'Instagram', color: '#E4405F' },
@@ -208,8 +208,13 @@ function PublicKitView({
     <Section>
       <Kicker>My work</Kicker>
       <DisplayTitle>Example videos</DisplayTitle>
-      {workItems.length > 0 ? (
-        <VideoRow $count={workItems.length}>
+      {workItems.length > 0 || intro ? (
+        <VideoRow $count={workItems.length + (intro ? 1 : 0)}>
+          {intro ? (
+            <WorkCard key="intro">
+              <IntroWorkTile intro={intro} />
+            </WorkCard>
+          ) : null}
           {workItems.map((item) => (
             <WorkCard key={item.url}>
               <KitPostEmbed url={item.url} poster={posterByKey[mediaKey(item.url)]} />
@@ -369,7 +374,7 @@ function PublicKitView({
                 </ShareBtn>
               ) : <span />}
             </CoverBar>
-            <CoverRow $intro={!!intro}>
+            <CoverRow $intro={!!intro && preview}>
             <CoverCopy>
               <Name as={preview ? 'h2' : undefined}>{displayName}</Name>
               {headline ? <Lead>{headline}</Lead> : null}
@@ -385,8 +390,9 @@ function PublicKitView({
                 </CoverMeta>
               )}
               <CoverCta href={brandCta} onClick={onContactClick}>Let’s work together</CoverCta>
+              {intro && !preview ? <IntroUnderCta>{introReel}</IntroUnderCta> : null}
             </CoverCopy>
-            {introReel}
+            {preview ? introReel : null}
             </CoverRow>
           </Cover>
         )}
@@ -541,6 +547,11 @@ const CoverRow = styled.div`
       > :first-child { padding-left: 0; padding-right: 0; padding-bottom: 20px; }
     }
   ` : 'display: contents;'}
+`;
+// Live portfolio: the story ring sits under "Let's work together" at every width.
+const IntroUnderCta = styled.div`
+  margin-top: 22px;
+  > div { width: auto !important; padding: 0 !important; }
 `;
 // Chapter buttons and the story ring sit on the dark cover here.
 const IntroCol = styled.div`

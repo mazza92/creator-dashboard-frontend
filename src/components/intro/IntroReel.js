@@ -5,14 +5,12 @@ import styled, { keyframes } from 'styled-components';
 import { takeCaption } from '../../creator-portal/intro/introScript';
 
 /**
- * 30-second creator introduction as one vertical 9:16 "story" (v2). The three takes play back to back, full frame.
- * Two <video> buffers alternate: while one plays a take with sound, the other already holds the next take
- * (preloaded), so the swap at the end of a take has no gap. Only one buffer ever plays.
- *
- * Top: one progress bar per take, "1/3 · Meet me", sound toggle (and a close button in the overlay).
- * Bottom: the take's transcript in short chunks that advance evenly over the take (falls back to the section label).
- * Tap the middle to pause/play, the right third for the next take, the left third for the previous one.
- * Chapter buttons under the player jump to a take.
+ * 30-second creator introduction (v3): the three takes stacked as panels in ONE 9:16 frame that behaves as one video.
+ * One play button; take 1 -> 2 -> 3 play back to back in their own panel while the other panels show their poster
+ * (dimmed). Two <video> buffers alternate: while one plays a take with sound, the other already holds the next take
+ * (preloaded), so the swap has no gap. Only one buffer ever plays. One thin progress bar runs across the whole
+ * intro; captions (the transcript in short chunks) show only in the active panel's bottom quarter.
+ * Tap anywhere = play/pause.
  */
 
 export function introTakes(intro) {
@@ -53,16 +51,9 @@ export function chunkAt(count, elapsedMs, durationMs) {
   return Math.min(count - 1, Math.max(0, Math.floor((Math.max(0, elapsedMs) / d) * count)));
 }
 
-const SHORT = { 1: 'Meet me', 2: 'Product example', 3: 'Let’s create' };
-
 /** Section label of a take ("Product example"), never its transcript. */
 export function takeLabel(take) {
   return takeCaption({ n: take && take.n, caption: take && take.caption }).text;
-}
-
-/** Short chapter name for the buttons under the player. */
-export function chapterName(take, i) {
-  return SHORT[Number(take && take.n)] || takeLabel(take) || `Part ${i + 1}`;
 }
 
 /** Pitches link to the intro with ?intro or #intro. */
@@ -83,13 +74,15 @@ function tryPlay(video, onFail) {
   if (p && typeof p.catch === 'function') p.catch((e) => { if (onFail && !(e && e.name === 'AbortError')) onFail(); });
 }
 
+const GAP = 3;
+
 export default function IntroReel({
   intro,
   compact = false,
   className,
   autoStart = false, // false | 'muted' | 'sound'
   fullscreen = false,
-  chapters = true,
+  bare = false, // fills its parent (a portfolio video tile): no own rounding or shadow
   onClose,
   onEnd,
 }) {
@@ -182,18 +175,6 @@ export default function IntroReel({
     if (takes[nextIdx + 1]) load(b, nextIdx + 1);
   };
 
-  const toggle = () => {
-    if (active < 0) { playFrom(0); return; }
-    const video = buffers()[active % 2];
-    if (!video) return;
-    if (playing) { video.pause(); setPlaying(false); } else { setPlaying(true); tryPlay(video, () => setPlaying(false)); }
-  };
-
-  const goTo = (i) => {
-    if (i >= n) { stop(); if (onEnd) onEnd(); return; }
-    playFrom(Math.max(0, i));
-  };
-
   const unmute = () => {
     const vids = buffers();
     const b = active >= 0 ? active % 2 : 0;
@@ -210,21 +191,13 @@ export default function IntroReel({
     setMuted(true);
   };
 
-  const onTap = (e) => {
+  /** Tap anywhere: play / pause (or, right after a muted auto-start, turn the sound on). */
+  const onTap = () => {
     if (active < 0) { playFrom(0); return; }
-    if (soundHint) { unmute(); return; } // auto-started muted: the first tap turns the sound on
-    const rect = e.currentTarget.getBoundingClientRect();
-    const w = rect.width;
-    const x = (e.clientX || 0) - rect.left;
-    if (w > 0 && e.clientX && x < w / 3) goTo(active - 1);
-    else if (w > 0 && e.clientX && x > (2 * w) / 3) goTo(active + 1);
-    else toggle();
-  };
-
-  const onKey = (e) => {
-    if (active < 0) return;
-    if (e.key === 'ArrowRight') { e.preventDefault(); goTo(active + 1); }
-    if (e.key === 'ArrowLeft') { e.preventDefault(); goTo(active - 1); }
+    if (soundHint) { unmute(); return; }
+    const video = buffers()[active % 2];
+    if (!video) return;
+    if (playing) { video.pause(); setPlaying(false); } else { setPlaying(true); tryPlay(video, () => setPlaying(false)); }
   };
 
   const onTime = (b) => (e) => {
@@ -248,25 +221,36 @@ export default function IntroReel({
   useEffect(() => () => { [bufA.current, bufB.current].forEach((v) => v && v.pause()); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!n) return null;
-  const { total } = stitchTimeline(takes);
-  const seconds = Math.round(total / 1000);
+  const lengths = takes.map((_, i) => durOf(i));
+  const total = lengths.reduce((a, b) => a + b, 0);
+  const seconds = Math.round(stitchTimeline(takes).total / 1000);
+  const before = active > 0 ? lengths.slice(0, active).reduce((a, b) => a + b, 0) : 0;
+  const progress = active < 0 ? 0 : Math.min(1, (before + Math.min(elapsed, lengths[active])) / total);
   const cur = active >= 0 ? takes[active] : null;
   let caption = '';
   if (cur) {
     const sub = takeCaption(cur);
     const chunks = sub.transcript ? captionChunks(sub.text) : [];
-    caption = chunks.length ? chunks[chunkAt(chunks.length, elapsed, durOf(active))] : sub.text;
+    caption = chunks.length ? chunks[chunkAt(chunks.length, elapsed, durOf(active))] : '';
   }
-  const fill = (i) => {
-    if (active < 0 || i > active) return 0;
-    if (i < active) return 1;
-    return Math.min(1, elapsed / durOf(i));
-  };
+  const rowTop = (i) => `calc(${i} * (100% + ${GAP}px) / ${n})`;
+  const rowHeight = `calc((100% - ${GAP * (n - 1)}px) / ${n})`;
+  const row = (i) => ({ top: rowTop(Math.max(i, 0)), height: rowHeight });
 
   return (
-    <Wrap className={className} $compact={compact} $full={fullscreen} data-testid="intro-reel">
-      <Frame $full={fullscreen} onKeyDown={onKey}>
-        {takes[0].poster_url ? <Poster src={(cur && cur.poster_url) || takes[0].poster_url} alt="" loading="lazy" /> : null}
+    <Wrap className={className} $compact={compact} $full={fullscreen} $bare={bare} data-testid="intro-reel">
+      <Frame $full={fullscreen} $bare={bare}>
+        {takes.map((t, i) => (
+          <Panel
+            key={t.n || i}
+            style={row(i)}
+            $dim={active >= 0 && i !== active}
+            aria-current={i === active ? 'true' : undefined}
+            data-testid="intro-panel"
+          >
+            {t.poster_url ? <img src={t.poster_url} alt="" /> : null}
+          </Panel>
+        ))}
         {[bufA, bufB].map((ref, b) => {
           const visible = active >= 0 && loaded[b] === active;
           return (
@@ -277,6 +261,7 @@ export default function IntroReel({
               playsInline
               preload="none"
               $show={visible}
+              style={row(loaded[b])}
               onEnded={() => onEnded(b)}
               onTimeUpdate={onTime(b)}
               onLoadedMetadata={onMeta(b)}
@@ -284,189 +269,161 @@ export default function IntroReel({
             />
           );
         })}
+        {takes.map((t, i) => {
+          const label = takeLabel(t);
+          return label ? (
+            <LabelSpot key={`l${t.n || i}`} style={row(i)} aria-hidden="true">
+              <Label $compact={compact || bare}>{label}</Label>
+            </LabelSpot>
+          ) : null;
+        })}
+        {caption ? (
+          <CaptionSpot style={row(active)} data-testid="intro-subtitle-spot">
+            <Caption $compact={compact || bare} data-testid="intro-subtitle"><span key={`${active}-${caption}`}>{caption}</span></Caption>
+          </CaptionSpot>
+        ) : null}
 
-        {active >= 0 ? (
-          <TapLayer
-            type="button"
-            data-testid="intro-tap"
-            aria-label={soundHint ? 'Turn sound on' : playing ? 'Pause intro' : 'Resume intro'}
-            onClick={onTap}
-          />
-        ) : (
-          <Start type="button" aria-label="Play intro" onClick={() => playFrom(0)}>
-            <PlayIcon><svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><path d="M8 5v14l11-7z" fill="currentColor" /></svg></PlayIcon>
-            <Pill>▶ {seconds >= 25 ? '30s' : `${seconds}s`} intro</Pill>
-          </Start>
-        )}
-
-        <Top>
-          <Bars>
-            {takes.map((t, i) => (
-              <Bar
-                key={t.n || i}
-                role="progressbar"
-                aria-label={`Part ${i + 1} progress`}
-                aria-valuemin={0}
-                aria-valuemax={100}
-                aria-valuenow={Math.round(fill(i) * 100)}
-              >
-                <i style={{ transform: `scaleX(${fill(i)})` }} />
-              </Bar>
-            ))}
-          </Bars>
-          <TopRow>
-            <Where data-testid="intro-where">{active >= 0 ? `${active + 1}/${n} · ${takeLabel(cur)}` : `${n} parts · ${seconds}s`}</Where>
-            {active >= 0 ? (
-              <Icon type="button" aria-label={muted ? 'Turn sound on' : 'Turn sound off'} aria-pressed={!muted} onClick={toggleSound}>
-                {muted ? (
-                  <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor" /><path d="M16 9l5 6M21 9l-5 6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>
-                ) : (
-                  <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor" /><path d="M16 8.5a5 5 0 010 7M18.5 6a8.5 8.5 0 010 12" stroke="currentColor" strokeWidth="2" fill="none" strokeLinecap="round" /></svg>
-                )}
-              </Icon>
-            ) : null}
-            {onClose ? (
-              <Icon type="button" aria-label="Close intro" onClick={(e) => { e.stopPropagation(); stop(); onClose(); }}>
-                <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" /></svg>
-              </Icon>
-            ) : null}
-          </TopRow>
-        </Top>
-
-        {active >= 0 && !playing ? (
-          <PausedIcon aria-hidden="true"><svg viewBox="0 0 24 24" width="30" height="30"><path d="M8 5v14l11-7z" fill="currentColor" /></svg></PausedIcon>
+        <TapLayer
+          type="button"
+          data-testid="intro-tap"
+          aria-label={active < 0 ? 'Play intro' : soundHint ? 'Turn sound on' : playing ? 'Pause intro' : 'Resume intro'}
+          onClick={onTap}
+        />
+        {active < 0 || !playing ? (
+          <Center aria-hidden="true">
+            <PlayIcon $small={compact || bare}><svg viewBox="0 0 24 24" width="28" height="28"><path d="M8 5v14l11-7z" fill="currentColor" /></svg></PlayIcon>
+            {active < 0 ? <Pill>▶ {seconds >= 25 ? '30s' : `${seconds}s`} intro</Pill> : null}
+          </Center>
         ) : null}
         {soundHint ? <SoundHint aria-hidden="true">🔇 Tap for sound</SoundHint> : null}
-        {caption ? (
-          <Caption data-testid="intro-subtitle" $compact={compact}>
-            <span key={`${active}-${caption}`}>{caption}</span>
-          </Caption>
-        ) : null}
+
+        <Corner>
+          {active >= 0 ? (
+            <Icon type="button" aria-label={muted ? 'Turn sound on' : 'Turn sound off'} aria-pressed={!muted} onClick={toggleSound}>
+              {muted ? (
+                <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor" /><path d="M16 9l5 6M21 9l-5 6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>
+              ) : (
+                <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor" /><path d="M16 8.5a5 5 0 010 7M18.5 6a8.5 8.5 0 010 12" stroke="currentColor" strokeWidth="2" fill="none" strokeLinecap="round" /></svg>
+              )}
+            </Icon>
+          ) : null}
+          {onClose ? (
+            <Icon type="button" aria-label="Close intro" onClick={(e) => { e.stopPropagation(); stop(); onClose(); }}>
+              <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" /></svg>
+            </Icon>
+          ) : null}
+        </Corner>
+
+        <Bar role="progressbar" aria-label="Intro progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progress * 100)}>
+          <i style={{ transform: `scaleX(${progress})` }} />
+        </Bar>
       </Frame>
-      {chapters && !fullscreen && n > 1 ? (
-        <Chapters $compact={compact}>
-          {takes.map((t, i) => (
-            <button
-              key={t.n || i}
-              type="button"
-              aria-current={i === active ? 'true' : undefined}
-              aria-label={`Play part ${i + 1}: ${takeLabel(t)}`}
-              onClick={() => playFrom(i)}
-            >
-              {chapterName(t, i)}
-            </button>
-          ))}
-        </Chapters>
-      ) : null}
     </Wrap>
   );
 }
 
 const FONT = 'Inter, system-ui, -apple-system, sans-serif';
-const rise = keyframes`from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; }`;
+// Faces sit in the upper part of a selfie take: frame the panel on that area instead of the middle.
+const FACE = 'center 28%';
+const rise = keyframes`from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: none; }`;
 
 const Wrap = styled.div`
   width: 100%;
-  max-width: ${(p) => (p.$full ? 'none' : p.$compact ? '220px' : '100%')};
+  max-width: ${(p) => (p.$full || p.$bare ? 'none' : p.$compact ? '220px' : '100%')};
   ${(p) => (p.$full ? 'height: 100%; display: flex; align-items: center; justify-content: center;' : '')}
+  ${(p) => (p.$bare ? 'position: absolute; inset: 0;' : '')}
 `;
 const Frame = styled.div`
-  position: relative; overflow: hidden; background: #111827; isolation: isolate; container-type: inline-size;
+  position: relative; overflow: hidden; background: #0b0f17; isolation: isolate; container-type: inline-size;
   ${(p) => (p.$full ? `
     width: min(100vw, calc(100dvh * 9 / 16)); height: min(100dvh, calc(100vw * 16 / 9));
     @media (min-width: 600px) { border-radius: 18px; }
+  ` : p.$bare ? `
+    position: absolute; inset: 0;
   ` : `
     width: 100%; aspect-ratio: 9 / 16; border-radius: 20px;
     box-shadow: 0 24px 60px -28px rgba(0, 0, 0, .55), 0 2px 10px rgba(0, 0, 0, .12);
   `)}
 `;
-const Poster = styled.img`
-  position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block;
+const Panel = styled.div`
+  position: absolute; left: 0; right: 0; overflow: hidden; background: #1f2937;
+  img {
+    width: 100%; height: 100%; object-fit: cover; object-position: ${FACE}; display: block;
+    filter: ${(p) => (p.$dim ? 'brightness(.5) saturate(.85)' : 'none')};
+    transition: filter .25s ease;
+  }
+  @media (prefers-reduced-motion: reduce) { img { transition: none; } }
 `;
 const Video = styled.video`
-  position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; background: #000; z-index: 1;
-  opacity: ${(p) => (p.$show ? 1 : 0)}; pointer-events: none;
+  position: absolute; left: 0; right: 0; width: 100%; object-fit: cover; object-position: ${FACE};
+  background: #000; z-index: 1; pointer-events: none;
+  opacity: ${(p) => (p.$show ? 1 : 0)};
 `;
-const TapLayer = styled.button`
-  position: absolute; inset: 0; z-index: 2; width: 100%; height: 100%; padding: 0; margin: 0; border: 0;
-  background: transparent; cursor: pointer; -webkit-tap-highlight-color: transparent;
-  &:focus-visible { outline: 3px solid #34D399; outline-offset: -3px; }
+const LabelSpot = styled.div`
+  position: absolute; left: 0; right: 0; z-index: 2; pointer-events: none;
 `;
-const Start = styled.button`
-  position: absolute; inset: 0; z-index: 2; width: 100%; height: 100%; padding: 0; margin: 0; border: 0; cursor: pointer;
-  background: linear-gradient(180deg, rgba(0,0,0,.28) 0%, rgba(0,0,0,0) 22%, rgba(0,0,0,0) 70%, rgba(0,0,0,.35) 100%);
-  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; color: #fff;
-  &:focus-visible { outline: 3px solid #34D399; outline-offset: -3px; }
-`;
-const PlayIcon = styled.span`
-  width: 66px; height: 66px; border-radius: 999px; border: 2px solid rgba(255,255,255,.9);
-  background: rgba(255, 255, 255, .26); display: grid; place-items: center;
-  backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
-  svg { margin-left: 4px; }
-`;
-const Pill = styled.span`
-  background: rgba(17, 24, 39, .78); color: #fff; border-radius: 999px; padding: 7px 12px; font: 700 12.5px/1 ${FONT};
-`;
-const Top = styled.div`
-  position: absolute; left: 0; right: 0; top: 0; z-index: 3; padding: 10px 10px 18px; pointer-events: none;
-  background: linear-gradient(180deg, rgba(0,0,0,.42), rgba(0,0,0,0));
-`;
-const Bars = styled.div` display: flex; gap: 4px; `;
-const Bar = styled.div`
-  flex: 1; height: 3px; border-radius: 3px; background: rgba(255,255,255,.38); overflow: hidden;
-  i { display: block; height: 100%; width: 100%; background: #fff; transform-origin: left center; transition: transform .25s linear; }
-  @media (prefers-reduced-motion: reduce) { i { transition: none; } }
-`;
-const TopRow = styled.div`
-  display: flex; align-items: center; gap: 6px; margin-top: 8px; min-height: 30px;
-`;
-const Where = styled.span`
-  flex: 1; min-width: 0; color: #fff; font: 700 12.5px/1.2 ${FONT}; text-shadow: 0 1px 3px rgba(0,0,0,.45);
+const Label = styled.span`
+  position: absolute; left: 8px; top: 8px; max-width: calc(100% - 56px);
+  background: rgba(255, 255, 255, .92); color: #111827; border-radius: 999px;
+  padding: ${(p) => (p.$compact ? '3px 7px' : '4px 9px')};
+  font: 700 ${(p) => (p.$compact ? '10px' : '11.5px')}/1.2 ${FONT};
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 `;
-const Icon = styled.button`
-  pointer-events: auto; flex-shrink: 0; width: 32px; height: 32px; border-radius: 999px; border: 0; cursor: pointer;
-  background: rgba(17, 24, 39, .5); color: #fff; display: grid; place-items: center; padding: 0;
-  &:focus-visible { outline: 3px solid #34D399; outline-offset: 2px; }
+// Captions: only in the active panel, in its bottom quarter over a soft gradient. Never over the face.
+const CaptionSpot = styled.div`
+  position: absolute; left: 0; right: 0; z-index: 2; pointer-events: none;
 `;
-const PausedIcon = styled.span`
-  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 3; pointer-events: none;
-  width: 62px; height: 62px; border-radius: 999px; background: rgba(17, 24, 39, .45); color: #fff;
-  display: grid; place-items: center; svg { margin-left: 4px; }
-`;
-const SoundHint = styled.span`
-  position: absolute; left: 50%; top: 64px; transform: translateX(-50%); z-index: 3; pointer-events: none;
-  background: rgba(17, 24, 39, .78); color: #fff; border-radius: 999px; padding: 7px 12px; font: 700 12.5px/1 ${FONT};
-  white-space: nowrap;
-`;
-// Captions live in the bottom ~18% over a soft gradient (no box over the face), max two short lines.
 const Caption = styled.div`
-  position: absolute; left: 0; right: 0; bottom: 0; z-index: 3; height: 18%; min-height: 56px;
-  display: flex; align-items: flex-end; justify-content: center; text-align: center; pointer-events: none;
-  padding: 0 7% ${(p) => (p.$compact ? '9px' : '14px')}; box-sizing: border-box;
-  background: linear-gradient(180deg, rgba(0,0,0,0) 0%, rgba(0,0,0,.5) 100%);
+  position: absolute; left: 0; right: 0; bottom: 0; height: 25%; min-height: 34px; box-sizing: border-box;
+  display: flex; align-items: flex-end; justify-content: center; text-align: center;
+  padding: 0 6% ${(p) => (p.$compact ? '5px' : '7px')};
+  background: linear-gradient(180deg, rgba(0,0,0,0) 0%, rgba(0,0,0,.55) 100%);
   span {
     display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; max-width: 100%;
-    color: #fff; font-family: ${FONT}; font-weight: 700; line-height: 1.28;
-    font-size: ${(p) => (p.$compact ? '13px' : '14.5px')};
-    font-size: clamp(12.5px, 4.9cqw, 17px);
-    text-shadow: 0 1px 2px rgba(0,0,0,.65), 0 0 8px rgba(0,0,0,.35);
+    color: #fff; font-family: ${FONT}; font-weight: 700; line-height: 1.25;
+    font-size: ${(p) => (p.$compact ? '11px' : '12.5px')};
+    font-size: clamp(10.5px, 4cqw, 14px);
+    text-shadow: 0 1px 2px rgba(0,0,0,.7);
     animation: ${rise} .18s ease-out;
   }
   @media (prefers-reduced-motion: reduce) { span { animation: none; } }
 `;
-const Chapters = styled.div`
-  display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; justify-content: center;
-  button {
-    flex: 1 1 auto; max-width: 100%; min-height: ${(p) => (p.$compact ? '30px' : '36px')}; padding: 6px 8px; cursor: pointer;
-    border-radius: 999px; border: 1px solid var(--intro-chip-line, #E5E7EB);
-    background: var(--intro-chip-bg, #fff); color: var(--intro-chip-ink, #111827);
-    font: 600 ${(p) => (p.$compact ? '11.5px' : '12.5px')}/1.15 ${FONT};
-    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-  }
-  button[aria-current='true'] {
-    background: var(--intro-chip-active-bg, #111827); color: var(--intro-chip-active-ink, #fff);
-    border-color: var(--intro-chip-active-bg, #111827);
-  }
-  button:focus-visible { outline: 3px solid #34D399; outline-offset: 2px; }
+const TapLayer = styled.button`
+  position: absolute; inset: 0; z-index: 3; width: 100%; height: 100%; padding: 0; margin: 0; border: 0;
+  background: transparent; cursor: pointer; -webkit-tap-highlight-color: transparent;
+  &:focus-visible { outline: 3px solid #34D399; outline-offset: -3px; }
+`;
+const Center = styled.div`
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 4; pointer-events: none;
+  display: flex; flex-direction: column; align-items: center; gap: 10px;
+`;
+const PlayIcon = styled.span`
+  width: ${(p) => (p.$small ? '52px' : '64px')}; height: ${(p) => (p.$small ? '52px' : '64px')};
+  border-radius: 999px; border: 2px solid rgba(255,255,255,.9); color: #fff;
+  background: rgba(17, 24, 39, .35); display: grid; place-items: center;
+  backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+  svg { margin-left: 4px; }
+`;
+const Pill = styled.span`
+  background: rgba(17, 24, 39, .8); color: #fff; border-radius: 999px; padding: 6px 11px; font: 700 12px/1 ${FONT};
+  white-space: nowrap;
+`;
+const SoundHint = styled.span`
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 4; pointer-events: none;
+  background: rgba(17, 24, 39, .8); color: #fff; border-radius: 999px; padding: 7px 12px; font: 700 12.5px/1 ${FONT};
+  white-space: nowrap;
+`;
+const Corner = styled.div`
+  position: absolute; right: 8px; top: 8px; z-index: 5; display: flex; gap: 6px;
+`;
+const Icon = styled.button`
+  flex-shrink: 0; width: 30px; height: 30px; border-radius: 999px; border: 0; cursor: pointer;
+  background: rgba(17, 24, 39, .55); color: #fff; display: grid; place-items: center; padding: 0;
+  &:focus-visible { outline: 3px solid #34D399; outline-offset: 2px; }
+`;
+const Bar = styled.div`
+  position: absolute; left: 0; right: 0; bottom: 0; height: 3px; z-index: 5; background: rgba(255,255,255,.28);
+  pointer-events: none;
+  i { display: block; height: 100%; width: 100%; background: #fff; transform-origin: left center; transition: transform .25s linear; }
+  @media (prefers-reduced-motion: reduce) { i { transition: none; } }
 `;
