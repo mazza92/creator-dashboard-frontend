@@ -53,7 +53,7 @@ const STEPS = {
   },
 };
 
-export default function CameraHelp({ kind = 'denied', onRetry, onClose, url }) {
+export default function CameraHelp({ kind = 'denied', detail, onRetry, onClose, url }) {
   const [copied, setCopied] = useState(false);
   const here = url || (typeof window !== 'undefined' ? window.location.href : 'https://newcollab.co');
   const device = deviceKind();
@@ -85,6 +85,7 @@ export default function CameraHelp({ kind = 'denied', onRetry, onClose, url }) {
       ) : null}
 
       <Retry type="button" onClick={onRetry}>Try again</Retry>
+      {detail ? <Detail>Error code (send it to support if this keeps happening): {detail}</Detail> : null}
 
       <Phone>
         <b>Open this page on your phone</b>
@@ -111,6 +112,7 @@ const Close = styled.button`
   flex-shrink: 0; width: 36px; height: 36px; border-radius: 999px; border: 0; cursor: pointer;
   background: rgba(255,255,255,.1); color: #fff; font: 700 14px/1 ${FONT};
 `;
+const Detail = styled.p` margin: 10px 2px 0; color: rgba(255,255,255,.45); font-size: 12px; line-height: 1.4; word-break: break-word; `;
 const Lead = styled.p` margin: 10px 0 18px; color: rgba(255,255,255,.8); font-size: 14.5px; line-height: 1.45; `;
 const Steps = styled.details`
   border: 1px solid rgba(255,255,255,.14); border-radius: 14px; padding: 12px 14px; margin-bottom: 10px; background: rgba(255,255,255,.04);

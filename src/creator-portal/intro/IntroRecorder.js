@@ -162,10 +162,19 @@ export default function IntroRecorder({ onClose, onSaved, script: scriptProp, ap
       return undefined;
     }
     setCam((c) => ({ status: c.status === 'live' ? 'live' : 'starting', kind: '' }));
-    md.getUserMedia({
-      video: { facingMode: facing, width: { ideal: 1280 }, height: { ideal: 720 } },
-      audio: { echoCancellation: true, noiseSuppression: true },
-    })
+    // Ideal constraints first; on anything but a refusal, retry with plainer ones (some phones reject the extras).
+    const attempts = [
+      { video: { facingMode: facing, width: { ideal: 1280 }, height: { ideal: 720 } },
+        audio: { echoCancellation: true, noiseSuppression: true } },
+      { video: { facingMode: facing }, audio: true },
+      { video: true, audio: true },
+    ];
+    const open = (i) => md.getUserMedia(attempts[i]).catch((err) => {
+      const refused = err && (err.name === 'NotAllowedError' || err.name === 'SecurityError');
+      if (refused || i >= attempts.length - 1) throw err;
+      return open(i + 1);
+    });
+    open(0)
       .then((stream) => {
         if (!live) { stream.getTracks().forEach((t) => t.stop()); return; }
         stopStream();
@@ -177,7 +186,11 @@ export default function IntroRecorder({ onClose, onSaved, script: scriptProp, ap
         }
         setCam({ status: 'live', kind: '' });
       })
-      .catch((err) => { if (live) setCam({ status: 'error', kind: cameraErrorKind(err) }); });
+      .catch((err) => {
+        if (!live) return;
+        const detail = [err && err.name, err && err.message].filter(Boolean).join(': ').slice(0, 160);
+        setCam({ status: 'error', kind: cameraErrorKind(err), detail });
+      });
     return () => { live = false; };
   }, [stage, facing, attempt, stopStream]);
 
@@ -355,7 +368,20 @@ export default function IntroRecorder({ onClose, onSaved, script: scriptProp, ap
     body = (
       <CameraHelp
         kind={cam.kind}
-        onRetry={() => { setCam({ status: 'starting', kind: '' }); setAttempt((a) => a + 1); }}
+        detail={cam.detail}
+        onRetry={() => {
+          // Ask for the camera inside the tap itself (iPhone browsers prompt most reliably on a user gesture),
+          // then let the recorder open its stream as usual.
+          const md = typeof navigator !== 'undefined' ? navigator.mediaDevices : null;
+          const reopen = () => { setCam({ status: 'starting', kind: '' }); setAttempt((a) => a + 1); };
+          if (!md || !md.getUserMedia) { reopen(); return; }
+          md.getUserMedia({ video: true, audio: true })
+            .then((stream) => { stream.getTracks().forEach((t) => t.stop()); reopen(); })
+            .catch((err) => {
+              const detail = [err && err.name, err && err.message].filter(Boolean).join(': ').slice(0, 160);
+              setCam({ status: 'error', kind: cameraErrorKind(err), detail });
+            });
+        }}
         onClose={close}
       />
     );
