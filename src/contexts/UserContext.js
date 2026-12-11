@@ -32,6 +32,7 @@ const userFromProfile = (profileData, sessionData = {}) => ({
     brand_id: profileData.brand_id || sessionData.brand_id,
     approval_status: profileData.approval_status ?? null,
     onboarding_complete: onboardingCompleteFromProfile(profileData),
+    intro_required: profileData.intro_required === true,
     email_verified: profileData.email_verified !== false,
 });
 
