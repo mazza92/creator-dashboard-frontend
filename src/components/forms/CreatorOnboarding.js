@@ -20,7 +20,6 @@ import {
   OnboardingSurveyStep1,
   OnboardingSurveyStep2,
   OnboardingSurveyStep3,
-  OnboardingCelebration,
 } from './OnboardingSurveyPhase';
 
 // ============================================================================
@@ -714,7 +713,7 @@ const SCRAPABLE_PLATFORMS = ['instagram', 'tiktok', 'youtube'];
 
 export default function CreatorOnboarding() {
   const [searchParams] = useSearchParams();
-  const [phase, setPhase] = useState('profile'); // profile | goal | survey | intro | celebration
+  const [phase, setPhase] = useState('profile'); // profile | goal | survey | intro
   const [introOpen, setIntroOpen] = useState(false);
   const [surveyStep, setSurveyStep] = useState(1);
   const [profileStep, setProfileStep] = useState(1);
@@ -725,7 +724,7 @@ export default function CreatorOnboarding() {
   const [intentOther, setIntentOther] = useState('');
   const [pain, setPain] = useState([]);
   const [painOther, setPainOther] = useState('');
-  const [firstName, setFirstName] = useState('');
+  const [, setFirstName] = useState(''); // kept for the survey payload shape; no screen shows it now
   const [onboardingCompleteRes, setOnboardingCompleteRes] = useState(null);
   const [username, setUsername] = useState('');
   const [platform, setPlatform] = useState('');
@@ -810,20 +809,22 @@ export default function CreatorOnboarding() {
   // End of onboarding. Creators who go to the waitlist land straight on it (it confirms "Application received");
   // "You're all set" is only for creators who really get in now (Pro or already approved). Nothing is saved
   // here: profile and survey are stored before this runs.
+  // End of onboarding: straight to where the creator belongs (waitlist while in review, else the dashboard).
+  // The old "You're all set" screen was an extra tap that didn't fit the intro-first flow (Dec 2026).
   const finishOnboarding = async () => {
     setLoading(true);
     try {
-      const profile = await apiClient.get('/profile', { withCredentials: true });
-      if (needsWaitlistGate(profile.data?.approval_status ?? null)) {
-        await completeOnboarding(onboardingCompleteRes, { welcome: true });
-        return;
+      let welcome = false;
+      try {
+        const profile = await apiClient.get('/profile', { withCredentials: true });
+        welcome = needsWaitlistGate(profile.data?.approval_status ?? null);
+      } catch (e) {
+        // completeOnboarding re-reads the status and routes either way
       }
-    } catch (e) {
-      // fall through to the celebration; its button runs the same routing
+      await completeOnboarding(onboardingCompleteRes, { welcome });
     } finally {
       setLoading(false);
     }
-    setPhase('celebration');
   };
 
   // Required last step before the creator is submitted for review: the 30-second intro (3 live takes).
@@ -1482,16 +1483,6 @@ export default function CreatorOnboarding() {
                 onSaved={() => { setIntroOpen(false); finishOnboarding(); }}
               />
             ) : null}
-          </Card>
-        )}
-
-        {phase === 'celebration' && (
-          <Card>
-            <OnboardingCelebration
-              firstName={firstName}
-              loading={loading}
-              onContinue={() => completeOnboarding(onboardingCompleteRes)}
-            />
           </Card>
         )}
 
