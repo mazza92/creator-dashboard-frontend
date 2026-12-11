@@ -46,6 +46,32 @@ async function restoreTake(saved) {
   };
 }
 
+
+// Camera failures are reported to our logs (backend /api/track-event) with the browser and permission state,
+// so we can debug phones we can't hold. Never blocks or throws.
+function reportCameraError(api, err, where) {
+  try {
+    const nav = typeof navigator !== 'undefined' ? navigator : {};
+    const base = {
+      where,
+      name: err && err.name, message: err && String(err.message || '').slice(0, 200),
+      ua: nav.userAgent, secure: typeof window !== 'undefined' ? window.isSecureContext : null,
+      inFrame: typeof window !== 'undefined' ? window.top !== window.self : null,
+      hasMediaDevices: !!(nav.mediaDevices && nav.mediaDevices.getUserMedia),
+      hasRecorder: typeof MediaRecorder !== 'undefined',
+    };
+    const send = (extra) => api.post('/api/track-event', {
+      event: 'intro_camera_error', location: JSON.stringify({ ...base, ...extra }).slice(0, 1500),
+    }).catch(() => {});
+    const perms = nav.permissions && nav.permissions.query;
+    if (!perms) { send({}); return; }
+    Promise.all(['camera', 'microphone'].map((n) => nav.permissions.query({ name: n })
+      .then((r) => r.state).catch(() => 'n/a')))
+      .then(([camera, microphone]) => send({ camera, microphone }))
+      .catch(() => send({}));
+  } catch { /* ignore */ }
+}
+
 export default function IntroRecorder({ onClose, onSaved, script: scriptProp, api = apiClient }) {
   const [sections, setSections] = useState(() => (scriptProp ? normalizeScript(scriptProp) : DEFAULT_TAKES));
   const [stage, setStage] = useState('record'); // record | review | saving | saved
@@ -190,6 +216,7 @@ export default function IntroRecorder({ onClose, onSaved, script: scriptProp, ap
         if (!live) return;
         const detail = [err && err.name, err && err.message].filter(Boolean).join(': ').slice(0, 160);
         setCam({ status: 'error', kind: cameraErrorKind(err), detail });
+        reportCameraError(api, err, 'open');
       });
     return () => { live = false; };
   }, [stage, facing, attempt, stopStream]);
@@ -380,6 +407,7 @@ export default function IntroRecorder({ onClose, onSaved, script: scriptProp, ap
             .catch((err) => {
               const detail = [err && err.name, err && err.message].filter(Boolean).join(': ').slice(0, 160);
               setCam({ status: 'error', kind: cameraErrorKind(err), detail });
+              reportCameraError(api, err, 'retry_tap');
             });
         }}
         onClose={close}
