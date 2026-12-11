@@ -270,7 +270,7 @@ export default function IntroRecorder({ onClose, onSaved, script: scriptProp, ap
     const mimeType = pickRecorderMime();
     let rec;
     try {
-      rec = new MediaRecorder(stream, { ...(mimeType ? { mimeType } : {}), videoBitsPerSecond: 2500000 });
+      rec = new MediaRecorder(stream, { ...(mimeType ? { mimeType } : {}), videoBitsPerSecond: 1200000, audioBitsPerSecond: 96000 }); // ~4.5 MB per 30 s intro (was ~9.5 MB at 2.5 Mbit/s)
     } catch {
       setCam({ status: 'error', kind: 'unsupported' });
       return;
