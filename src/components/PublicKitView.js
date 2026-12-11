@@ -9,7 +9,8 @@ import KitOwnerBar from './KitOwnerBar';
 import { EXAMPLE_SLOTS, coverStyle, resolveCoverUrl, resolveThemeTokens, servicesForNiche, useKitFonts } from '../kit-builder/themes';
 import { normalizeKitLayout } from '../kit-builder/templates';
 import KitPostEmbed, { parseSocialUrl } from '../kit-builder/KitPostEmbed';
-import IntroReel, { hasIntro } from './intro/IntroReel';
+import { hasIntro } from './intro/IntroReel';
+import IntroSpot from './intro/IntroSpot';
 
 const SOCIAL_META = {
   instagram: { Icon: FaInstagram, label: 'Instagram', color: '#E4405F' },
@@ -194,11 +195,11 @@ function PublicKitView({
   ].slice(0, 4);
   const logos = kit.theme.brand_logos || [];
   const testimonials = Array.isArray(kit.theme.testimonials) ? kit.theme.testimonials : [];
-  // 30-second intro: right column next to the name on desktop, full width under it on phones.
+  // 30-second intro: a story player on the right of the hero on desktop, a story ring under the name on phones.
   const intro = hasIntro(kit.intro) ? kit.intro : null;
   const introReel = intro ? (
     <IntroCol $preview={preview}>
-      <IntroReel intro={intro} note="30-second creator introduction" />
+      <IntroSpot intro={intro} preview={preview} />
     </IntroCol>
   ) : null;
 
@@ -532,25 +533,32 @@ const CoverCopy = styled.div`
 // Only used with an intro: without one the cover renders exactly as before (CoverCopy alone, display: contents).
 const CoverRow = styled.div`
   ${p => p.$intro ? `
-    position: relative; z-index: 1; display: flex; align-items: flex-end; justify-content: space-between; gap: 32px;
+    position: relative; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 32px;
     padding-right: 28px;
     > :first-child { flex: 1; min-width: 0; }
-    @media (max-width: 760px) {
+    @media (max-width: 899px) {
       flex-direction: column; align-items: stretch; gap: 0; padding: 0 20px 28px;
-      > :first-child { padding-left: 0; padding-right: 0; padding-bottom: 24px; }
+      > :first-child { padding-left: 0; padding-right: 0; padding-bottom: 20px; }
     }
   ` : 'display: contents;'}
 `;
+// Chapter buttons and the story ring sit on the dark cover here.
 const IntroCol = styled.div`
-  flex-shrink: 0; width: ${p => p.$preview ? '200px' : 'min(320px, 34vw)'}; padding: 28px 0 32px;
-  p { color: rgba(255,255,255,.85); }
-  @media (max-width: 760px) { width: 100%; padding: 0; }
+  flex-shrink: 0; width: ${p => p.$preview ? '200px' : 'min(316px, 34vw)'}; padding: 28px 0 32px;
+  --intro-chip-ink: #fff; --intro-chip-bg: rgba(255,255,255,.12); --intro-chip-line: rgba(255,255,255,.3);
+  --intro-chip-active-bg: #fff; --intro-chip-active-ink: #111827;
+  --intro-ring-ink: #fff; --intro-ring-gap: rgba(0,0,0,.55);
+  @media (max-width: 899px) { width: ${p => p.$preview ? '200px' : '100%'}; padding: 0; }
 `;
 const GalleryIntro = styled.div`
   padding: 0 28px 8px; display: flex; justify-content: center;
-  > div { width: min(360px, 100%); padding: 0; }
-  p { color: var(--kit-muted); }
-  @media (max-width: 640px) { padding: 0 20px 8px; > div { width: 100%; } }
+  > div {
+    width: min(316px, 100%); padding: 0;
+    --intro-chip-ink: var(--kit-ink); --intro-chip-bg: var(--kit-surface); --intro-chip-line: var(--kit-line);
+    --intro-chip-active-bg: var(--kit-ink); --intro-chip-active-ink: var(--kit-bg);
+    --intro-ring-ink: var(--kit-ink); --intro-ring-gap: var(--kit-bg);
+  }
+  @media (max-width: 899px) { padding: 0 20px 8px; justify-content: flex-start; > div { width: 100%; } }
 `;
 const Name = styled.h1`
   margin: 0;

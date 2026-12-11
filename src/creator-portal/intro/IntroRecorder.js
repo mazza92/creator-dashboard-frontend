@@ -13,7 +13,7 @@ import { createUploadQueue } from './introUpload';
 import { clearIntroDraft, loadIntroDraft, saveIntroDraft } from './introDraft';
 
 /**
- * 30-second creator introduction recorder (v1b): three live sections of max 10 s (Meet me / Show me in action /
+ * 30-second creator introduction recorder (v1b): three live sections of max 10 s (Meet me / Product example /
  * Let's create together), each with one prompt, an example line and a tip. One redo per section. Each accepted
  * take uploads in the background (with retries) while the next one is recorded, and takes are kept on the
  * device (IndexedDB) until the intro is saved. The preview plays the three back to back as one clip; "Looks good"
@@ -667,7 +667,11 @@ const ReviewPane = styled.div`
   background: #0b0f17;
 `;
 const ReviewSub = styled.p` margin: 6px 0 16px; color: rgba(255,255,255,.75); font-size: 14px; line-height: 1.4; `;
-const ReelBox = styled.div` width: min(300px, 31vh, 100%); margin: 0 auto; `;
+const ReelBox = styled.div`
+  width: min(280px, 31vh, 100%); margin: 0 auto;
+  --intro-chip-ink: #fff; --intro-chip-bg: rgba(255,255,255,.08); --intro-chip-line: rgba(255,255,255,.25);
+  --intro-chip-active-bg: #fff; --intro-chip-active-ink: #111827;
+`;
 const Redo = styled.div`
   display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 16px 0 4px;
   button {

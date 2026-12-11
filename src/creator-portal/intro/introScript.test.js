@@ -3,7 +3,7 @@ import {
 } from './introScript';
 
 test('the three sections, front camera by default, back camera offered in section 2', () => {
-  expect(DEFAULT_TAKES.map((t) => t.title)).toEqual(['Meet me', 'Show me in action', 'Let’s create together']);
+  expect(DEFAULT_TAKES.map((t) => t.title)).toEqual(['Meet me', 'Product example', 'Let’s create together']);
   expect(DEFAULT_TAKES.map((t) => t.camera)).toEqual(['user', 'environment_ok', 'user']);
   DEFAULT_TAKES.forEach((t) => { expect(t.prompt).toBeTruthy(); expect(t.say).toBeTruthy(); expect(t.tip).toBeTruthy(); });
 });
@@ -26,7 +26,7 @@ test('one redo per section', () => {
 
 test('caption: transcript first, section label as fallback', () => {
   expect(takeCaption({ n: 1, transcript: ' Hi there ', caption: 'Meet me' })).toEqual({ text: 'Hi there', transcript: true });
-  expect(takeCaption({ n: 2, caption: 'Show me in action' })).toEqual({ text: 'Show me in action', transcript: false });
+  expect(takeCaption({ n: 2, caption: 'Show me in action' })).toEqual({ text: 'Product example', transcript: false });
   expect(takeCaption({ n: 3 }).text).toBe('Let’s create together');
   expect(captionSize('short')).toBeGreaterThan(captionSize('x'.repeat(120)));
 });
