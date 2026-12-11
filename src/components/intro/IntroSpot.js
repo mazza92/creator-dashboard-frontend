@@ -15,14 +15,14 @@ function isDesktop() {
 
 /**
  * Where the 30-second intro sits on a public portfolio, without changing the theme around it.
- * Desktop (>= 900px): the inline story player. Phone: a compact story ring ("Watch my 30s intro") that opens the
- * same player full screen. ?intro / #intro links scroll here and start it muted with captions.
- * In the builder preview the inline player always shows.
+ * Every screen size: a compact story ring ("Watch my 30s intro") under the name that opens the player full screen
+ * (founder's choice, Dec 2026; the playable intro also sits first in "Example videos"). ?intro / #intro links
+ * scroll here and open it muted with captions. In the builder preview the inline player shows instead.
  */
 export default function IntroSpot({ intro, preview = false, className }) {
   const takes = introTakes(intro);
   const ref = useRef(null);
-  const [inlineAuto, setInlineAuto] = useState(false);
+  const inlineAuto = false; // builder preview: never auto-start
   const [overlay, setOverlay] = useState(null); // null | 'sound' | 'muted'
 
   useEffect(() => {
@@ -30,8 +30,7 @@ export default function IntroSpot({ intro, preview = false, className }) {
     const reduce = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const el = ref.current;
     if (el && typeof el.scrollIntoView === 'function') el.scrollIntoView({ block: 'center', behavior: reduce ? 'auto' : 'smooth' });
-    if (isDesktop()) setInlineAuto('muted');
-    else setOverlay('muted');
+    setOverlay('muted');
   }, [preview]);
 
   if (!takes.length) return null;
@@ -39,9 +38,11 @@ export default function IntroSpot({ intro, preview = false, className }) {
 
   return (
     <Spot id="intro" ref={ref} className={className} $preview={preview} data-testid="intro-spot">
-      <Inline $preview={preview}>
-        <IntroReel intro={intro} autoStart={inlineAuto} />
-      </Inline>
+      {preview ? (
+        <Inline $preview>
+          <IntroReel intro={intro} autoStart={inlineAuto} />
+        </Inline>
+      ) : null}
       {!preview ? (
         <Ring type="button" onClick={() => setOverlay('sound')} aria-label="Watch my 30s intro">
           <Circle aria-hidden="true">
@@ -119,7 +120,6 @@ const Ring = styled.button`
   display: inline-flex; align-items: center; gap: 12px; padding: 4px 14px 4px 4px; margin: 0;
   border: 0; background: transparent; color: var(--intro-ring-ink, inherit); cursor: pointer; text-align: left;
   font-family: ${FONT}; -webkit-tap-highlight-color: transparent;
-  @media ${DESKTOP_QUERY} { display: none; }
   &:focus-visible { outline: 3px solid #34D399; outline-offset: 3px; border-radius: 999px; }
 `;
 const Circle = styled.span`
@@ -144,5 +144,6 @@ const RingText = styled.span`
 `;
 const Overlay = styled.div`
   position: fixed; inset: 0; z-index: 2147483000; background: #000;
+  @media ${DESKTOP_QUERY} { background: rgba(8, 10, 14, .88); }
   display: flex; align-items: center; justify-content: center; overscroll-behavior: contain; touch-action: pan-x;
 `;

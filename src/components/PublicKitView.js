@@ -374,7 +374,7 @@ function PublicKitView({
                 </ShareBtn>
               ) : <span />}
             </CoverBar>
-            <CoverRow $intro={!!intro}>
+            <CoverRow $intro={!!intro && preview}>
             <CoverCopy>
               <Name as={preview ? 'h2' : undefined}>{displayName}</Name>
               {headline ? <Lead>{headline}</Lead> : null}
@@ -390,8 +390,9 @@ function PublicKitView({
                 </CoverMeta>
               )}
               <CoverCta href={brandCta} onClick={onContactClick}>Let’s work together</CoverCta>
+              {intro && !preview ? <IntroUnderCta>{introReel}</IntroUnderCta> : null}
             </CoverCopy>
-            {introReel}
+            {preview ? introReel : null}
             </CoverRow>
           </Cover>
         )}
@@ -546,6 +547,11 @@ const CoverRow = styled.div`
       > :first-child { padding-left: 0; padding-right: 0; padding-bottom: 20px; }
     }
   ` : 'display: contents;'}
+`;
+// Live portfolio: the story ring sits under "Let's work together" at every width.
+const IntroUnderCta = styled.div`
+  margin-top: 22px;
+  > div { width: auto !important; padding: 0 !important; }
 `;
 // Chapter buttons and the story ring sit on the dark cover here.
 const IntroCol = styled.div`
