@@ -25,12 +25,12 @@ const LEADS = {
 
 const STEPS = {
   iphone: {
-    label: 'iPhone (Safari)',
+    label: 'iPhone',
     steps: [
-      'Tap “aA” on the left of the address bar, then “Website Settings”.',
-      'Set Camera and Microphone to “Allow”.',
-      'Still blocked? Open the Settings app → Safari → Camera and Microphone → “Allow” (or “Ask”).',
-      'Come back here and tap “Try again”.',
+      'Safari: tap “aA” on the left of the address bar → “Website Settings” → set Camera and Microphone to “Allow”.',
+      'Chrome: open the iPhone Settings app → scroll to “Chrome” → turn on Camera and Microphone.',
+      'Still blocked in Safari? Settings app → Safari → Camera and Microphone → “Ask” or “Allow”.',
+      'Come back here, tap “Try again”, then tap “Allow” when your phone asks.',
     ],
   },
   android: {
