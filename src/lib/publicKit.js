@@ -110,5 +110,6 @@ export function normalizePublicKit(raw) {
     brands: collabBrands,
     layout: normalizeKitLayout(raw.kit_layout || raw.layout),
     theme,
+    intro: raw.intro && Array.isArray(raw.intro.takes) && raw.intro.takes.length ? raw.intro : null,
   };
 }

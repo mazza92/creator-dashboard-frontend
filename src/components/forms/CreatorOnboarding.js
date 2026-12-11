@@ -12,6 +12,9 @@ import { scrapeHelpFromError } from '../../utils/scrapeHelp';
 import { needsWaitlistGate, WAITLIST_PATH } from '../../utils/creatorApproval';
 import CountryCombobox from './CountryCombobox';
 import GoalSetup from '../../creator-portal/tracker/GoalSetup';
+import IntroRecorder from '../../creator-portal/intro/IntroRecorder';
+import IntroOnboardingCard from '../../creator-portal/intro/IntroOnboardingCard';
+import { hasIntro } from '../intro/IntroReel';
 import { OTHER_COUNTRY, detectCountry } from '../../utils/countries';
 import {
   OnboardingSurveyStep1,
@@ -711,7 +714,8 @@ const SCRAPABLE_PLATFORMS = ['instagram', 'tiktok', 'youtube'];
 
 export default function CreatorOnboarding() {
   const [searchParams] = useSearchParams();
-  const [phase, setPhase] = useState('profile'); // profile | goal | survey | celebration
+  const [phase, setPhase] = useState('profile'); // profile | goal | survey | intro | celebration
+  const [introOpen, setIntroOpen] = useState(false);
   const [surveyStep, setSurveyStep] = useState(1);
   const [profileStep, setProfileStep] = useState(1);
   const [surveyDone, setSurveyDone] = useState(false);
@@ -822,9 +826,25 @@ export default function CreatorOnboarding() {
     setPhase('celebration');
   };
 
+  // Required last step before the creator is submitted for review: the 30-second intro (3 live takes).
+  // Someone who already saved one (e.g. reloaded the page) goes straight through.
+  const goToIntro = async () => {
+    setError('');
+    try {
+      const res = await apiClient.get('/api/creator/intro');
+      if (hasIntro(res.data?.intro)) {
+        finishOnboarding();
+        return;
+      }
+    } catch (e) {
+      // show the step; saving the intro is what lets them continue
+    }
+    setPhase('intro');
+  };
+
   const finishSurveyAndCelebrate = () => {
     setSurveyDone(true);
-    finishOnboarding();
+    goToIntro();
   };
 
   const skipSurvey = async (atStep) => {
@@ -1253,7 +1273,7 @@ export default function CreatorOnboarding() {
   const afterGoal = () => {
     setError('');
     if (surveyDone) {
-      finishOnboarding();
+      goToIntro();
     } else {
       setSurveyStep(1);
       setPhase('survey');
@@ -1441,6 +1461,27 @@ export default function CreatorOnboarding() {
               onContinue={handleSurveyStep3}
               onSkip={() => skipSurvey(3)}
             />
+          </Card>
+        )}
+
+        {phase === 'intro' && (
+          <Card>
+            <ProgressWrap>
+              <ProgressTop>
+                <span>Last step</span>
+                <ProgressPct>Required</ProgressPct>
+              </ProgressTop>
+              <ProgressTrack>
+                <ProgressFill $pct={98} />
+              </ProgressTrack>
+            </ProgressWrap>
+            <IntroOnboardingCard disabled={loading} error={error} onStart={() => setIntroOpen(true)} />
+            {introOpen ? (
+              <IntroRecorder
+                onClose={() => setIntroOpen(false)}
+                onSaved={() => { setIntroOpen(false); finishOnboarding(); }}
+              />
+            ) : null}
           </Card>
         )}
 

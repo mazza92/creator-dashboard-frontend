@@ -99,6 +99,8 @@ async function getMediaKit(username) {
         regions: merged.regions || [],
         primary_age_range: merged.primary_age_range,
         bio: merged.bio || null,
+        // 30-second intro (3 takes); null when the creator has none yet.
+        intro: merged.intro || null,
       }
     };
   } catch (error) {

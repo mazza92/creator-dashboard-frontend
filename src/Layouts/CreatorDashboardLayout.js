@@ -676,7 +676,7 @@ const CreatorDashboardLayout = () => {
     let live = true;
     const apply = (st) => {
       if (!st || st.score >= 80) { setKitTodo(0); return; }
-      setKitTodo(STRENGTH_STEPS.filter((step) => step.id !== 'brands' && !st.done[step.id]).length);
+      setKitTodo(STRENGTH_STEPS.filter((step) => step.id !== 'brands' && step.id !== 'intro' && !st.done[step.id]).length);
     };
     try {
       const cached = JSON.parse(sessionStorage.getItem('nc_kit_strength') || 'null');

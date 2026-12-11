@@ -9,6 +9,7 @@ import KitOwnerBar from './KitOwnerBar';
 import { EXAMPLE_SLOTS, coverStyle, resolveCoverUrl, resolveThemeTokens, servicesForNiche, useKitFonts } from '../kit-builder/themes';
 import { normalizeKitLayout } from '../kit-builder/templates';
 import KitPostEmbed, { parseSocialUrl } from '../kit-builder/KitPostEmbed';
+import IntroReel, { hasIntro } from './intro/IntroReel';
 
 const SOCIAL_META = {
   instagram: { Icon: FaInstagram, label: 'Instagram', color: '#E4405F' },
@@ -193,6 +194,13 @@ function PublicKitView({
   ].slice(0, 4);
   const logos = kit.theme.brand_logos || [];
   const testimonials = Array.isArray(kit.theme.testimonials) ? kit.theme.testimonials : [];
+  // 30-second intro: right column next to the name on desktop, full width under it on phones.
+  const intro = hasIntro(kit.intro) ? kit.intro : null;
+  const introReel = intro ? (
+    <IntroCol $preview={preview}>
+      <IntroReel intro={intro} note="30-second creator introduction" />
+    </IntroCol>
+  ) : null;
 
 
   const workSection = (
@@ -360,6 +368,7 @@ function PublicKitView({
                 </ShareBtn>
               ) : <span />}
             </CoverBar>
+            <CoverRow $intro={!!intro}>
             <CoverCopy>
               <Name as={preview ? 'h2' : undefined}>{displayName}</Name>
               {headline ? <Lead>{headline}</Lead> : null}
@@ -376,6 +385,8 @@ function PublicKitView({
               )}
               <CoverCta href={brandCta} onClick={onContactClick}>Let’s work together</CoverCta>
             </CoverCopy>
+            {introReel}
+            </CoverRow>
           </Cover>
         )}
 
@@ -390,6 +401,7 @@ function PublicKitView({
               <CoverCta href={brandCta} onClick={onContactClick}>Let’s work together</CoverCta>
             </GalleryHead>
           )}
+          {layout === 'gallery' && introReel ? <GalleryIntro>{introReel}</GalleryIntro> : null}
 
           {layout === 'ratecard' ? (
             <>
@@ -516,6 +528,29 @@ const CoverCopy = styled.div`
   padding: 48px 28px 56px;
   max-width: 760px;
   @media (max-width: 640px) { padding: 32px 20px 44px; }
+`;
+// Only used with an intro: without one the cover renders exactly as before (CoverCopy alone, display: contents).
+const CoverRow = styled.div`
+  ${p => p.$intro ? `
+    position: relative; z-index: 1; display: flex; align-items: flex-end; justify-content: space-between; gap: 32px;
+    padding-right: 28px;
+    > :first-child { flex: 1; min-width: 0; }
+    @media (max-width: 760px) {
+      flex-direction: column; align-items: stretch; gap: 0; padding: 0 20px 28px;
+      > :first-child { padding-left: 0; padding-right: 0; padding-bottom: 24px; }
+    }
+  ` : 'display: contents;'}
+`;
+const IntroCol = styled.div`
+  flex-shrink: 0; width: ${p => p.$preview ? '200px' : 'min(320px, 34vw)'}; padding: 28px 0 32px;
+  p { color: rgba(255,255,255,.85); }
+  @media (max-width: 760px) { width: 100%; padding: 0; }
+`;
+const GalleryIntro = styled.div`
+  padding: 0 28px 8px; display: flex; justify-content: center;
+  > div { width: min(360px, 100%); padding: 0; }
+  p { color: var(--kit-muted); }
+  @media (max-width: 640px) { padding: 0 20px 8px; > div { width: 100%; } }
 `;
 const Name = styled.h1`
   margin: 0;

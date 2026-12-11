@@ -12,7 +12,9 @@ import { normalizeKitLayout } from '../kit-builder/templates';
 import { clearKitDraft, readKitDraft } from '../kit-builder/draft';
 import PortfolioCoach from '../kit-builder/PortfolioCoach';
 import PortfolioStrengthCard from '../kit-builder/PortfolioStrengthCard';
-import { portfolioStrength } from '../kit-builder/portfolioStrength';
+import { introDone, portfolioStrength } from '../kit-builder/portfolioStrength';
+import IntroRecorder from './intro/IntroRecorder';
+import { INTRO_NAME, INTRO_SUB, introStatusBadge } from './intro/introScript';
 
 const COACH_SEEN_KEY = 'nc_portfolio_coach_seen';
 
@@ -128,6 +130,11 @@ const PortfolioBuilder = ({ currentUser }) => {
   const [studioReady, setStudioReady] = useState(false);
   const [coachOpen, setCoachOpen] = useState(false);
   const [editorKey, setEditorKey] = useState(0);
+  // 30-second intro (GET /api/creator/intro): drives the intro card, the coach step and the strength score.
+  const [intro, setIntro] = useState(null);
+  const [introOpen, setIntroOpen] = useState(
+    () => typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('intro') === '1',
+  );
   const saveTimer = useRef(null);
   const latestDraft = useRef(null);
   const saveChain = useRef(Promise.resolve());
@@ -157,11 +164,14 @@ const PortfolioBuilder = ({ currentUser }) => {
   useEffect(() => {
     (async () => {
       try {
-        const [settingsRes, postsRes, subRes] = await Promise.all([
+        const [settingsRes, postsRes, subRes, introRes] = await Promise.all([
           apiClient.get('/api/portfolio/settings').catch(() => null),
           apiClient.get('/api/portfolio/posts').catch(() => null),
           apiClient.get('/api/subscription/status').catch(() => null),
+          apiClient.get('/api/creator/intro').catch(() => null),
         ]);
+        const savedIntro = introRes?.data?.intro || null;
+        setIntro(savedIntro);
         setSubscriptionTier(subRes?.data?.tier || 'free');
         const loadedPosts = Array.isArray(postsRes?.data) ? postsRes.data : [];
 
@@ -188,7 +198,7 @@ const PortfolioBuilder = ({ currentUser }) => {
         // Open the coach by itself once for portfolios brands would barely act on, or on ?coach=1 (dashboard card).
         const wantCoach = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('coach') === '1';
         const avatar = settings.avatar_url || currentUser?.image_profile || currentUser?.avatar_url || '';
-        if (wantCoach || (!coachSeen() && portfolioStrength(settings, { avatarUrl: avatar }).score < 50)) {
+        if (wantCoach || (!coachSeen() && portfolioStrength(settings, { avatarUrl: avatar, hasIntro: introDone(savedIntro) }).score < 50)) {
           setCoachOpen(true);
         }
       } catch (e) {
@@ -336,7 +346,9 @@ const PortfolioBuilder = ({ currentUser }) => {
   };
 
   const avatarUrl = extras.avatarUrl;
-  const strength = portfolioStrength(kitSettings || {}, { avatarUrl });
+  const hasIntro = introDone(intro) || (!intro && kitSettings?.has_intro === true);
+  const introBadge = introStatusBadge(intro, kitSettings || {});
+  const strength = portfolioStrength(kitSettings || {}, { avatarUrl, hasIntro });
   if (typeof window !== 'undefined' && kitSettings) {
     const sig = `${strength.score}`;
     if (window.__ncKitStrengthSig !== sig) {
@@ -346,7 +358,7 @@ const PortfolioBuilder = ({ currentUser }) => {
   }
   const scoreDraft = (draft) => portfolioStrength(
     { ...draftToSettingsPatch(draft, currentUser), avatar_url: avatarUrl, kit_tagline: kitSettings?.kit_tagline },
-    { avatarUrl },
+    { avatarUrl, hasIntro },
   );
 
   const coachSave = async (draft) => {
@@ -387,6 +399,26 @@ const PortfolioBuilder = ({ currentUser }) => {
           ) : null}
         </div>
       </DashHeader>
+
+      <IntroCard>
+        {hasIntro && intro?.thumb_url ? <img src={intro.thumb_url} alt="" /> : <IntroIcon aria-hidden="true">▶</IntroIcon>}
+        <div>
+          <b>
+            {INTRO_NAME}
+            {introBadge ? <IntroBadge $tone={introBadge.tone}>{introBadge.tone === 'redo' ? 'Needs a new take' : introBadge.label}</IntroBadge> : null}
+          </b>
+          <span>
+            {introBadge && introBadge.tone === 'redo'
+              ? (introBadge.label.replace(/^Needs a new take:?\s*/, '') || 'Our team asked for a new take.')
+              : introBadge && introBadge.tone === 'review'
+                ? 'We’re checking it. It goes live on your portfolio once approved.'
+                : introBadge ? 'Brands see it first on your portfolio.' : INTRO_SUB}
+          </span>
+        </div>
+        <button type="button" onClick={() => setIntroOpen(true)}>
+          {!introBadge ? 'Record' : introBadge.tone === 'redo' ? 'Record a new take' : 'Record again'}
+        </button>
+      </IntroCard>
 
       {strength.score < 100 && !coachOpen ? (
         <PortfolioStrengthCard score={strength.score} onStart={() => setCoachOpen(true)} />
@@ -442,8 +474,24 @@ const PortfolioBuilder = ({ currentUser }) => {
           onSave={coachSave}
           scoreDraft={scoreDraft}
           kitUrl={slug ? `https://newcollab.co/kit/${slug}` : ''}
+          hasIntro={hasIntro}
+          onIntroSaved={setIntro}
           onClose={closeCoach}
           onCustomize={async () => { await closeCoach(); setTimeout(() => window.scrollTo({ top: 0, behavior: 'smooth' }), 50); }}
+        />
+      ) : null}
+
+      {introOpen ? (
+        <IntroRecorder
+          onClose={() => {
+            setIntroOpen(false);
+            if (typeof window !== 'undefined' && window.location.search.includes('intro=1')) {
+              const url = new URL(window.location.href);
+              url.searchParams.delete('intro');
+              window.history.replaceState(null, '', url.toString());
+            }
+          }}
+          onSaved={setIntro}
         />
       ) : null}
 
@@ -469,6 +517,30 @@ const Page = styled.div`
     padding: 0 12px 24px;
   }
 `;
+const IntroCard = styled.div`
+  display: flex; align-items: center; gap: 14px; background: #fff; border: 1px solid #E5E7EB; border-radius: 18px;
+  padding: 12px 14px; margin: 0 0 12px;
+  img { width: 40px; height: 71px; object-fit: cover; border-radius: 8px; flex-shrink: 0; background: #111827; }
+  div { flex: 1; min-width: 0; }
+  b { display: block; font-size: 15px; font-weight: 800; color: #111827; }
+  span { display: block; font-size: 13px; color: #4B5563; margin-top: 2px; line-height: 1.35; }
+  button {
+    flex-shrink: 0; border: 0; cursor: pointer; background: #111827; color: #fff; border-radius: 999px;
+    padding: 11px 16px; font: 700 13.5px/1 inherit; font-family: inherit;
+  }
+  @media (max-width: 520px) { flex-wrap: wrap; button { width: 100%; } }
+`;
+const IntroBadge = styled.em`
+  display: inline-block; margin-left: 8px; vertical-align: 2px; font-style: normal; font-size: 11.5px; font-weight: 800;
+  border-radius: 999px; padding: 3px 8px;
+  background: ${(p) => (p.$tone === 'live' ? '#ECFDF5' : p.$tone === 'redo' ? '#FEF2F2' : '#FFFBEB')};
+  color: ${(p) => (p.$tone === 'live' ? '#065F46' : p.$tone === 'redo' ? '#B91C1C' : '#92400E')};
+`;
+const IntroIcon = styled.span`
+  width: 40px; height: 40px; border-radius: 12px; background: #ECFDF5; color: #0D7A5F; display: grid; place-items: center;
+  font-size: 15px; flex-shrink: 0;
+`;
+
 const DashHeader = styled.div`
   padding: 8px 0 16px;
   display: flex;

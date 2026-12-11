@@ -38,6 +38,7 @@ import {
 import { categoryLabel, normalizeCategory, NICHE_OPTIONS } from '../constants/brandCategories';
 import { getCategoryColors } from '../utils/categoryColors';
 import CreatorApprovalQueue from './CreatorApprovalQueue';
+import AdminIntroReviews from './AdminIntroReviews';
 import { SERVED_COUNTRIES, countryLabel } from '../utils/countries';
 
 const { Option } = Select;
@@ -774,6 +775,11 @@ const CreatorsAdmin = () => {
                 onSnapshot={setApprovalSnapshot}
               />
             ),
+          },
+          {
+            key: 'intros',
+            label: 'Intro reviews',
+            children: <AdminIntroReviews getApiConfig={getApiConfig} />,
           },
           {
             key: 'directory',
