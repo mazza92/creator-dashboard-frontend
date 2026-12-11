@@ -75,11 +75,16 @@ export default function IntroRecorder({ onClose, onSaved, script: scriptProp, ap
   if (!queueRef.current) queueRef.current = createUploadQueue(api, { onChange: setUpload });
 
   // Script: personal lines from the backend; the defaults keep the recorder usable if that call fails.
+  // The same call says whose recorder this is, so device drafts stay with their own account.
+  const [owner, setOwner] = useState(null);
   useEffect(() => {
-    if (scriptProp) return undefined;
     let live = true;
     api.get('/api/creator/intro')
-      .then((res) => { if (live) setSections(normalizeScript(res?.data?.script)); })
+      .then((res) => {
+        if (!live) return;
+        if (res?.data?.creator_id != null) setOwner(res.data.creator_id);
+        if (!scriptProp) setSections(normalizeScript(res?.data?.script));
+      })
       .catch(() => {});
     return () => { live = false; };
   }, [api, scriptProp]);
@@ -88,9 +93,9 @@ export default function IntroRecorder({ onClose, onSaved, script: scriptProp, ap
     const ok = await saveIntroDraft({
       takes: list.map((t) => (t ? { blob: t.blob, mime: t.mime, durationMs: t.durationMs, posterBlob: t.poster.blob } : null)),
       redoUsed: used,
-    });
+    }, owner);
     setDraftKept(ok);
-  }, []);
+  }, [owner]);
 
   const enqueueTake = useCallback((i, t) => {
     const q = queueRef.current;
@@ -109,7 +114,8 @@ export default function IntroRecorder({ onClose, onSaved, script: scriptProp, ap
   // Takes kept on this device from an earlier visit: restore them and resume where the creator stopped.
   useEffect(() => {
     let live = true;
-    loadIntroDraft().then(async (draft) => {
+    if (owner == null) return undefined;
+    loadIntroDraft(owner).then(async (draft) => {
       if (!live || !draft) return;
       const restored = await Promise.all(draft.takes.slice(0, 3).map(restoreTake));
       if (!live || !restored.some(Boolean)) return;
@@ -123,7 +129,7 @@ export default function IntroRecorder({ onClose, onSaved, script: scriptProp, ap
       if (missing >= 0) setIdx(missing); else setStage('review');
     });
     return () => { live = false; };
-  }, [enqueueTake, enqueueThumb]);
+  }, [owner, enqueueTake, enqueueThumb]);
 
   useEffect(() => {
     const prev = document.body.style.overflow;

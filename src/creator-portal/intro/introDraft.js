@@ -28,19 +28,27 @@ function tx(mode, fn) {
 }
 
 /** draft: { takes: [{ blob, mime, durationMs, posterBlob } | null] x3, redoUsed: [bool x3] } */
-export async function saveIntroDraft(draft) {
+export async function saveIntroDraft(draft, owner) {
+  // Drafts belong to one account: never keep takes we can't attribute (shared phones).
+  if (owner == null) return false;
   try {
-    await tx('readwrite', (store) => store.put({ ...draft, savedAt: Date.now() }, KEY));
+    await tx('readwrite', (store) => store.put({ ...draft, owner: String(owner), savedAt: Date.now() }, KEY));
     return true;
   } catch {
     return false;
   }
 }
 
-export async function loadIntroDraft() {
+export async function loadIntroDraft(owner) {
+  if (owner == null) return null;
   try {
     const draft = await tx('readonly', (store) => store.get(KEY));
     if (!draft || !Array.isArray(draft.takes) || Date.now() - (draft.savedAt || 0) > MAX_AGE_MS) return null;
+    if (String(draft.owner) !== String(owner)) {
+      // Someone else's unsaved takes on this device: drop them rather than show or upload them.
+      await clearIntroDraft();
+      return null;
+    }
     if (!draft.takes.some(Boolean)) return null;
     return draft;
   } catch {
