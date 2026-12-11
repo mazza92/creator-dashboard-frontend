@@ -415,9 +415,19 @@ const PortfolioBuilder = ({ currentUser }) => {
                 : introBadge ? 'Brands see it first on your portfolio.' : INTRO_SUB}
           </span>
         </div>
-        <button type="button" onClick={() => setIntroOpen(true)}>
-          {!introBadge ? 'Record' : introBadge.tone === 'redo' ? 'Record a new take' : 'Record again'}
-        </button>
+        {!introBadge || introBadge.tone === 'redo' ? (
+          <button type="button" onClick={() => setIntroOpen(true)}>
+            {!introBadge ? 'Record' : 'Record a new take'}
+          </button>
+        ) : (
+          // Live or in review: nothing to do. Watching is the main action; re-recording stays possible but quiet.
+          <IntroActions>
+            {introBadge.tone === 'live' && slug ? (
+              <a href={`https://newcollab.co/kit/${slug}?intro`} target="_blank" rel="noopener noreferrer">Watch it ▶</a>
+            ) : null}
+            <IntroRedo type="button" onClick={() => setIntroOpen(true)}>Record a new version</IntroRedo>
+          </IntroActions>
+        )}
       </IntroCard>
 
       {strength.score < 100 && !coachOpen ? (
@@ -529,6 +539,18 @@ const IntroCard = styled.div`
     padding: 11px 16px; font: 700 13.5px/1 inherit; font-family: inherit;
   }
   @media (max-width: 520px) { flex-wrap: wrap; button { width: 100%; } }
+`;
+const IntroActions = styled.div`
+  flex: 0 0 auto !important; display: flex; flex-direction: column; align-items: flex-end; gap: 6px;
+  a {
+    background: #111827; color: #fff; border-radius: 999px; padding: 10px 16px; font-weight: 700; font-size: 13.5px;
+    text-decoration: none; white-space: nowrap;
+  }
+  @media (max-width: 520px) { width: 100%; flex-direction: row; justify-content: space-between; align-items: center; }
+`;
+const IntroRedo = styled.button`
+  && { background: none; color: #6B7280; padding: 4px 2px; width: auto; font-weight: 600; font-size: 12.5px;
+       text-decoration: underline; text-underline-offset: 3px; }
 `;
 const IntroBadge = styled.em`
   display: inline-block; margin-left: 8px; vertical-align: 2px; font-style: normal; font-size: 11.5px; font-weight: 800;
