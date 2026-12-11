@@ -115,40 +115,6 @@ export async function composeThumb(posters) {
   });
   return canvasToBlob(canvas, 0.84);
 }
-
-/**
- * Uploads the 7 files (3 takes, 3 posters, thumb) straight to storage with signed URLs, then saves the intro.
- * files: [{ slot, blob, mime }]. state: { batch, done: { slot: public_url } } is mutated so a retry resumes.
- */
-export async function uploadIntroFiles(api, files, state, onProgress = () => {}) {
-  const total = files.reduce((sum, f) => sum + (f.blob.size || 0), 0) || 1;
-  let sent = files.filter((f) => state.done[f.slot]).reduce((sum, f) => sum + (f.blob.size || 0), 0);
-  onProgress({ pct: Math.round((sent / total) * 100), file: Object.keys(state.done).length, of: files.length });
-  for (const f of files) {
-    if (state.done[f.slot]) continue; // eslint-disable-line no-continue
-    let sign;
-    try {
-      const res = await api.post('/api/creator/intro/upload-url', { slot: f.slot, mime: f.mime, ...(state.batch ? { batch: state.batch } : {}) });
-      sign = res.data || {};
-    } catch (e) {
-      throw new Error(introApiError(e, 'Could not start the upload. Check your connection and try again.'));
-    }
-    if (!sign.upload_url || !sign.public_url) throw new Error(sign.error || 'Could not start the upload. Try again.');
-    if (sign.batch) state.batch = sign.batch; // eslint-disable-line no-param-reassign
-    let put;
-    try {
-      put = await fetch(sign.upload_url, { method: 'PUT', body: f.blob, headers: { 'Content-Type': f.mime } });
-    } catch {
-      throw new Error('Upload interrupted. Check your connection and try again.');
-    }
-    if (!put.ok) throw new Error(`Upload failed (${put.status}). Try again.`);
-    state.done[f.slot] = sign.public_url; // eslint-disable-line no-param-reassign
-    sent += f.blob.size || 0;
-    onProgress({ pct: Math.round((sent / total) * 100), file: Object.keys(state.done).length, of: files.length });
-  }
-  return state.done;
-}
-
 /** Why getUserMedia failed, in the words the help screen uses. */
 export function cameraErrorKind(err, { secure = true, hasApi = true } = {}) {
   if (!secure) return 'insecure';

@@ -14,6 +14,7 @@ import PortfolioCoach from '../kit-builder/PortfolioCoach';
 import PortfolioStrengthCard from '../kit-builder/PortfolioStrengthCard';
 import { introDone, portfolioStrength } from '../kit-builder/portfolioStrength';
 import IntroRecorder from './intro/IntroRecorder';
+import { INTRO_NAME, INTRO_SUB, introStatusBadge } from './intro/introScript';
 
 const COACH_SEEN_KEY = 'nc_portfolio_coach_seen';
 
@@ -345,7 +346,8 @@ const PortfolioBuilder = ({ currentUser }) => {
   };
 
   const avatarUrl = extras.avatarUrl;
-  const hasIntro = introDone(intro);
+  const hasIntro = introDone(intro) || (!intro && kitSettings?.has_intro === true);
+  const introBadge = introStatusBadge(intro, kitSettings || {});
   const strength = portfolioStrength(kitSettings || {}, { avatarUrl, hasIntro });
   if (typeof window !== 'undefined' && kitSettings) {
     const sig = `${strength.score}`;
@@ -399,12 +401,23 @@ const PortfolioBuilder = ({ currentUser }) => {
       </DashHeader>
 
       <IntroCard>
-        {hasIntro && intro.thumb_url ? <img src={intro.thumb_url} alt="" /> : <IntroIcon aria-hidden="true">▶</IntroIcon>}
+        {hasIntro && intro?.thumb_url ? <img src={intro.thumb_url} alt="" /> : <IntroIcon aria-hidden="true">▶</IntroIcon>}
         <div>
-          <b>{hasIntro ? 'Your 30-second intro is live' : 'Add your 30-second intro'}</b>
-          <span>{hasIntro ? 'Brands see it first on your portfolio.' : 'Brands watch it first. Three short takes, we write what to say.'}</span>
+          <b>
+            {INTRO_NAME}
+            {introBadge ? <IntroBadge $tone={introBadge.tone}>{introBadge.tone === 'redo' ? 'Needs a new take' : introBadge.label}</IntroBadge> : null}
+          </b>
+          <span>
+            {introBadge && introBadge.tone === 'redo'
+              ? (introBadge.label.replace(/^Needs a new take:?\s*/, '') || 'Our team asked for a new take.')
+              : introBadge && introBadge.tone === 'review'
+                ? 'We’re checking it. It goes live on your portfolio once approved.'
+                : introBadge ? 'Brands see it first on your portfolio.' : INTRO_SUB}
+          </span>
         </div>
-        <button type="button" onClick={() => setIntroOpen(true)}>{hasIntro ? 'Replace intro' : 'Add intro'}</button>
+        <button type="button" onClick={() => setIntroOpen(true)}>
+          {!introBadge ? 'Record' : introBadge.tone === 'redo' ? 'Record a new take' : 'Record again'}
+        </button>
       </IntroCard>
 
       {strength.score < 100 && !coachOpen ? (
@@ -516,6 +529,12 @@ const IntroCard = styled.div`
     padding: 11px 16px; font: 700 13.5px/1 inherit; font-family: inherit;
   }
   @media (max-width: 520px) { flex-wrap: wrap; button { width: 100%; } }
+`;
+const IntroBadge = styled.em`
+  display: inline-block; margin-left: 8px; vertical-align: 2px; font-style: normal; font-size: 11.5px; font-weight: 800;
+  border-radius: 999px; padding: 3px 8px;
+  background: ${(p) => (p.$tone === 'live' ? '#ECFDF5' : p.$tone === 'redo' ? '#FEF2F2' : '#FFFBEB')};
+  color: ${(p) => (p.$tone === 'live' ? '#065F46' : p.$tone === 'redo' ? '#B91C1C' : '#92400E')};
 `;
 const IntroIcon = styled.span`
   width: 40px; height: 40px; border-radius: 12px; background: #ECFDF5; color: #0D7A5F; display: grid; place-items: center;

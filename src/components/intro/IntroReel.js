@@ -2,11 +2,14 @@
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import styled from 'styled-components';
+import { captionSize, takeCaption } from '../../creator-portal/intro/introScript';
 
 /**
- * Creator intro reel (v1): three takes stacked as horizontal panels. Playback is sequential with ONE <video>
- * element that moves over the active panel, so two takes can never play with sound at once and the tap that
- * started playback keeps unlocking sound on iOS for takes 2 and 3. Tap a panel to jump to it.
+ * 30-second creator introduction reel (v1b): three takes stacked as panels that play as ONE 30-second clip.
+ * Two <video> buffers alternate: while one plays a take, the other already holds the next take (preloaded),
+ * so the swap at the end of a take has no gap. Only one buffer ever plays; the first tap also unlocks the second
+ * buffer so iOS keeps the sound on. One progress bar runs across the whole intro. The playing take shows its
+ * transcript as a subtitle (falls back to the section label). Tap a panel to jump to it.
  */
 
 export function introTakes(intro) {
@@ -22,111 +25,170 @@ export function hasIntro(intro) {
   return introTakes(intro).length > 0;
 }
 
+/** Where take i starts in the stitched clip, and the clip length (ms). Missing durations count as 10 s. */
+export function stitchTimeline(takes) {
+  const lengths = takes.map((t) => Math.max(1, Number(t && t.duration_ms) || 10000));
+  const starts = lengths.map((_, i) => lengths.slice(0, i).reduce((a, b) => a + b, 0));
+  return { starts, total: lengths.reduce((a, b) => a + b, 0) };
+}
+
 const GAP = 3;
+
+function safePlay(video, onFail) {
+  const p = video.play();
+  if (p && typeof p.catch === 'function') p.catch(() => onFail && onFail());
+}
 
 export default function IntroReel({ intro, note = '', compact = false, className }) {
   const takes = introTakes(intro);
-  const videoRef = useRef(null);
+  const n = takes.length;
+  const bufA = useRef(null);
+  const bufB = useRef(null);
+  const unlocked = useRef(false);
   const [active, setActive] = useState(-1);
   const [playing, setPlaying] = useState(false);
+  const [loaded, setLoaded] = useState([-1, -1]); // take index held by buffer A / B
   const [progress, setProgress] = useState(0);
+  const { starts, total } = stitchTimeline(takes);
 
-  const playTake = useCallback((i) => {
-    const video = videoRef.current;
+  const buffers = () => [bufA.current, bufB.current];
+
+  const load = useCallback((b, i) => {
+    const video = [bufA.current, bufB.current][b];
     const take = takes[i];
     if (!video || !take) return;
-    video.pause();
-    video.muted = false;
     if (video.getAttribute('src') !== take.video_url) video.src = take.video_url;
+    video.preload = 'auto';
     try { video.currentTime = 0; } catch { /* not loaded yet */ }
-    setActive(i);
-    setProgress(0);
-    setPlaying(true);
-    const p = video.play();
-    if (p && typeof p.catch === 'function') p.catch(() => setPlaying(false));
+    setLoaded((prev) => { const next = prev.slice(); next[b] = i; return next; });
   }, [takes]);
 
+  /** Start the stitched clip at take i (a tap: also unlocks the other buffer for sound on iOS). */
+  const playFrom = useCallback((i) => {
+    const vids = buffers();
+    if (!vids[0] || !vids[1] || !takes[i]) return;
+    vids.forEach((v) => v.pause());
+    const b = i % 2;
+    const other = 1 - b;
+    load(b, i);
+    vids[b].muted = false;
+    if (!unlocked.current) {
+      unlocked.current = true;
+      vids[other].muted = false;
+      const p = vids[other].play();
+      vids[other].pause();
+      if (p && typeof p.catch === 'function') p.catch(() => {});
+    }
+    if (takes[i + 1]) load(other, i + 1);
+    setActive(i);
+    setPlaying(true);
+    setProgress(starts[i] / total);
+    safePlay(vids[b], () => setPlaying(false));
+  }, [load, takes, starts, total]);
+
   const stop = useCallback(() => {
-    const video = videoRef.current;
-    if (video) video.pause();
+    buffers().forEach((v) => v && v.pause());
     setPlaying(false);
     setActive(-1);
     setProgress(0);
   }, []);
 
-  const onEnded = () => {
-    if (active >= 0 && active < takes.length - 1) playTake(active + 1);
-    else stop();
+  // End of a take: swap to the preloaded buffer right away, then preload the take after it.
+  const onEnded = (b) => {
+    if (active < 0 || active % 2 !== b) return;
+    const nextIdx = active + 1;
+    if (nextIdx >= n) { stop(); return; }
+    const vids = buffers();
+    vids[b].pause(); // already paused at its end; makes sure only one buffer ever plays
+    const nb = nextIdx % 2;
+    if (loaded[nb] !== nextIdx) load(nb, nextIdx);
+    vids[nb].muted = false;
+    setActive(nextIdx);
+    safePlay(vids[nb], () => setPlaying(false));
+    if (takes[nextIdx + 1]) load(b, nextIdx + 1);
   };
 
   const onPanel = (i) => {
-    const video = videoRef.current;
-    if (i === active && video) {
-      if (playing) { video.pause(); setPlaying(false); } else {
-        setPlaying(true);
-        const p = video.play();
-        if (p && typeof p.catch === 'function') p.catch(() => setPlaying(false));
-      }
+    if (i === active) {
+      const video = buffers()[i % 2];
+      if (!video) return;
+      if (playing) { video.pause(); setPlaying(false); } else { setPlaying(true); safePlay(video, () => setPlaying(false)); }
       return;
     }
-    playTake(i);
+    playFrom(i);
   };
 
-  useEffect(() => () => { if (videoRef.current) videoRef.current.pause(); }, []);
+  const onTime = (b) => (e) => {
+    if (active < 0 || active % 2 !== b) return;
+    const ms = (e.currentTarget.currentTime || 0) * 1000;
+    setProgress(Math.min(1, (starts[active] + Math.min(ms, total)) / total));
+  };
 
-  if (!takes.length) return null;
-  const n = takes.length;
-  const take = active >= 0 ? takes[active] : null;
+  useEffect(() => () => { [bufA.current, bufB.current].forEach((v) => v && v.pause()); }, []);
+
+  if (!n) return null;
+  const rowTop = (i) => `calc(${i} * (100% + ${GAP}px) / ${n})`;
+  const rowHeight = `calc((100% - ${GAP * (n - 1)}px) / ${n})`;
+  const sub = active >= 0 ? takeCaption(takes[active]) : null;
 
   return (
     <Wrap className={className} $compact={compact}>
       <Frame $count={n} data-testid="intro-reel">
-        {takes.map((t, i) => (
-          <Panel
-            key={t.n || i}
-            type="button"
-            $dim={active >= 0 && i !== active}
-            aria-current={i === active ? 'true' : undefined}
-            aria-label={`Play take ${i + 1}${t.caption ? `: ${t.caption}` : ''}`}
-            onClick={() => onPanel(i)}
-          >
-            {t.poster_url ? <img src={t.poster_url} alt="" loading="lazy" /> : null}
-            {t.caption ? <Caption>{t.caption}</Caption> : null}
-          </Panel>
-        ))}
-        <Video
-          ref={videoRef}
-          data-testid="intro-video"
-          playsInline
-          preload="none"
-          poster={take ? take.poster_url : undefined}
-          $show={active >= 0}
-          style={{
-            top: `calc(${Math.max(active, 0)} * (100% + ${GAP}px) / ${n})`,
-            height: `calc((100% - ${GAP * (n - 1)}px) / ${n})`,
-          }}
-          onClick={() => active >= 0 && onPanel(active)}
-          onEnded={onEnded}
-          onTimeUpdate={(e) => {
-            const v = e.currentTarget;
-            if (v.duration && Number.isFinite(v.duration)) setProgress(v.currentTime / v.duration);
-          }}
-          aria-hidden={active < 0}
-        />
-        {take && take.caption ? (
-          <Caption $over style={{ top: `calc((${active} + 1) * (100% + ${GAP}px) / ${n} - ${GAP}px - 40px)` }}>{take.caption}</Caption>
+        {takes.map((t, i) => {
+          const label = takeCaption({ n: t.n, caption: t.caption }).text;
+          return (
+            <Panel
+              key={t.n || i}
+              type="button"
+              $dim={active >= 0 && i !== active}
+              aria-current={i === active ? 'true' : undefined}
+              aria-label={`Play from part ${i + 1}${label ? `: ${label}` : ''}`}
+              onClick={() => onPanel(i)}
+            >
+              {t.poster_url ? <img src={t.poster_url} alt="" loading="lazy" /> : null}
+              {label && i !== active ? <Label>{label}</Label> : null}
+            </Panel>
+          );
+        })}
+        {[bufA, bufB].map((ref, b) => {
+          const at = loaded[b];
+          const visible = active >= 0 && at === active;
+          return (
+            <Video
+              key={b ? 'b' : 'a'}
+              ref={ref}
+              data-testid={b ? 'intro-video-b' : 'intro-video-a'}
+              playsInline
+              preload="none"
+              $show={visible}
+              style={{ top: rowTop(Math.max(at, 0)), height: rowHeight }}
+              onClick={() => visible && onPanel(active)}
+              onEnded={() => onEnded(b)}
+              onTimeUpdate={onTime(b)}
+              aria-hidden="true"
+            />
+          );
+        })}
+        {sub && sub.text ? (
+          sub.transcript ? (
+            <Subtitle data-testid="intro-subtitle" style={{ top: `calc(${rowTop(active + 1)} - ${GAP}px - 14px)`, fontSize: captionSize(sub.text) }}>
+              <span>{sub.text}</span>
+            </Subtitle>
+          ) : (
+            <Label $over data-testid="intro-subtitle" style={{ top: `calc(${rowTop(active + 1)} - ${GAP}px - 40px)` }}>{sub.text}</Label>
+          )
         ) : null}
-        {take ? (
-          <Bar style={{ top: `calc((${active} + 1) * (100% + ${GAP}px) / ${n} - ${GAP}px - 6px)` }}>
-            <i style={{ width: `${Math.round(progress * 100)}%` }} />
+        {active >= 0 ? (
+          <Bar role="progressbar" aria-label="Intro progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progress * 100)}>
+            <i style={{ width: `${Math.round(progress * 1000) / 10}%` }} />
           </Bar>
         ) : null}
-        <Badge aria-hidden="true">▶ {n === 3 ? '30s' : `${n * 10}s`} intro</Badge>
+        <Badge aria-hidden="true">▶ {Math.round(total / 1000) >= 25 ? '30s' : `${Math.round(total / 1000)}s`} intro</Badge>
         {!playing ? (
           <PlayBtn
             type="button"
             aria-label={active >= 0 ? 'Resume intro' : 'Play intro'}
-            onClick={() => (active >= 0 ? onPanel(active) : playTake(0))}
+            onClick={() => (active >= 0 ? onPanel(active) : playFrom(0))}
           >
             <svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><path d="M8 5v14l11-7z" fill="currentColor" /></svg>
           </PlayBtn>
@@ -137,6 +199,7 @@ export default function IntroReel({ intro, note = '', compact = false, className
   );
 }
 
+const FONT = 'Inter, system-ui, -apple-system, sans-serif';
 const Wrap = styled.div`
   width: 100%;
   max-width: ${(p) => (p.$compact ? '240px' : '100%')};
@@ -159,20 +222,30 @@ const Panel = styled.button`
   @media (prefers-reduced-motion: reduce) { img { transition: none; } }
 `;
 const Video = styled.video`
-  position: absolute; left: 0; right: 0; width: 100%; object-fit: cover; background: #000; z-index: 1;
-  display: ${(p) => (p.$show ? 'block' : 'none')}; cursor: pointer;
+  position: absolute; left: 0; right: 0; width: 100%; object-fit: cover; background: #000; z-index: 1; cursor: pointer;
+  opacity: ${(p) => (p.$show ? 1 : 0)}; pointer-events: ${(p) => (p.$show ? 'auto' : 'none')};
 `;
-const Caption = styled.span`
+const Label = styled.span`
   position: absolute; left: 10px; bottom: 10px; z-index: 2; max-width: calc(100% - 20px);
   ${(p) => (p.$over ? 'bottom: auto;' : '')}
   background: #fff; color: #111827; border-radius: 9px; padding: 5px 9px;
-  font: 700 12.5px/1.2 Inter, system-ui, -apple-system, sans-serif; text-align: left;
+  font: 700 12.5px/1.2 ${FONT}; text-align: left;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none;
+`;
+const Subtitle = styled.div`
+  position: absolute; left: 10px; right: 10px; z-index: 2; transform: translateY(-100%); pointer-events: none;
+  display: flex; justify-content: center; text-align: center;
+  span {
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+    background: rgba(17, 24, 39, .72); color: #fff; border-radius: 8px; padding: 4px 8px;
+    font-family: ${FONT}; font-weight: 700; line-height: 1.3;
+    box-decoration-break: clone; -webkit-box-decoration-break: clone;
+  }
 `;
 const Badge = styled.span`
   position: absolute; top: 10px; left: 10px; z-index: 3; pointer-events: none;
   background: rgba(17, 24, 39, .78); color: #fff; border-radius: 999px; padding: 6px 11px;
-  font: 700 12px/1 Inter, system-ui, -apple-system, sans-serif;
+  font: 700 12px/1 ${FONT};
 `;
 const PlayBtn = styled.button`
   position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 3;
@@ -182,10 +255,10 @@ const PlayBtn = styled.button`
   svg { margin-left: 3px; }
   &:focus-visible { outline: 3px solid #34D399; outline-offset: 2px; }
 `;
-const Bar = styled.span`
-  position: absolute; left: 10px; right: 10px; height: 3px; z-index: 2; border-radius: 3px; background: rgba(255,255,255,.35);
+const Bar = styled.div`
+  position: absolute; left: 0; right: 0; bottom: 0; height: 4px; z-index: 3; background: rgba(255,255,255,.3);
   pointer-events: none;
-  i { display: block; height: 100%; border-radius: 3px; background: #fff; }
+  i { display: block; height: 100%; background: #fff; }
 `;
 const Note = styled.p`
   margin: 10px 0 0; text-align: center; font-size: 12.5px; line-height: 1.35; color: var(--kit-muted, #6B7280);

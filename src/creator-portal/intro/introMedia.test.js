@@ -1,6 +1,6 @@
 import {
   RECORDER_MIME_CANDIDATES, THUMB_H, THUMB_W, cameraErrorKind, coverCrop, deviceKind, formatClock, introApiError,
-  pickRecorderMime, thumbBands, uploadIntroFiles, uploadMime,
+  pickRecorderMime, thumbBands, uploadMime,
 } from './introMedia';
 
 const recorder = (supported) => ({ isTypeSupported: (m) => supported.includes(m) });
@@ -83,40 +83,4 @@ test('deviceKind', () => {
   expect(deviceKind('Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X)')).toBe('iphone');
   expect(deviceKind('Mozilla/5.0 (Linux; Android 14; Pixel 8)')).toBe('android');
   expect(deviceKind('Mozilla/5.0 (Windows NT 10.0; Win64; x64)')).toBe('desktop');
-});
-
-describe('uploadIntroFiles', () => {
-  const blob = (n) => ({ size: n });
-  afterEach(() => { delete global.fetch; });
-
-  test('reuses the first batch for every file and resumes after a failure', async () => {
-    const calls = [];
-    const api = {
-      post: jest.fn(async (url, body) => {
-        calls.push(body);
-        return { data: { success: true, upload_url: `https://s/up/${body.slot}`, public_url: `https://s/pub/${body.slot}`, batch: 'abc123' } };
-      }),
-    };
-    let fail = true;
-    global.fetch = jest.fn(async (url) => {
-      if (url.endsWith('poster1') && fail) { fail = false; return { ok: false, status: 500 }; }
-      return { ok: true, status: 200 };
-    });
-    const files = [
-      { slot: 'take1', blob: blob(10), mime: 'video/mp4' },
-      { slot: 'poster1', blob: blob(2), mime: 'image/jpeg' },
-      { slot: 'thumb', blob: blob(3), mime: 'image/jpeg' },
-    ];
-    const state = { batch: '', done: {} };
-    await expect(uploadIntroFiles(api, files, state)).rejects.toThrow('Upload failed (500)');
-    expect(state.done).toEqual({ take1: 'https://s/pub/take1' });
-    const progress = [];
-    const urls = await uploadIntroFiles(api, files, state, (p) => progress.push(p.pct));
-    expect(urls.thumb).toBe('https://s/pub/thumb');
-    expect(calls[0].batch).toBeUndefined();
-    calls.slice(1).forEach((c) => expect(c.batch).toBe('abc123'));
-    expect(calls.filter((c) => c.slot === 'take1')).toHaveLength(1);
-    expect(progress[progress.length - 1]).toBe(100);
-    expect(global.fetch).toHaveBeenCalledWith('https://s/up/thumb', expect.objectContaining({ method: 'PUT', headers: { 'Content-Type': 'image/jpeg' } }));
-  });
 });

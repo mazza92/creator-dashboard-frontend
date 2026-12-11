@@ -24,7 +24,8 @@ import {
 import api, { getProxiedMediaUrl } from '../config/api';
 import { categoryLabel, normalizeCategory } from '../constants/brandCategories';
 import { countryLabel } from '../utils/countries';
-import IntroReel, { hasIntro } from '../components/intro/IntroReel';
+import { hasIntro } from '../components/intro/IntroReel';
+import IntroReviewPanel from './IntroReviewPanel';
 
 const { Text } = Typography;
 
@@ -182,6 +183,22 @@ export default function CreatorApprovalQueue({ getApiConfig, onSnapshot }) {
       el?.scrollIntoView({ block: 'nearest' });
     }
   }, [creators, selected]);
+
+  // Intro review (approving the creator also approves a pending intro, on the backend).
+  const reviewIntro = (creator) => async ({ decision, note }) => {
+    const { data } = await api.post(
+      `/api/admin/creators/${creator.creator_id}/intro/review`,
+      { decision, ...(note ? { note } : {}) },
+      getApiConfig()
+    );
+    const updated = data?.intro || {
+      ...creator.intro,
+      status: decision === 'approve' ? 'approved' : 'rejected',
+      review_note: decision === 'approve' ? null : note,
+    };
+    setCreators((prev) => prev.map((c) => (c.creator_id === creator.creator_id ? { ...c, intro: updated } : c)));
+    message.success(decision === 'approve' ? 'Intro approved' : 'New take requested');
+  };
 
   const undo = useCallback(async (creatorId) => {
     try {
@@ -463,13 +480,12 @@ export default function CreatorApprovalQueue({ getApiConfig, onSnapshot }) {
               )}
 
               <SectionLabel>30-second intro</SectionLabel>
-              {hasIntro(selected.intro) ? (
-                <IntroWrap>
-                  <IntroReel key={selected.creator_id} intro={selected.intro} compact />
-                </IntroWrap>
-              ) : (
-                <Muted>{selected.has_intro ? 'Intro saved, video not available.' : 'No intro yet.'}</Muted>
-              )}
+              <IntroReviewPanel
+                key={selected.creator_id}
+                intro={selected.intro}
+                hasIntroFlag={selected.has_intro}
+                onReview={reviewIntro(selected)}
+              />
 
               {selected.bio ? (
                 <Bio>{selected.bio}</Bio>
@@ -685,10 +701,6 @@ const RowIntro = styled.img`
   border-radius: 4px;
   flex-shrink: 0;
   background: #111827;
-`;
-
-const IntroWrap = styled.div`
-  margin: 4px 0 16px;
 `;
 
 const RowIndex = styled.div`

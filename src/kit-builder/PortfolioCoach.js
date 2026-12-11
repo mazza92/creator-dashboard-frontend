@@ -9,6 +9,7 @@ import { ratesFromDraft, suggestRates } from './pricingOffers';
 import { COVER_GRID, COVER_LINEN, COVER_SAMPLES, coverStyle, getFont, getLook, useKitFonts } from './themes';
 import { STRENGTH_STEPS, strengthLabel } from './portfolioStrength';
 import IntroRecorder from '../creator-portal/intro/IntroRecorder';
+import { DEFAULT_TAKES, INTRO_NAME, INTRO_SUB } from '../creator-portal/intro/introScript';
 
 /**
  * Portfolio coach (Dec 2026): one-question screens on top of the full builder, for creators who never
@@ -303,16 +304,14 @@ export default function PortfolioCoach({
 
             {STEPS[step] === 'intro' ? (
               <>
-                <Q>{hasIntro ? 'Your 30-second intro' : 'Record your 30-second intro'}</Q>
-                <Why>
-                  Brands watch it first, at the top of your portfolio. <b>Three short takes</b>, we write what to say.
-                </Why>
+                <Q>{INTRO_NAME}</Q>
+                <Why>{INTRO_SUB} <b>Three quick moments</b>, no editing or uploading.</Why>
                 <IntroSteps>
-                  <li><b>1</b><span><strong>Say hi</strong>Face to camera, 10 seconds.</span></li>
-                  <li><b>2</b><span><strong>Show a product</strong>Hold one you own close to the camera.</span></li>
-                  <li><b>3</b><span><strong>Your offer</strong>What brands can book you for.</span></li>
+                  {DEFAULT_TAKES.map((t) => (
+                    <li key={t.n}><b>{t.n}</b><span><strong>{t.title}</strong>{t.prompt}</span></li>
+                  ))}
                 </IntroSteps>
-                {hasIntro ? <Tip>✓ Your intro is live. Record it again any time to replace it.</Tip> : null}
+                {hasIntro ? <Tip>✓ Your introduction is saved. Record it again any time to replace it.</Tip> : null}
               </>
             ) : null}
 
@@ -359,7 +358,7 @@ export default function PortfolioCoach({
             {STEPS[step] === 'offer' ? <Primary type="button" disabled={saving} onClick={() => next()}>{saving ? 'Saving…' : 'Next'}</Primary> : null}
             {STEPS[step] === 'intro' ? (
               <>
-                <Primary type="button" onClick={() => setRecording(true)}>{hasIntro ? 'Replace my intro' : 'Start recording'}</Primary>
+                <Primary type="button" onClick={() => setRecording(true)}>{hasIntro ? 'Record again' : 'Start recording'}</Primary>
                 <Ghost type="button" onClick={() => next(true)}>{hasIntro ? 'Next' : 'Later'}</Ghost>
               </>
             ) : null}

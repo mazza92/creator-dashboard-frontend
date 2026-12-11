@@ -198,7 +198,7 @@ function PublicKitView({
   const intro = hasIntro(kit.intro) ? kit.intro : null;
   const introReel = intro ? (
     <IntroCol $preview={preview}>
-      <IntroReel intro={intro} note="Three takes, scripted by Newcollab." />
+      <IntroReel intro={intro} note="30-second creator introduction" />
     </IntroCol>
   ) : null;
 

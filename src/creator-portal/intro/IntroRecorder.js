@@ -4,31 +4,54 @@ import styled, { css, keyframes } from 'styled-components';
 import { apiClient } from '../../config/api';
 import IntroReel from '../../components/intro/IntroReel';
 import CameraHelp from './CameraHelp';
-import { DEFAULT_TAKES, normalizeScript } from './introScript';
+import { DEFAULT_TAKES, INTRO_NAME, canRedo, normalizeScript } from './introScript';
 import {
   MAX_FILE_BYTES, MAX_TAKE_MS, TAKE_COUNT, cameraErrorKind, composeThumb, formatClock, frameCanvas,
-  introApiError, pickRecorderMime, posterFromCanvas, uploadIntroFiles, uploadMime,
+  introApiError, pickRecorderMime, posterFromCanvas, uploadMime,
 } from './introMedia';
+import { createUploadQueue } from './introUpload';
+import { clearIntroDraft, loadIntroDraft, saveIntroDraft } from './introDraft';
 
 /**
- * Creator intro recorder (v1): 3 live takes of max 10 s, each with a line Newcollab wrote, then a review of the
- * three, then Save (browser → storage via signed URLs, then PUT /api/creator/intro). Recording happens live in
- * the camera only: if the camera is unavailable the creator gets help to allow it or to open the page on a phone.
+ * 30-second creator introduction recorder (v1b): three live sections of max 10 s (Meet me / Show me in action /
+ * Let's create together), each with one prompt, an example line and a tip. One redo per section. Each accepted
+ * take uploads in the background (with retries) while the next one is recorded, and takes are kept on the
+ * device (IndexedDB) until the intro is saved. The preview plays the three back to back as one clip; "Looks good"
+ * saves (PUT /api/creator/intro) as soon as the uploads finish. Live camera only, no file uploads.
  *
  * Props: onClose(), onSaved(intro), script (optional { takes } to skip the GET), api (defaults to apiClient).
  */
 
 const MIN_TAKE_MS = 1500;
+const ALL_SLOTS = ['take1', 'poster1', 'take2', 'poster2', 'take3', 'poster3', 'thumb'];
 
 function revoke(url) {
   try { if (url) URL.revokeObjectURL(url); } catch { /* ignore */ }
 }
 
+function dropTake(t) {
+  if (t) { revoke(t.url); revoke(t.poster.url); }
+}
+
+async function restoreTake(saved) {
+  if (!saved || !saved.blob) return null;
+  let canvas = null;
+  try { if (saved.posterBlob && typeof createImageBitmap === 'function') canvas = await createImageBitmap(saved.posterBlob); } catch { /* no poster */ }
+  return {
+    blob: saved.blob,
+    mime: saved.mime,
+    durationMs: saved.durationMs,
+    url: URL.createObjectURL(saved.blob),
+    poster: { canvas, blob: saved.posterBlob || null, url: saved.posterBlob ? URL.createObjectURL(saved.posterBlob) : '' },
+  };
+}
+
 export default function IntroRecorder({ onClose, onSaved, script: scriptProp, api = apiClient }) {
-  const [takesScript, setTakesScript] = useState(() => (scriptProp ? normalizeScript(scriptProp) : DEFAULT_TAKES));
+  const [sections, setSections] = useState(() => (scriptProp ? normalizeScript(scriptProp) : DEFAULT_TAKES));
   const [stage, setStage] = useState('record'); // record | review | saving | saved
   const [idx, setIdx] = useState(0);
   const [takes, setTakes] = useState([null, null, null]);
+  const [redoUsed, setRedoUsed] = useState([false, false, false]);
   const [cam, setCam] = useState({ status: 'starting', kind: '' });
   const [attempt, setAttempt] = useState(0);
   const [facing, setFacing] = useState('user');
@@ -36,8 +59,9 @@ export default function IntroRecorder({ onClose, onSaved, script: scriptProp, ap
   const [elapsed, setElapsed] = useState(0);
   const [note, setNote] = useState('');
   const [error, setError] = useState('');
-  const [progress, setProgress] = useState(null);
+  const [upload, setUpload] = useState({ total: 0, done: 0, retrying: false, error: '' });
   const [soundOn, setSoundOn] = useState(false);
+  const [draftKept, setDraftKept] = useState(false);
 
   const previewRef = useRef(null);
   const streamRef = useRef(null);
@@ -45,26 +69,70 @@ export default function IntroRecorder({ onClose, onSaved, script: scriptProp, ap
   const timerRef = useRef(null);
   const posterTimerRef = useRef(null);
   const posterCanvasRef = useRef(null);
-  const uploadState = useRef({ batch: '', done: {} });
+  const queueRef = useRef(null);
   const takesRef = useRef(takes);
   takesRef.current = takes;
+  if (!queueRef.current) queueRef.current = createUploadQueue(api, { onChange: setUpload });
 
   // Script: personal lines from the backend; the defaults keep the recorder usable if that call fails.
   useEffect(() => {
     if (scriptProp) return undefined;
     let live = true;
     api.get('/api/creator/intro')
-      .then((res) => { if (live) setTakesScript(normalizeScript(res?.data?.script)); })
+      .then((res) => { if (live) setSections(normalizeScript(res?.data?.script)); })
       .catch(() => {});
     return () => { live = false; };
   }, [api, scriptProp]);
 
+  const persist = useCallback(async (list, used) => {
+    const ok = await saveIntroDraft({
+      takes: list.map((t) => (t ? { blob: t.blob, mime: t.mime, durationMs: t.durationMs, posterBlob: t.poster.blob } : null)),
+      redoUsed: used,
+    });
+    setDraftKept(ok);
+  }, []);
+
+  const enqueueTake = useCallback((i, t) => {
+    const q = queueRef.current;
+    q.enqueue(`take${i + 1}`, t.blob, t.mime);
+    if (t.poster.blob) q.enqueue(`poster${i + 1}`, t.poster.blob, 'image/jpeg');
+  }, []);
+
+  const enqueueThumb = useCallback(async (list) => {
+    if (!list.every(Boolean)) return;
+    try {
+      const blob = await composeThumb(list.map((t) => t.poster.canvas));
+      queueRef.current.enqueue('thumb', blob, 'image/jpeg');
+    } catch { /* the save reports the missing thumb */ }
+  }, []);
+
+  // Takes kept on this device from an earlier visit: restore them and resume where the creator stopped.
+  useEffect(() => {
+    let live = true;
+    loadIntroDraft().then(async (draft) => {
+      if (!live || !draft) return;
+      const restored = await Promise.all(draft.takes.slice(0, 3).map(restoreTake));
+      if (!live || !restored.some(Boolean)) return;
+      const used = Array.isArray(draft.redoUsed) ? draft.redoUsed.slice(0, 3) : [false, false, false];
+      setTakes(restored);
+      setRedoUsed(used);
+      setDraftKept(true);
+      restored.forEach((t, i) => { if (t) enqueueTake(i, t); });
+      enqueueThumb(restored);
+      const missing = restored.findIndex((t) => !t);
+      if (missing >= 0) setIdx(missing); else setStage('review');
+    });
+    return () => { live = false; };
+  }, [enqueueTake, enqueueThumb]);
+
   useEffect(() => {
     const prev = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
+    const queue = queueRef.current;
     return () => {
       document.body.style.overflow = prev;
-      takesRef.current.forEach((t) => { if (t) { revoke(t.url); revoke(t.poster.url); } });
+      queue.close();
+      takesRef.current.forEach(dropTake);
     };
   }, []);
 
@@ -73,7 +141,10 @@ export default function IntroRecorder({ onClose, onSaved, script: scriptProp, ap
     streamRef.current = null;
   }, []);
 
-  // Camera on while recording takes; off in review / saving.
+  // Each section starts on its default camera (selfie); section 2 offers the back camera.
+  useEffect(() => { setFacing('user'); }, [idx]);
+
+  // Camera on while recording; off in the preview.
   useEffect(() => {
     if (stage !== 'record') { stopStream(); return undefined; }
     let live = true;
@@ -114,7 +185,6 @@ export default function IntroRecorder({ onClose, onSaved, script: scriptProp, ap
     stopStream();
   }, [stopStream]);
 
-  // Re-attach the stream when the preview element remounts (after reviewing a take).
   const attachPreview = useCallback((el) => {
     previewRef.current = el;
     if (el && streamRef.current && el.srcObject !== streamRef.current) {
@@ -125,6 +195,7 @@ export default function IntroRecorder({ onClose, onSaved, script: scriptProp, ap
   }, []);
 
   const current = takes[idx];
+  const section = sections[idx] || DEFAULT_TAKES[idx];
 
   const stopRecording = useCallback(() => {
     clearInterval(timerRef.current);
@@ -147,6 +218,7 @@ export default function IntroRecorder({ onClose, onSaved, script: scriptProp, ap
     }
     const chunks = [];
     const startedAt = Date.now();
+    const at = idx;
     posterCanvasRef.current = null;
     rec.ondataavailable = (e) => { if (e.data && e.data.size) chunks.push(e.data); };
     rec.onstop = async () => {
@@ -154,7 +226,7 @@ export default function IntroRecorder({ onClose, onSaved, script: scriptProp, ap
       clearTimeout(posterTimerRef.current);
       const durationMs = Math.min(MAX_TAKE_MS, Date.now() - startedAt);
       if (durationMs < MIN_TAKE_MS) {
-        setNote('That was very short. Tap record and say the whole line.');
+        setNote('That was very short. Tap record and talk for a few seconds.');
         setElapsed(0);
         return;
       }
@@ -171,8 +243,8 @@ export default function IntroRecorder({ onClose, onSaved, script: scriptProp, ap
       const take = { blob, mime, url: URL.createObjectURL(blob), durationMs, poster };
       setTakes((prev) => {
         const next = prev.slice();
-        if (next[idx]) { revoke(next[idx].url); revoke(next[idx].poster.url); }
-        next[idx] = take;
+        dropTake(next[at]);
+        next[at] = take;
         return next;
       });
       setSoundOn(false);
@@ -191,100 +263,86 @@ export default function IntroRecorder({ onClose, onSaved, script: scriptProp, ap
     }, 100);
   };
 
-  const retake = () => {
-    setTakes((prev) => {
-      const next = prev.slice();
-      if (next[idx]) { revoke(next[idx].url); revoke(next[idx].poster.url); }
-      next[idx] = null;
-      return next;
-    });
+  // Accept the take: it starts uploading now, while the creator records the next section.
+  const acceptTake = () => {
+    const take = takes[idx];
+    if (!take) return;
+    enqueueTake(idx, take);
+    persist(takes, redoUsed);
     setElapsed(0);
-    setNote('');
-  };
-
-  const useTake = () => {
-    const nextMissing = takes.findIndex((t, i) => !t && i !== idx);
-    setElapsed(0);
+    const nextMissing = takes.findIndex((t) => !t);
     if (nextMissing >= 0) setIdx(nextMissing);
-    else setStage('review');
+    else {
+      enqueueThumb(takes);
+      setStage('review');
+    }
   };
 
   const redo = (i) => {
+    if (!canRedo(redoUsed, i)) return;
+    const used = redoUsed.map((u, j) => (j === i ? true : u));
+    setRedoUsed(used);
+    const list = takes.slice();
+    dropTake(list[i]);
+    list[i] = null;
+    setTakes(list);
+    persist(list, used);
     setIdx(i);
-    setTakes((prev) => {
-      const next = prev.slice();
-      if (next[i]) { revoke(next[i].url); revoke(next[i].poster.url); }
-      next[i] = null;
-      return next;
-    });
     setElapsed(0);
+    setNote('');
     setStage('record');
   };
 
   const close = () => {
     if (recording) stopRecording();
     if (stage !== 'saved' && takes.some(Boolean) && typeof window !== 'undefined'
-      && !window.confirm('Discard your takes?')) return;
+      && !window.confirm(draftKept
+        ? 'Leave for now? Your takes stay on this device so you can finish later.'
+        : 'Leave and discard your takes?')) return;
     stopStream();
-    onClose && onClose();
+    if (onClose) onClose();
   };
 
   const save = async () => {
     setError('');
     setStage('saving');
+    const q = queueRef.current;
     try {
-      const st = uploadState.current;
-      let thumbBlob = st.thumbBlob;
-      if (!thumbBlob) {
-        thumbBlob = await composeThumb(takes.map((t) => t.poster.canvas));
-        st.thumbBlob = thumbBlob;
-      }
-      const files = [];
-      takes.forEach((t, i) => {
-        files.push({ slot: `take${i + 1}`, blob: t.blob, mime: t.mime });
-        files.push({ slot: `poster${i + 1}`, blob: t.poster.blob || thumbBlob, mime: 'image/jpeg' });
-      });
-      files.push({ slot: 'thumb', blob: thumbBlob, mime: 'image/jpeg' });
-      const urls = await uploadIntroFiles(api, files, st, setProgress);
+      if (upload.error) q.retryFailed();
+      if (!q.state.jobs.thumb) await enqueueThumb(takes);
+      const slots = ALL_SLOTS.filter((s) => q.state.jobs[s]);
+      const urls = await q.settled(slots);
       const body = {
         takes: takes.map((t, i) => ({
           n: i + 1,
           video_url: urls[`take${i + 1}`],
-          poster_url: urls[`poster${i + 1}`],
+          ...(urls[`poster${i + 1}`] ? { poster_url: urls[`poster${i + 1}`] } : {}),
           mime: t.mime,
           duration_ms: Math.round(t.durationMs),
         })),
-        thumb_url: urls.thumb,
+        ...(urls.thumb ? { thumb_url: urls.thumb } : {}),
       };
       let res;
       try {
         res = await api.put('/api/creator/intro', body);
       } catch (e) {
-        throw new Error(introApiError(e, 'Could not save your intro. Try again.'));
+        throw new Error(introApiError(e, 'Could not save your introduction. Try again.'));
       }
-      if (res?.data && res.data.success === false) throw new Error(res.data.error || 'Could not save your intro. Try again.');
+      if (res?.data && res.data.success === false) throw new Error(res.data.error || 'Could not save your introduction.');
       const intro = res?.data?.intro || {
         ...body,
-        takes: body.takes.map((t, i) => ({ ...t, caption: takesScript[i].caption })),
+        status: 'pending_review',
+        takes: body.takes.map((t, i) => ({ ...t, caption: sections[i].caption })),
         updated_at: new Date().toISOString(),
       };
+      await clearIntroDraft();
       setStage('saved');
-      onSaved && onSaved(intro);
+      if (onSaved) onSaved(intro);
     } catch (e) {
       setError(e.message || 'Upload failed. Try again.');
       setStage('review');
     }
   };
-
-  // When a take was redone, its old uploaded files and the thumb must go up again.
-  useEffect(() => {
-    if (stage !== 'record') return;
-    uploadState.current = { batch: uploadState.current.batch, done: {} };
-  }, [stage]);
-
-  const line = takesScript[idx] || DEFAULT_TAKES[idx];
-  const words = String(line.say || '').split(/\s+/).filter(Boolean);
-  const lit = recording ? Math.ceil(words.length * Math.min(1, (elapsed + 600) / MAX_TAKE_MS)) : words.length;
 
   let body;
   if (stage === 'record' && cam.status === 'error') {
@@ -296,18 +354,12 @@ export default function IntroRecorder({ onClose, onSaved, script: scriptProp, ap
       />
     );
   } else if (stage === 'record') {
+    const last = takes.every((t, i) => t || i === idx);
+    const backOk = section.camera === 'environment_ok';
     body = (
       <Stage>
         {current ? (
-          <Feed
-            key={current.url}
-            src={current.url}
-            autoPlay
-            loop
-            playsInline
-            muted={!soundOn}
-            onClick={() => setSoundOn((s) => !s)}
-          />
+          <Feed key={current.url} src={current.url} autoPlay loop playsInline muted={!soundOn} onClick={() => setSoundOn((s) => !s)} />
         ) : (
           <Feed ref={attachPreview} autoPlay muted playsInline $mirror={facing === 'user'} />
         )}
@@ -319,22 +371,25 @@ export default function IntroRecorder({ onClose, onSaved, script: scriptProp, ap
             ))}
           </Segments>
           <TitleRow>
-            <h2>Take {idx + 1} of {TAKE_COUNT} · {line.title}</h2>
+            <h2>{idx + 1} of {TAKE_COUNT} · {section.title}</h2>
             <Round type="button" aria-label="Close" onClick={close}>✕</Round>
           </TitleRow>
           <Script>
-            <Kicker>Say this · about 10 sec</Kicker>
-            <Say aria-live="off">
-              “{words.map((w, i) => <span key={`${w}-${i}`} data-dim={i >= lit ? '1' : undefined}>{w}{i < words.length - 1 ? ' ' : ''}</span>)}”
-            </Say>
-            {line.tip ? <TipText>{line.tip}</TipText> : null}
+            <Prompt>{section.prompt}</Prompt>
+            <Example><span>For example:</span> “{section.say}”</Example>
+            {section.tip ? <TipText>{section.tip}</TipText> : null}
           </Script>
+          {backOk && !current && !recording ? (
+            <SwitchCam type="button" onClick={() => setFacing((f) => (f === 'user' ? 'environment' : 'user'))}>
+              ⇄ {facing === 'user' ? 'Switch to back camera' : 'Switch to selfie camera'}
+            </SwitchCam>
+          ) : null}
         </Top>
 
         <Bottom>
           {note ? <Note role="status">{note}</Note> : null}
           {current ? (
-            <Status><span>Take {idx + 1} · {formatClock(current.durationMs)}</span> {soundOn ? 'Tap video to mute' : 'Tap video for sound'}</Status>
+            <Status><span>{formatClock(current.durationMs)}</span> {soundOn ? 'Tap video to mute' : 'Tap video for sound'}</Status>
           ) : (
             <Status>
               {recording ? <Rec>REC</Rec> : null}
@@ -343,13 +398,19 @@ export default function IntroRecorder({ onClose, onSaved, script: scriptProp, ap
           )}
           <Controls>
             <Side>
-              <Round type="button" $big disabled={!current || recording} onClick={retake} aria-label="Retake">↺</Round>
-              <small>Retake</small>
+              <Round
+                type="button"
+                $big
+                disabled={!current || recording || !canRedo(redoUsed, idx)}
+                onClick={() => redo(idx)}
+                aria-label={canRedo(redoUsed, idx) ? 'Redo this section' : 'Redo used'}
+              >↺</Round>
+              <small>{canRedo(redoUsed, idx) ? 'Redo' : 'Redo used'}</small>
             </Side>
             {current ? (
               <Side>
-                <UseBtn type="button" onClick={useTake} aria-label={takes.every((t, i) => t || i === idx) ? 'Review takes' : 'Use this take'}>✓</UseBtn>
-                <small>{takes.every((t, i) => t || i === idx) ? 'Review' : 'Next take'}</small>
+                <UseBtn type="button" onClick={acceptTake} aria-label={last ? 'Preview' : 'Next section'}>✓</UseBtn>
+                <small>{last ? 'Preview' : 'Next'}</small>
               </Side>
             ) : (
               <Side>
@@ -374,44 +435,55 @@ export default function IntroRecorder({ onClose, onSaved, script: scriptProp, ap
               <small>Flip</small>
             </Side>
           </Controls>
+          {upload.total > 0 && upload.done < upload.total ? (
+            <BgUpload role="status">
+              {upload.retrying ? 'Connection hiccup, retrying the upload…' : `Uploading in the background · ${upload.done} of ${upload.total}`}
+            </BgUpload>
+          ) : null}
         </Bottom>
       </Stage>
     );
   } else {
     const reelIntro = {
       takes: takes.filter(Boolean).map((t, i) => ({
-        n: i + 1, video_url: t.url, poster_url: t.poster.url, caption: takesScript[i].caption,
+        n: i + 1, video_url: t.url, poster_url: t.poster.url, caption: sections[i].caption, duration_ms: t.durationMs,
       })),
     };
+    const allUp = upload.total > 0 && upload.done === upload.total;
     body = (
       <ReviewPane>
-        <TitleRow $light>
-          <h2>{stage === 'saved' ? 'Your intro is saved' : 'Review your intro'}</h2>
+        <TitleRow>
+          <h2>{stage === 'saved' ? 'Your introduction is saved' : 'Preview your introduction'}</h2>
           {stage !== 'saving' ? <Round type="button" aria-label="Close" onClick={close}>✕</Round> : null}
         </TitleRow>
         <ReviewSub>
           {stage === 'saved'
-            ? 'Brands see it first on your portfolio, and it goes with every pitch.'
-            : 'Press play to watch all three in order. Redo any take you don’t like.'}
+            ? 'We’ll check it shortly. Brands see it first on your portfolio once it’s live.'
+            : 'This is how brands will see it: 30 seconds, back to back. Captions are added automatically after you save.'}
         </ReviewSub>
         <ReelBox><IntroReel intro={reelIntro} /></ReelBox>
         {stage === 'review' ? (
           <Redo>
-            {takesScript.map((t, i) => (
-              <button key={t.n} type="button" onClick={() => redo(i)}>↺ Redo take {i + 1}</button>
+            {sections.map((s, i) => (
+              <button key={s.n} type="button" disabled={!canRedo(redoUsed, i)} onClick={() => redo(i)}>
+                {canRedo(redoUsed, i) ? `↺ Redo “${s.title}”` : `${s.title} · redo used`}
+              </button>
             ))}
           </Redo>
         ) : null}
         {error ? <ErrorBox role="alert">{error}</ErrorBox> : null}
+        {stage === 'review' ? (
+          <UpLine>{allUp ? '✓ Uploaded' : upload.retrying ? 'Connection hiccup, retrying…' : `Uploading in the background · ${upload.done} of ${upload.total || 7}`}</UpLine>
+        ) : null}
         {stage === 'saving' ? (
           <Progress role="status" aria-live="polite">
-            <div><span>Uploading {progress ? `${Math.min(progress.file + 1, progress.of)} of ${progress.of}` : '…'}</span><b>{progress ? progress.pct : 0}%</b></div>
-            <Meter><i style={{ width: `${progress ? progress.pct : 2}%` }} /></Meter>
-            <small>Keep this page open.</small>
+            <div><span>{allUp ? 'Saving…' : 'Finishing upload…'}</span><b>{upload.done} of {upload.total || 7}</b></div>
+            <Meter><i style={{ width: `${Math.max(4, Math.round((upload.done / (upload.total || 7)) * 100))}%` }} /></Meter>
+            <small>{upload.retrying ? 'Connection hiccup, retrying. Your takes are safe.' : 'Keep this page open.'}</small>
           </Progress>
         ) : null}
         {stage === 'review' ? (
-          <Primary type="button" onClick={save}>{error ? 'Try again' : 'Save my intro'}</Primary>
+          <Primary type="button" onClick={save}>{error ? 'Try again' : 'Looks good'}</Primary>
         ) : null}
         {stage === 'saved' ? <Primary type="button" onClick={() => onClose && onClose()}>Done</Primary> : null}
       </ReviewPane>
@@ -419,7 +491,7 @@ export default function IntroRecorder({ onClose, onSaved, script: scriptProp, ap
   }
 
   const root = (
-    <Root role="dialog" aria-modal="true" aria-label="Record your intro">
+    <Root role="dialog" aria-modal="true" aria-label={INTRO_NAME}>
       <Column>{body}</Column>
     </Root>
   );
@@ -455,7 +527,7 @@ const Segments = styled.div`
 `;
 const TitleRow = styled.div`
   display: flex; align-items: center; justify-content: space-between; gap: 12px;
-  h2 { margin: 0; font: 700 16px/1.25 ${FONT}; color: ${(p) => (p.$light ? '#fff' : '#fff')}; text-shadow: 0 1px 4px rgba(0,0,0,.35); }
+  h2 { margin: 0; font: 700 16px/1.25 ${FONT}; color: #fff; text-shadow: 0 1px 4px rgba(0,0,0,.35); }
 `;
 const Round = styled.button`
   flex-shrink: 0; width: ${(p) => (p.$big ? '52px' : '36px')}; height: ${(p) => (p.$big ? '52px' : '36px')};
@@ -467,16 +539,20 @@ const Round = styled.button`
 `;
 const Script = styled.div`
   margin-top: 16px; padding: 16px 18px; border-radius: 20px;
-  background: rgba(60, 45, 45, .55); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+  background: rgba(40, 32, 32, .58); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
 `;
-const Kicker = styled.div` font: 800 11.5px/1 ${FONT}; letter-spacing: .1em; text-transform: uppercase; color: #6EE7B7; margin-bottom: 8px; `;
-const Say = styled.p`
-  margin: 0; font: 800 21px/1.25 ${FONT}; letter-spacing: -.01em; color: #fff;
-  span[data-dim] { color: rgba(255,255,255,.5); }
+const Prompt = styled.p` margin: 0; font: 800 21px/1.25 ${FONT}; letter-spacing: -.01em; color: #fff; `;
+const Example = styled.p`
+  margin: 10px 0 0; font-size: 14px; line-height: 1.4; color: rgba(255,255,255,.82); font-style: italic;
+  span { font-style: normal; font-weight: 700; color: #6EE7B7; }
 `;
-const TipText = styled.p` margin: 10px 0 0; font-size: 13.5px; line-height: 1.4; color: rgba(255,255,255,.85); `;
+const TipText = styled.p` margin: 8px 0 0; font-size: 12.5px; line-height: 1.4; color: rgba(255,255,255,.7); `;
+const SwitchCam = styled.button`
+  margin-top: 10px; border: 1px solid rgba(255,255,255,.4); background: rgba(17,24,39,.55); color: #fff; cursor: pointer;
+  border-radius: 999px; padding: 9px 14px; font: 700 13px/1 ${FONT}; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+`;
 const Bottom = styled.div`
-  position: absolute; left: 0; right: 0; bottom: 0; padding: 0 20px calc(22px + env(safe-area-inset-bottom, 0px));
+  position: absolute; left: 0; right: 0; bottom: 0; padding: 0 20px calc(16px + env(safe-area-inset-bottom, 0px));
   display: flex; flex-direction: column; align-items: center; gap: 12px;
 `;
 const Note = styled.div` background: rgba(17,24,39,.8); border-radius: 12px; padding: 8px 12px; font-size: 13px; `;
@@ -511,6 +587,7 @@ const UseBtn = styled.button`
   font: 800 34px/1 ${FONT};
   &:focus-visible { outline: 3px solid #6EE7B7; outline-offset: 3px; }
 `;
+const BgUpload = styled.div` font-size: 12px; color: rgba(255,255,255,.8); text-shadow: 0 1px 3px rgba(0,0,0,.5); `;
 const ReviewPane = styled.div`
   position: absolute; inset: 0; overflow-y: auto; padding: calc(18px + env(safe-area-inset-top, 0px)) 20px calc(24px + env(safe-area-inset-bottom, 0px));
   background: #0b0f17;
@@ -523,7 +600,9 @@ const Redo = styled.div`
     border: 1px solid rgba(255,255,255,.25); background: rgba(255,255,255,.06); color: #fff; border-radius: 999px;
     padding: 9px 13px; font: 600 13px/1 ${FONT}; cursor: pointer;
   }
+  button:disabled { opacity: .45; cursor: default; }
 `;
+const UpLine = styled.div` margin-top: 12px; text-align: center; font-size: 12.5px; color: rgba(255,255,255,.65); `;
 const ErrorBox = styled.div`
   margin: 14px 0 0; background: #451a1a; border: 1px solid #b91c1c; color: #fecaca; border-radius: 12px; padding: 10px 12px;
   font-size: 13.5px; line-height: 1.4;
@@ -539,7 +618,7 @@ const Meter = styled.div`
   @media (prefers-reduced-motion: reduce) { i { transition: none; } }
 `;
 const Primary = styled.button`
-  display: block; width: 100%; margin-top: 18px; border: 0; border-radius: 999px; padding: 16px; cursor: pointer;
+  display: block; width: 100%; margin-top: 16px; border: 0; border-radius: 999px; padding: 16px; cursor: pointer;
   background: #fff; color: #0b0f17; font: 800 15.5px/1 ${FONT};
   &:focus-visible { outline: 3px solid #6EE7B7; outline-offset: 2px; }
 `;
