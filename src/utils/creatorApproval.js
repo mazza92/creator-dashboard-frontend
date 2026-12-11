@@ -81,9 +81,10 @@ export function onboardingCompleteFromAuth(data = {}) {
 }
 
 export function creatorNeedsOnboarding(user) {
-  return user?.role === 'creator'
-    && user?.onboarding_complete === false
-    && !alreadyDecided(user?.approval_status);
+  if (user?.role !== 'creator') return false;
+  // New creators must record their 30-second intro before review (server decides: /profile intro_required).
+  if (user?.intro_required === true) return true;
+  return user?.onboarding_complete === false && !alreadyDecided(user?.approval_status);
 }
 
 export function creatorHomePath(user) {

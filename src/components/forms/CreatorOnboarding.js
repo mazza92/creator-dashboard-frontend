@@ -9,7 +9,7 @@ import { FaInstagram, FaTiktok, FaYoutube } from 'react-icons/fa6';
 import { SocialVerificationStep } from '../SocialVerification';
 import ProfileScrapingLoader from '../ProfileScrapingLoader';
 import { scrapeHelpFromError } from '../../utils/scrapeHelp';
-import { needsWaitlistGate, WAITLIST_PATH } from '../../utils/creatorApproval';
+import { needsWaitlistGate, onboardingCompleteFromProfile, WAITLIST_PATH } from '../../utils/creatorApproval';
 import CountryCombobox from './CountryCombobox';
 import GoalSetup from '../../creator-portal/tracker/GoalSetup';
 import IntroRecorder from '../../creator-portal/intro/IntroRecorder';
@@ -786,6 +786,19 @@ export default function CreatorOnboarding() {
       }
     };
     loadSurvey();
+  }, []);
+
+  // A creator who left before recording the required intro (profile already done) comes back straight to it.
+  useEffect(() => {
+    let alive = true;
+    apiClient.get('/profile', { withCredentials: true })
+      .then((res) => {
+        if (alive && res.data?.intro_required === true && onboardingCompleteFromProfile(res.data)) {
+          setPhase('intro');
+        }
+      })
+      .catch(() => {});
+    return () => { alive = false; };
   }, []);
 
   const toggleIntent = (id) => {
