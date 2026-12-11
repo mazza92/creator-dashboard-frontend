@@ -9,6 +9,7 @@ import { deviceKind } from './introMedia';
 
 const TITLES = {
   denied: 'Allow camera access to record',
+  mic: 'Allow your microphone to record',
   missing: 'We couldn’t find a camera',
   busy: 'Your camera is busy',
   unsupported: 'This browser can’t record video',
@@ -16,7 +17,8 @@ const TITLES = {
 };
 
 const LEADS = {
-  denied: 'Your intro is recorded live with your camera and microphone. Your browser blocked them for this page.',
+  denied: 'Your intro is recorded live with your camera and microphone. Your phone blocked them for this page.',
+  mic: 'Your camera works, but your microphone is blocked. Brands need to hear you, so turn it on and try again.',
   missing: 'No camera is connected to this device. The easiest way: open this page on your phone and record there.',
   busy: 'Another app or tab is using the camera. Close it (video calls, other camera apps), then try again.',
   unsupported: 'Open this page in Safari on iPhone or Chrome on Android or desktop, then record there.',
@@ -27,8 +29,8 @@ const STEPS = {
   iphone: {
     label: 'iPhone',
     steps: [
-      'Safari: tap “aA” on the left of the address bar → “Website Settings” → set Camera and Microphone to “Allow”.',
-      'Chrome: open the iPhone Settings app → scroll to “Chrome” → turn on Camera and Microphone.',
+      'Open the iPhone Settings app → scroll down to your browser (Chrome or Safari) → turn on BOTH Camera and Microphone.',
+      'Safari only: also tap “aA” on the left of the address bar → “Website Settings” → Camera and Microphone → “Allow”.',
       'Still blocked in Safari? Settings app → Safari → Camera and Microphone → “Ask” or “Allow”.',
       'Come back here, tap “Try again”, then tap “Allow” when your phone asks.',
     ],

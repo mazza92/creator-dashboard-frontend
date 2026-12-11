@@ -72,6 +72,18 @@ function reportCameraError(api, err, where) {
   } catch { /* ignore */ }
 }
 
+
+// A refusal for camera+mic may really be just the microphone (iPhone: Settings → Chrome → Microphone off).
+// Probe video alone; if that works, say so. Never throws.
+function refinedKind(err) {
+  const kind = cameraErrorKind(err);
+  const md = typeof navigator !== 'undefined' ? navigator.mediaDevices : null;
+  if (kind !== 'denied' || !md || !md.getUserMedia) return Promise.resolve(kind);
+  return md.getUserMedia({ video: true, audio: false })
+    .then((s) => { s.getTracks().forEach((t) => t.stop()); return 'mic'; })
+    .catch(() => kind);
+}
+
 export default function IntroRecorder({ onClose, onSaved, script: scriptProp, api = apiClient }) {
   const [sections, setSections] = useState(() => (scriptProp ? normalizeScript(scriptProp) : DEFAULT_TAKES));
   const [stage, setStage] = useState('record'); // record | review | saving | saved
@@ -216,6 +228,7 @@ export default function IntroRecorder({ onClose, onSaved, script: scriptProp, ap
         if (!live) return;
         const detail = [err && err.name, err && err.message].filter(Boolean).join(': ').slice(0, 160);
         setCam({ status: 'error', kind: cameraErrorKind(err), detail });
+        refinedKind(err).then((k) => { if (live && k !== cameraErrorKind(err)) setCam({ status: 'error', kind: k, detail }); });
         reportCameraError(api, err, 'open');
       });
     return () => { live = false; };
@@ -407,6 +420,7 @@ export default function IntroRecorder({ onClose, onSaved, script: scriptProp, ap
             .catch((err) => {
               const detail = [err && err.name, err && err.message].filter(Boolean).join(': ').slice(0, 160);
               setCam({ status: 'error', kind: cameraErrorKind(err), detail });
+              refinedKind(err).then((k) => setCam({ status: 'error', kind: k, detail }));
               reportCameraError(api, err, 'retry_tap');
             });
         }}
