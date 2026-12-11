@@ -4,6 +4,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import styled from 'styled-components';
 import IntroReel, { introTakes, wantsIntro } from './IntroReel';
+import { KitVideoTile } from '../../kit-builder/KitPostEmbed';
 
 export const DESKTOP_QUERY = '(min-width: 900px)';
 
@@ -55,6 +56,28 @@ export default function IntroSpot({ intro, preview = false, className }) {
       ) : null}
       {overlay ? <IntroOverlay intro={intro} mode={overlay} onClose={() => setOverlay(null)} /> : null}
     </Spot>
+  );
+}
+
+/**
+ * The intro as the first tile of the portfolio's "Example videos": same tile as the other videos, a "▶ 30s intro"
+ * badge, the composed 3-panel thumbnail as poster. Desktop plays it in the tile; phones open the full-screen player.
+ */
+export function IntroWorkTile({ intro }) {
+  const takes = introTakes(intro);
+  const [inline, setInline] = useState(false);
+  const [overlay, setOverlay] = useState(false);
+  if (!takes.length) return null;
+  const poster = (intro && intro.thumb_url) || takes[0].poster_url || '';
+  const fallback = takes[0].poster_url || '';
+  const play = () => { if (isDesktop()) setInline(true); else setOverlay(true); };
+  return (
+    <>
+      <KitVideoTile poster={poster} fallback={fallback} badge="▶ 30s intro" label="Play my 30-second intro" onPlay={play}>
+        {inline ? <IntroReel intro={intro} bare autoStart="sound" onEnd={() => setInline(false)} /> : null}
+      </KitVideoTile>
+      {overlay ? <IntroOverlay intro={intro} mode="sound" onClose={() => setOverlay(false)} /> : null}
+    </>
   );
 }
 

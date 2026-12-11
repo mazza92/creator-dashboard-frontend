@@ -113,6 +113,37 @@ function Overlay({ platform, label, onClick }) {
   );
 }
 
+/**
+ * A tile with exactly the example-video look for something that is not a social post (the creator's 30s intro):
+ * same card, still, fade, play button; `badge` replaces the platform badge. `children` replaces the still (playing).
+ */
+export function KitVideoTile({ poster, fallback = '', badge, label = 'Play video', onPlay, children }) {
+  const [ok, setOk] = useState(false);
+  const [src, setSrc] = useState(poster || fallback);
+  return (
+    <Card data-testid="kit-video-tile">
+      {children || (
+        <>
+          {!ok ? <Empty /> : null}
+          {src ? (
+            <Still $on={ok} src={src} alt="" loading="lazy" decoding="async" onLoad={() => setOk(true)}
+              // Server-rendered: the still can finish loading before React listens for onLoad.
+              ref={(img) => { if (img && img.complete && img.naturalWidth > 0 && !ok) setOk(true); }}
+              onError={() => setSrc(src !== fallback ? fallback : '')} />
+          ) : null}
+          <Hit type="button" onClick={onPlay} aria-label={label}>
+            <Shade aria-hidden="true" />
+            <Play aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="20" height="20"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.4-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z" fill="currentColor" /></svg>
+            </Play>
+            {badge ? <Badge aria-hidden="true"><i>{badge}</i></Badge> : null}
+          </Hit>
+        </>
+      )}
+    </Card>
+  );
+}
+
 /** A profile link (not a single post) pasted as an example: a clean "see my work" tile, never a black player. */
 function ProfileTile({ parsed }) {
   const label = PLATFORM_LABEL[parsed.platform] || 'profile';

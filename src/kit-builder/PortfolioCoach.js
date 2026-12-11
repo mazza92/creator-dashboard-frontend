@@ -311,7 +311,7 @@ export default function PortfolioCoach({
                     <li key={t.n}><b>{t.n}</b><span><strong>{t.title}</strong>{t.prompt}</span></li>
                   ))}
                 </IntroSteps>
-                {hasIntro ? <Tip>✓ Your introduction is saved. Record it again any time to replace it.</Tip> : null}
+                {hasIntro ? <Tip>✓ Done: your introduction is saved. Brands see it first on your portfolio.</Tip> : null}
               </>
             ) : null}
 
@@ -358,8 +358,18 @@ export default function PortfolioCoach({
             {STEPS[step] === 'offer' ? <Primary type="button" disabled={saving} onClick={() => next()}>{saving ? 'Saving…' : 'Next'}</Primary> : null}
             {STEPS[step] === 'intro' ? (
               <>
-                <Primary type="button" onClick={() => setRecording(true)}>{hasIntro ? 'Record again' : 'Start recording'}</Primary>
-                <Ghost type="button" onClick={() => next(true)}>{hasIntro ? 'Next' : 'Later'}</Ghost>
+                {hasIntro ? (
+                  // Saved: the step is done. Moving on is the main action; re-recording stays possible but quiet.
+                  <>
+                    <Primary type="button" onClick={() => next(true)}>Next</Primary>
+                    <Ghost type="button" onClick={() => setRecording(true)}><u>Record a new version</u></Ghost>
+                  </>
+                ) : (
+                  <>
+                    <Primary type="button" onClick={() => setRecording(true)}>Start recording</Primary>
+                    <Ghost type="button" onClick={() => next(true)}>Later</Ghost>
+                  </>
+                )}
               </>
             ) : null}
             {STEPS[step] === 'done' ? (

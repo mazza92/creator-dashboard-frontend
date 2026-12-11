@@ -10,7 +10,7 @@ import { EXAMPLE_SLOTS, coverStyle, resolveCoverUrl, resolveThemeTokens, service
 import { normalizeKitLayout } from '../kit-builder/templates';
 import KitPostEmbed, { parseSocialUrl } from '../kit-builder/KitPostEmbed';
 import { hasIntro } from './intro/IntroReel';
-import IntroSpot from './intro/IntroSpot';
+import IntroSpot, { IntroWorkTile } from './intro/IntroSpot';
 
 const SOCIAL_META = {
   instagram: { Icon: FaInstagram, label: 'Instagram', color: '#E4405F' },
@@ -208,8 +208,13 @@ function PublicKitView({
     <Section>
       <Kicker>My work</Kicker>
       <DisplayTitle>Example videos</DisplayTitle>
-      {workItems.length > 0 ? (
-        <VideoRow $count={workItems.length}>
+      {workItems.length > 0 || intro ? (
+        <VideoRow $count={workItems.length + (intro ? 1 : 0)}>
+          {intro ? (
+            <WorkCard key="intro">
+              <IntroWorkTile intro={intro} />
+            </WorkCard>
+          ) : null}
           {workItems.map((item) => (
             <WorkCard key={item.url}>
               <KitPostEmbed url={item.url} poster={posterByKey[mediaKey(item.url)]} />
