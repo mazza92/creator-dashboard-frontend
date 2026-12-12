@@ -7,9 +7,9 @@ import { buildStudioKit, postUrlKey, STUDIO_FONT } from './KitStudioEditor';
 import { CONTENT_FORMATS, formatIdsFromServices, servicesFromFormatIds } from './contentFormats';
 import { ratesFromDraft, suggestRates } from './pricingOffers';
 import { COVER_GRID, COVER_LINEN, COVER_SAMPLES, coverStyle, getFont, getLook, useKitFonts } from './themes';
-import { STRENGTH_STEPS, strengthLabel } from './portfolioStrength';
+import { strengthLabel, strengthSteps } from './portfolioStrength';
 import IntroRecorder from '../creator-portal/intro/IntroRecorder';
-import { DEFAULT_TAKES, INTRO_NAME, INTRO_SUB } from '../creator-portal/intro/introScript';
+import { DEFAULT_TAKES, INTRO_NAME } from '../creator-portal/intro/introScript';
 
 /**
  * Portfolio coach (Dec 2026): one-question screens on top of the full builder, for creators who never
@@ -23,8 +23,8 @@ const PRESETS = [
   { id: 'fresh', name: 'Fresh', look: 'sage', font: 'fraunces', cover: (COVER_SAMPLES.find((c) => c.id === 'botanical') || COVER_SAMPLES[0]).url },
 ];
 const OFFER_FORMATS = ['ugc-videos', 'unboxings', 'product-stills', 'reviews', 'tutorials', 'grwm', 'vlog', 'ootd', 'voiceovers', 'haul'];
-const STEPS = ['look', 'videos', 'offer', 'intro', 'done'];
-const LAST = STEPS.length - 1;
+// The intro step is only offered to approved creators (introEligible), and it's optional ("Later").
+const ALL_STEPS = ['look', 'videos', 'offer', 'intro', 'done'];
 
 function fmt(n) {
   const v = Number(n) || 0;
@@ -40,7 +40,10 @@ function exampleUrls(draft) {
 
 export default function PortfolioCoach({
   initial, extras = {}, onSave, onClose, onCustomize, scoreDraft, kitUrl = '', hasIntro = false, onIntroSaved,
+  introEligible = false,
 }) {
+  const STEPS = introEligible ? ALL_STEPS : ALL_STEPS.filter((id) => id !== 'intro');
+  const LAST = STEPS.length - 1;
   useKitFonts(initial.font);
   const videos = useMemo(() => (Array.isArray(extras.tiktokVideos) ? extras.tiktokVideos : [])
     .filter((v) => v && v.url).slice(0, 12), [extras.tiktokVideos]);
@@ -304,8 +307,9 @@ export default function PortfolioCoach({
 
             {STEPS[step] === 'intro' ? (
               <>
+                <Boost>⚡ Boost brand replies · optional</Boost>
                 <Q>{INTRO_NAME}</Q>
-                <Why>{INTRO_SUB} <b>Three quick moments</b>, no editing or uploading.</Why>
+                <Why>Brands reply more to creators they've already seen on camera. <b>Three quick moments</b>, no editing or uploading.</Why>
                 <IntroSteps>
                   {DEFAULT_TAKES.map((t) => (
                     <li key={t.n}><b>{t.n}</b><span><strong>{t.title}</strong>{t.prompt}</span></li>
@@ -325,7 +329,7 @@ export default function PortfolioCoach({
                   <p><b>{strengthLabel(score.score)}</b>{score.score >= 100 ? 'Brands see everything they need.' : 'One more step gets you closer to 100%.'}</p>
                 </Score>
                 <List>
-                  {STRENGTH_STEPS.map((s) => (
+                  {strengthSteps(introEligible).map((s) => (
                     <div key={s.id}>
                       {score.done[s.id] ? <Ok>✓</Ok> : <Todo />}
                       {s.label}
@@ -480,6 +484,17 @@ const Views = styled.span`
   position: absolute; left: 6px; bottom: 6px; color: #fff; font-size: 10.5px; font-weight: 700; text-shadow: 0 1px 3px rgba(0,0,0,.6);
 `;
 const Tip = styled.div` margin-top: 12px; background: #ECFDF5; color: #065F46; border-radius: 12px; padding: 10px 12px; font-size: 12.5px; line-height: 1.4; `;
+const Boost = styled.span`
+  display: inline-block;
+  margin-bottom: 8px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #ECFDF5;
+  color: #0D7A5F;
+  font-size: 12px;
+  font-weight: 700;
+`;
+
 const IntroSteps = styled.ol`
   list-style: none; margin: 0; padding: 0; display: grid; gap: 10px;
   li { display: flex; gap: 12px; align-items: flex-start; background: #fff; border: 1px solid #E5E7EB; border-radius: 14px; padding: 12px 14px; }
