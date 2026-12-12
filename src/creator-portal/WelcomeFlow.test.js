@@ -57,7 +57,7 @@ const snap = (name) => {
 };
 
 test('hours saved per week at ~12 min a brand, for the real Autopilot paces', () => {
-  expect([100, 150, 400].map(hoursSaved)).toEqual([5, 7, 19]);
+  expect([100, 150, 400].map(hoursSaved)).toEqual([20, 30, 80]);
   expect(offerOf({ body: 'Hi\n\nRate: $100 for 1 post' })).toBe('paid');
   expect(offerOf({ body: 'Hi\n\nNo fee. Just product + shipping.' })).toBe('gifted');
   const parts = withLinkChips('A recent video: https://www.tiktok.com/@a/video/1\nKit: https://newcollab.co/kit/a');
@@ -95,17 +95,18 @@ test('the whole welcome stays in the flow: matches, pitch, plan, choice; manual 
 
   fireEvent.click(screen.getByRole('button', { name: /^continue/i }));
   await screen.findByText('Put your daily brand outreach on autopilot');
-  expect(screen.getByText('~7h')).toBeInTheDocument(); // Growth (150/mo) preselected
+  expect(screen.getByText('~30h')).toBeInTheDocument(); // Growth (150/mo) preselected
   fireEvent.click(screen.getByRole('radio', { name: /Max/ }));
-  expect(screen.getByText('~19h')).toBeInTheDocument();
+  expect(screen.getByText('~80h')).toBeInTheDocument();
   expect(screen.queryByText(/\$400 month|Paid collaborations/)).toBeNull();
   snap('3_goal');
 
   fireEvent.click(screen.getByRole('button', { name: /^continue/i }));
   await screen.findByText('Ready to put Polly to work?');
   expect(localStorage.getItem('nc_welcome_pace')).toBe('400'); // Autopilot setup starts on this pace
-  expect(screen.getByText(/Saves ~19h a week of manual outreach/)).toBeInTheDocument();
+  expect(screen.getByText(/400 brands pitched for you every month: ~80 hours/)).toBeInTheDocument();
   expect(screen.getByText(/3 pitches to start. Send them yourself/)).toBeInTheDocument();
+  expect(screen.getByText(/Free week: up to 5 pitches a day/)).toBeInTheDocument(); // a taste, not the full pace
   snap('4_choose');
 
   fireEvent.click(screen.getByRole('button', { name: /pitch on your own for free/i }));

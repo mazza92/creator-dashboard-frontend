@@ -65,9 +65,9 @@ function shortDate(iso) {
 export function trialTimeline(trialDays, trialEndsOn) {
   const ends = shortDate(trialEndsOn);
   return [
-    ['Day 1', 'Polly sends your first pitches, then builds up to 20 brands a day, weekends included'],
+    ['Day 1', 'Polly sends your first pitches: up to 5 a day during your free week, weekends included'],
     ['Every day', 'She scans brands running UGC ads and new gigs, and pitches the ones that fit you'],
-    ['Day 3–5', 'Follow-ups go out for you, and your weekly pipeline fills up'],
+    ['Day 3–5', 'Your pipeline fills up. On Pro she goes up to 20 brands a day, with follow-ups'],
     [`Day ${trialDays}`, `$19/mo starts${ends ? ` on ${ends}` : ''}, unless you cancel from your settings`],
   ];
 }
