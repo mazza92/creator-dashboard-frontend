@@ -122,3 +122,20 @@ test('pitch step: the offer switch redrafts, Send goes through the brand send, t
   fireEvent.click(screen.getByRole('button', { name: 'Next spot' }));
   expect(await screen.findByRole('heading', { name: 'Keep the local wins coming' })).toBeInTheDocument();
 });
+
+test('pitch step: a creator still being verified reads the pitch but has no Send, Open in email or DM', async () => {
+  api.post.mockImplementation((url, body) => {
+    if (url === '/api/local/pitch/draft') {
+      return Promise.resolve({ data: { verification_locked: true, message: 'Sending unlocks once your profile is verified.',
+        pitch: { brand_id: null, email: '', mailto: null, dm: '', subject: 'Review video for Spot?', body: 'Hi Spot team, both' },
+        offer: { kind: 'both', rate: 52, can_paid: true, can_invite: true }, gmail_connected: false } });
+    }
+    return Promise.resolve({ data: {} });
+  });
+  render(<PitchStep spots={[spot(1)]} onBack={jest.fn()} onClose={jest.fn()} onSent={jest.fn()} />);
+  expect(await screen.findByDisplayValue('Hi Spot team, both')).toBeInTheDocument();
+  expect(screen.getByText(/Sending unlocks once your profile is verified/)).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: /Skip the wait · \$19\/mo/ })).toBeInTheDocument();
+  ['Send pitch', /Open in email/, /Copy DM/].forEach((name) => expect(screen.queryByRole('button', { name })).toBeNull());
+  expect(screen.queryByText(/Open Instagram/)).toBeNull();
+});

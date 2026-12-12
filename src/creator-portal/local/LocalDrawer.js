@@ -3,7 +3,7 @@
 // through the same Gmail / Newcollab send as brand pitches, so replies land in the Tracker.
 import React, { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import styled from 'styled-components';
-import { ArrowLeft, Check, Copy, ExternalLink, Mail, MapPin, Search, X } from 'lucide-react';
+import { ArrowLeft, Check, Copy, ExternalLink, Lock, Mail, MapPin, Search, X } from 'lucide-react';
 import api from '../../config/api';
 import { creatorTokens as t } from '../../theme/creatorTokens';
 import { startProCheckout } from '../../utils/startProCheckout';
@@ -175,7 +175,8 @@ export function PitchStep({ spots, onBack, onClose, onSent }) {
     try {
       const { data } = await api.post('/api/local/pitch/draft', { spot_id: s.id, offer }, { timeout: 30000 });
       setDrafts((prev) => ({ ...prev, [s.id]: { pitch: data.pitch, offer: data.offer, gmail: data.gmail_connected,
-        subject: data.pitch.subject, body: data.pitch.body, status: '' } }));
+        subject: data.pitch.subject, body: data.pitch.body, status: '', locked: Boolean(data.verification_locked),
+        lockMessage: data.message || '' } }));
     } catch (err) {
       if (err?.response?.status === 402) setPaywall(true);
       setDrafts((prev) => ({ ...prev, [s.id]: { error: err?.response?.data?.error || 'Could not write this pitch.' } }));
@@ -267,7 +268,12 @@ export function PitchStep({ spots, onBack, onClose, onSent }) {
                 ))}
               </fieldset>
             ) : null}
-            {d.pitch.email ? (
+            {d.locked ? (
+              <div className="mail">
+                <label>Subject<input value={d.subject} onChange={(e) => set({ subject: e.target.value })} /></label>
+                <label>Your pitch<textarea rows={10} value={d.body} onChange={(e) => set({ body: e.target.value })} /></label>
+              </div>
+            ) : d.pitch.email ? (
               <div className="mail">
                 <label>Subject<input value={d.subject} onChange={(e) => set({ subject: e.target.value })} /></label>
                 <label>Your pitch<textarea rows={10} value={d.body} onChange={(e) => set({ body: e.target.value })} /></label>
@@ -279,6 +285,13 @@ export function PitchStep({ spots, onBack, onClose, onSent }) {
                 <small>No email for this spot. Send this as a DM from your account.</small>
               </div>
             )}
+            {d.locked ? (
+              // Still being verified: same rule as brands, they read the pitch but can't send it yet.
+              <div className="acts">
+                <Note role="note"><Lock size={14} aria-hidden="true" /> {d.lockMessage || 'Sending unlocks once your profile is verified.'}</Note>
+                <button type="button" className="go" onClick={() => startProCheckout('local_verify')}>Skip the wait · $19/mo</button>
+              </div>
+            ) : (
             <div className="acts">
               {d.pitch.email ? (
                 d.status === 'sent' ? <span className="done"><Check size={16} aria-hidden="true" /> Sent. It's in your Tracker.</span> : (
@@ -300,6 +313,7 @@ export function PitchStep({ spots, onBack, onClose, onSent }) {
                 </>
               )}
             </div>
+            )}
             {d.status === 'no_gmail' ? <Note>Connect Gmail in Polly to send from here, or use Open in email.</Note> : null}
             {d.status === 'failed' ? <Note>That didn't send. Use Open in email instead.</Note> : null}
           </>
