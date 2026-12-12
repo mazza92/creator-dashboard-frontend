@@ -9,12 +9,11 @@ import { FaInstagram, FaTiktok, FaYoutube } from 'react-icons/fa6';
 import { SocialVerificationStep } from '../SocialVerification';
 import ProfileScrapingLoader from '../ProfileScrapingLoader';
 import { scrapeHelpFromError } from '../../utils/scrapeHelp';
-import { needsWaitlistGate, onboardingCompleteFromProfile, WAITLIST_PATH } from '../../utils/creatorApproval';
+import { needsWaitlistGate, WAITLIST_PATH } from '../../utils/creatorApproval';
 import CountryCombobox from './CountryCombobox';
 import GoalSetup from '../../creator-portal/tracker/GoalSetup';
 import IntroRecorder from '../../creator-portal/intro/IntroRecorder';
 import IntroOnboardingCard from '../../creator-portal/intro/IntroOnboardingCard';
-import { hasIntro } from '../intro/IntroReel';
 import { OTHER_COUNTRY, detectCountry } from '../../utils/countries';
 import {
   OnboardingSurveyStep1,
@@ -788,18 +787,6 @@ export default function CreatorOnboarding() {
     loadSurvey();
   }, []);
 
-  // A creator who left before recording the required intro (profile already done) comes back straight to it.
-  useEffect(() => {
-    let alive = true;
-    apiClient.get('/profile', { withCredentials: true })
-      .then((res) => {
-        if (alive && res.data?.intro_required === true && onboardingCompleteFromProfile(res.data)) {
-          setPhase('intro');
-        }
-      })
-      .catch(() => {});
-    return () => { alive = false; };
-  }, []);
 
   const toggleIntent = (id) => {
     setIntent((prev) => {
@@ -840,20 +827,11 @@ export default function CreatorOnboarding() {
     }
   };
 
-  // Required last step before the creator is submitted for review: the 30-second intro (3 live takes).
-  // Someone who already saved one (e.g. reloaded the page) goes straight through.
-  const goToIntro = async () => {
+  // Dec 12: the 30-second intro left signup (too many dropped signups). It's an optional portfolio step for
+  // approved creators now, so onboarding ends right after the survey. (The intro phase below stays unused.)
+  const goToIntro = () => {
     setError('');
-    try {
-      const res = await apiClient.get('/api/creator/intro');
-      if (hasIntro(res.data?.intro)) {
-        finishOnboarding();
-        return;
-      }
-    } catch (e) {
-      // show the step; saving the intro is what lets them continue
-    }
-    setPhase('intro');
+    finishOnboarding();
   };
 
   const finishSurveyAndCelebrate = () => {

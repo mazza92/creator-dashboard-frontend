@@ -14,7 +14,7 @@ import PortfolioCoach from '../kit-builder/PortfolioCoach';
 import PortfolioStrengthCard from '../kit-builder/PortfolioStrengthCard';
 import { introDone, portfolioStrength } from '../kit-builder/portfolioStrength';
 import IntroRecorder from './intro/IntroRecorder';
-import { INTRO_NAME, INTRO_SUB, introStatusBadge } from './intro/introScript';
+import { INTRO_NAME, introStatusBadge } from './intro/introScript';
 
 const COACH_SEEN_KEY = 'nc_portfolio_coach_seen';
 
@@ -347,8 +347,10 @@ const PortfolioBuilder = ({ currentUser }) => {
 
   const avatarUrl = extras.avatarUrl;
   const hasIntro = introDone(intro) || (!intro && kitSettings?.has_intro === true);
+  // Optional portfolio step for approved creators (server: intro_eligible); anyone who already recorded keeps it.
+  const introEligible = kitSettings?.intro_eligible === true || hasIntro;
   const introBadge = introStatusBadge(intro, kitSettings || {});
-  const strength = portfolioStrength(kitSettings || {}, { avatarUrl, hasIntro });
+  const strength = portfolioStrength(kitSettings || {}, { avatarUrl, hasIntro, introEligible });
   if (typeof window !== 'undefined' && kitSettings) {
     const sig = `${strength.score}`;
     if (window.__ncKitStrengthSig !== sig) {
@@ -358,7 +360,7 @@ const PortfolioBuilder = ({ currentUser }) => {
   }
   const scoreDraft = (draft) => portfolioStrength(
     { ...draftToSettingsPatch(draft, currentUser), avatar_url: avatarUrl, kit_tagline: kitSettings?.kit_tagline },
-    { avatarUrl, hasIntro },
+    { avatarUrl, hasIntro, introEligible },
   );
 
   const coachSave = async (draft) => {
@@ -400,6 +402,7 @@ const PortfolioBuilder = ({ currentUser }) => {
         </div>
       </DashHeader>
 
+      {introEligible ? (
       <IntroCard>
         {hasIntro && intro?.thumb_url ? <img src={intro.thumb_url} alt="" /> : <IntroIcon aria-hidden="true">▶</IntroIcon>}
         <div>
@@ -412,7 +415,7 @@ const PortfolioBuilder = ({ currentUser }) => {
               ? (introBadge.label.replace(/^Needs a new take:?\s*/, '') || 'Our team asked for a new take.')
               : introBadge && introBadge.tone === 'review'
                 ? 'We’re checking it. It goes live on your portfolio once approved.'
-                : introBadge ? 'Brands see it first on your portfolio.' : INTRO_SUB}
+                : introBadge ? 'Brands see it first on your portfolio.' : '⚡ Boost brand replies: brands reply more to creators they’ve already seen on camera. Optional, 30 seconds.'}
           </span>
         </div>
         {!introBadge || introBadge.tone === 'redo' ? (
@@ -429,6 +432,7 @@ const PortfolioBuilder = ({ currentUser }) => {
           </IntroActions>
         )}
       </IntroCard>
+      ) : null}
 
       {strength.score < 100 && !coachOpen ? (
         <PortfolioStrengthCard score={strength.score} onStart={() => setCoachOpen(true)} />
@@ -485,6 +489,7 @@ const PortfolioBuilder = ({ currentUser }) => {
           scoreDraft={scoreDraft}
           kitUrl={slug ? `https://newcollab.co/kit/${slug}` : ''}
           hasIntro={hasIntro}
+          introEligible={introEligible}
           onIntroSaved={setIntro}
           onClose={closeCoach}
           onCustomize={async () => { await closeCoach(); setTimeout(() => window.scrollTo({ top: 0, behavior: 'smooth' }), 50); }}

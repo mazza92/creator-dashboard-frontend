@@ -32,7 +32,15 @@ function exampleCount(theme) {
  * settings: GET /api/portfolio/settings (kit_theme, rates_*, avatar_url).
  * hasIntro: from GET /api/creator/intro when the caller knows it; otherwise read from settings.intro / has_intro.
  */
-export function portfolioStrength(settings = {}, { avatarUrl, hasIntro } = {}) {
+/** The intro is offered to approved creators only (settings.intro_eligible from the server); for everyone else it
+ * isn't part of the score, which is rescaled so 100% stays reachable. */
+export function strengthSteps(introEligible) {
+  return introEligible ? STRENGTH_STEPS : STRENGTH_STEPS.filter((step) => step.id !== 'intro');
+}
+
+export function portfolioStrength(settings = {}, { avatarUrl, hasIntro, introEligible } = {}) {
+  const eligible = typeof introEligible === 'boolean' ? introEligible : (settings && settings.intro_eligible === true);
+  const steps = strengthSteps(eligible);
   const theme = (settings && settings.kit_theme && typeof settings.kit_theme === 'object') ? settings.kit_theme : {};
   const videos = exampleCount(theme);
   const services = Array.isArray(theme.services) ? theme.services.length : 0;
@@ -47,15 +55,16 @@ export function portfolioStrength(settings = {}, { avatarUrl, hasIntro } = {}) {
     brands: logos > 0,
   };
   let score = 0;
-  STRENGTH_STEPS.forEach((step) => {
+  steps.forEach((step) => {
     if (done[step.id]) score += step.points;
   });
   // Partial credit where brands still see something: 1-2 videos, or services with gifting only.
   if (!done.videos && videos > 0) score += videos * 10;
   if (!done.offer && services > 0) score += 10;
-  score = Math.max(0, Math.min(100, score));
-  const next = STRENGTH_STEPS.find((step) => !done[step.id]) || null;
-  return { score, done, videos, next };
+  const total = steps.reduce((sum, step) => sum + step.points, 0) || 100;
+  score = Math.max(0, Math.min(100, Math.round((score * 100) / total)));
+  const next = steps.find((step) => !done[step.id]) || null;
+  return { score, done, videos, next, steps };
 }
 
 export function strengthLabel(score) {
