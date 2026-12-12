@@ -42,9 +42,12 @@ export const PACE_TIERS = [
   { id: 'max', target: 400, label: 'Max', perDay: 'up to 20 a day' },
 ];
 export const PACE_KEY = 'nc_welcome_pace';
+// Hours of outreach a month (a monthly figure: the work Polly takes on over a month of sending).
 export function hoursSaved(target) {
-  return Math.max(1, Math.round((Number(target) * 12) / 60 / 4.3));
+  return Math.max(1, Math.round((Number(target) * 12) / 60));
 }
+// The free week is a taste of the plan (services/polly_autopilot TRIAL_RAMP: 3, 4, then 5 a day).
+export const TRIAL_PER_DAY = 5;
 
 async function draftPitch(brandId) {
   // A preview only: the server gives back the credit this draft takes, so the free pitches stay the creator's to use.
@@ -258,7 +261,7 @@ export default function WelcomeFlow({ data, onTrial, onClose }) {
         </Options>
         <Stats $cols={3}>
           <div><b>{paceTier.target}</b><span>Brands pitched a month</span></div>
-          <div><b>~{hoursSaved(paceTier.target)}h</b><span>Saved every week</span></div>
+          <div><b>~{hoursSaved(paceTier.target)}h</b><span>Of outreach done for you a month</span></div>
           <div><b>5</b><span>Days a week, on its own</span></div>
         </Stats>
         <Muted>Polly keeps your pipeline full every weekday, so your outreach never stops, even on days you&apos;re busy filming.</Muted>
@@ -274,14 +277,14 @@ export default function WelcomeFlow({ data, onTrial, onClose }) {
         <Sub>Your outreach, done for you every weekday.</Sub>
         <Rec>
           <span className="badge">Recommended</span>
-          <div className="head"><span className="ic" aria-hidden="true"><Zap size={20} /></span><div><b>Run your outreach on autopilot</b><span>Your assistant for {paceTier.target} brands a month.</span></div></div>
+          <div className="head"><span className="ic" aria-hidden="true"><Zap size={20} /></span><div><b>Run your outreach on autopilot</b><span>{paceTier.target} brands pitched for you every month: ~{hoursSaved(paceTier.target)} hours of work you don&apos;t do.</span></div></div>
           <Bullets>
             <li><Check size={16} strokeWidth={3} aria-hidden="true" />Finds brands in your niche and their contacts, daily</li>
             <li><Check size={16} strokeWidth={3} aria-hidden="true" />Sends tailored pitches, plus a follow-up in the same thread</li>
-            <li><Check size={16} strokeWidth={3} aria-hidden="true" />Saves ~{hoursSaved(paceTier.target)}h a week of manual outreach</li>
+            <li><Check size={16} strokeWidth={3} aria-hidden="true" />A part-time outreach assistant for less than $0.65 a day</li>
           </Bullets>
           <Primary type="button" onClick={() => choose('trial')}>{unverified ? 'Skip the wait · $19/mo' : 'Start 7 days free'} <ArrowRight size={18} aria-hidden="true" /></Primary>
-          <Fine>{unverified ? 'Skips the profile review: Polly starts sending today. Less than $0.65 a day, cancel anytime.' : '$0 today, then $19/month (less than $0.65 a day). Cancel anytime.'}</Fine>
+          <Fine>{unverified ? 'Skips the profile review: Polly starts sending today. Less than $0.65 a day, cancel anytime.' : `Free week: up to ${TRIAL_PER_DAY} pitches a day so you can see her work. Then $19/month for your full pace. Cancel anytime.`}</Fine>
         </Rec>
         <Or><span>or</span></Or>
         <ManualRow type="button" onClick={() => choose('free')}>
