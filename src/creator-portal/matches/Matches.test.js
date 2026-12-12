@@ -129,6 +129,29 @@ test('Make it yours: picking a tone rewrites the pitch with that tone, no new dr
   expect(within(dialog).getByRole('button', { name: '😄 Playful' })).toHaveAttribute('aria-pressed', 'true');
 });
 
+test('Make it yours: the deal switch swaps gifted / paid without a rewrite, and sticks across a tone change', async () => {
+  const { within } = require('@testing-library/react');
+  const base = api.post.getMockImplementation();
+  api.post.mockImplementation((url, body) => {
+    if (url === '/api/polly/pitch/offer') {
+      return Promise.resolve({ data: { offer: body.offer, pitch: body.offer === 'paid'
+        ? { subject: 'Paid UGC — 1 post + 2 raw files', body: `${body.body}\n\nRate: $100 for 1 organic post` }
+        : { subject: body.subject, body: body.body.replace(/\n\nRate:[^\n]*/, '') } } });
+    }
+    return base(url, body);
+  });
+  render(<Matches />);
+  fireEvent.click((await screen.findAllByRole('button', { name: 'Send email' }))[0]);
+  const dialog = await screen.findByRole('dialog');
+  expect(await within(dialog).findByRole('button', { name: '🎁 Gifted collab' })).toHaveAttribute('aria-pressed', 'true');
+  fireEvent.click(within(dialog).getByRole('button', { name: '💵 Paid UGC' }));
+  expect(await screen.findByDisplayValue('Paid UGC — 1 post + 2 raw files')).toBeInTheDocument();
+  expect(within(dialog).getByRole('button', { name: '💵 Paid UGC' })).toHaveAttribute('aria-pressed', 'true');
+  expect(api.post.mock.calls.filter(([u]) => u === '/api/polly/pitch/draft')).toHaveLength(1); // no AI rewrite
+  fireEvent.click(within(dialog).getByRole('button', { name: '😄 Playful' }));
+  expect(await screen.findByDisplayValue(/Fair warning, Rhode team\s+Rate: \$100/)).toBeInTheDocument(); // still paid
+});
+
 test('new creators get the welcome on the home, the goal prompt waits, and closing it records the choice', async () => {
   const events = [];
   const onReady = (e) => events.push(e.detail);

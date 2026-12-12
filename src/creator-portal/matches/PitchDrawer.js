@@ -66,6 +66,33 @@ function EmailTab({ card, onOpenBrand, onSent = () => {}, source = 'matches' }) 
   const [style, setStyle] = useState(null);
   const [rewriting, setRewriting] = useState(false);
   const started = useRef(false);
+  // Deal switch (gifted / paid UGC): the server swaps only the offer line and subject (POST /api/polly/pitch/offer,
+  // no AI call, not a rewrite). The pick sticks across tone / opening rewrites.
+  const [offer, setOffer] = useState(null);
+  const wantOffer = useRef(null);
+
+  const convert = useCallback(async (next, cur) => {
+    try {
+      const { data } = await api.post('/api/polly/pitch/offer', { offer: next, subject: cur.subject, body: cur.body });
+      if (data?.pitch) {
+        setSubject(data.pitch.subject || cur.subject);
+        setBody(data.pitch.body || cur.body);
+        setOffer(next);
+        return true;
+      }
+    } catch (_) { /* fall through */ }
+    setError('Could not switch the deal. Your pitch is unchanged.');
+    return false;
+  }, []);
+
+  const applyPitch = useCallback((pitch) => {
+    const cur = { subject: pitch.subject || '', body: pitch.body || '' };
+    setSubject(cur.subject);
+    setBody(cur.body);
+    const kind = offerOf(cur.body);
+    setOffer(kind);
+    if (wantOffer.current && wantOffer.current !== kind) convert(wantOffer.current, cur);
+  }, [convert]);
 
   const write = useCallback(async ({ confirmCold = false, tone, angle, swapOut } = {}) => {
     const restyle = Boolean(tone || angle);
@@ -82,8 +109,7 @@ function EmailTab({ card, onOpenBrand, onSent = () => {}, source = 'matches' }) 
       // Rewrites are capped per brand per day: keep the pitch on screen and say why nothing changed.
       if (data.status === 'rewrite_limit') {
         if (data.pitch && !restyle) {
-          setSubject(data.pitch.subject || '');
-          setBody(data.pitch.body || '');
+          applyPitch(data.pitch);
           setDraft({ status: 'ready', pitch: data.pitch, gmail: Boolean(data.gmail_connected) });
         }
         setError(data.message || 'You have rewritten this pitch a few times today. Edit it directly instead.');
@@ -93,8 +119,7 @@ function EmailTab({ card, onOpenBrand, onSent = () => {}, source = 'matches' }) 
       if (data.waiting && (data.waiting.brands || []).length) return setDraft({ status: 'waiting', waiting: data.waiting });
       if (data.paywall) return setDraft({ status: 'paywall', message: data.message || '' });
       if (data.pitch) {
-        setSubject(data.pitch.subject || '');
-        setBody(data.pitch.body || '');
+        applyPitch(data.pitch);
         return setDraft({ status: 'ready', pitch: data.pitch, gmail: Boolean(data.gmail_connected) });
       }
       return setDraft({ status: data.cold ? 'cold' : 'note', message: data.message || 'Polly could not write this pitch.' });
@@ -107,7 +132,16 @@ function EmailTab({ card, onOpenBrand, onSent = () => {}, source = 'matches' }) 
     } finally {
       setRewriting(false);
     }
-  }, [brand.id, source]);
+  }, [brand.id, source, applyPitch]);
+
+  const switchOffer = async (next) => {
+    if (rewriting || next === offer) return;
+    wantOffer.current = next;
+    setError('');
+    setRewriting(true);
+    await convert(next, { subject, body });
+    setRewriting(false);
+  };
 
   const restyle = (patch) => {
     if (rewriting || !style) return;
@@ -228,6 +262,13 @@ function EmailTab({ card, onOpenBrand, onSent = () => {}, source = 'matches' }) 
       {style ? (
         <Style aria-busy={rewriting}>
           <div className="head"><b>Make it yours</b>{rewriting ? <span><Spinner aria-hidden="true" />Rewriting…</span> : <span>Same styles as your assistant</span>}</div>
+          <span className="k" id="pd-deal">Deal</span>
+          <div className="chips" role="group" aria-labelledby="pd-deal">
+            {[['gifted', '🎁', 'Gifted collab'], ['paid', '💵', 'Paid UGC']].map(([id, emoji, label]) => (
+              <button key={id} type="button" aria-pressed={offer === id} disabled={rewriting}
+                onClick={() => switchOffer(id)}>{emoji} {label}</button>
+            ))}
+          </div>
           <span className="k" id="pd-tone">Tone</span>
           <div className="chips" role="group" aria-labelledby="pd-tone">
             {(style.tones || []).map((o) => (
@@ -359,6 +400,11 @@ function AssistantTab({ card, onTargeted, onClose, source = 'matches' }) {
 
 /** Right-hand drawer from a brand card: write one email now, or hand the brand to the assistant. */
 // `source` labels where the drawer was opened (matches, directory): checkouts read `${source}_pitch` etc.
+/** Which deal a pitch asks for: a 'Rate:' line is paid UGC, anything else a gifted collab. */
+export function offerOf(text) {
+  return /^rate:/im.test(String(text || '')) ? 'paid' : 'gifted';
+}
+
 export default function PitchDrawer({ card, tab = 'email', onTab, onClose, onTargeted = () => {}, onOpenBrand = () => {}, onSent = () => {}, source = 'matches' }) {
   const brand = card.brand;
   useEffect(() => {
