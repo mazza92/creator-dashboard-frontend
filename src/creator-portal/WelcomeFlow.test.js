@@ -1,7 +1,7 @@
 import React from 'react';
 import fs from 'fs';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import WelcomeFlow, { outreachPlan } from './WelcomeFlow';
+import WelcomeFlow, { hoursSaved, offerOf, withLinkChips } from './WelcomeFlow';
 
 const mockPosts = [];
 jest.mock('../config/api', () => ({
@@ -22,7 +22,13 @@ jest.mock('../config/api', () => ({
         const name = { 1: 'Wander', 2: 'Ostrichpillow', 3: 'Taima Titanium' }[body.brand_id] || 'Brand';
         return Promise.resolve({ data: { pitch: {
           subject: `UGC collaboration for ${name}?`, email: `hello@${name.toLowerCase().replace(/ /g, '')}.com`,
-          body: `Hi ${name} team,\n\nI'm Mahery, a travel content creator who shares hotel stays, travel tips and experience-led videos.\n\nI'd love to create authentic UGC for ${name}, showcasing what makes it unique for travelers.\n\nWould you be open to a collaboration?\n\nBest,\nMahery`,
+          body: `Hi ${name} team,\n\nI'm Mahery, a travel content creator who shares hotel stays, travel tips and experience-led videos.\n\nI'd love to create authentic UGC for ${name}, showcasing what makes it unique for travelers.\n\nA recent video: https://www.tiktok.com/@mahery/video/7713672855111634215\n\nWould you be open to a collaboration?\n\nBest,\nMahery`,
+        } } });
+      }
+      if (url === '/api/polly/pitch/offer') {
+        return Promise.resolve({ data: { offer: body.offer, pitch: {
+          subject: 'Paid UGC — 1 post + 2 raw files',
+          body: `${body.body}\n\nRate: $100 for 1 organic post + 2 UGC files (6-month paid usage).`,
         } } });
       }
       return Promise.resolve({ data: { ok: true } });
@@ -50,8 +56,12 @@ const snap = (name) => {
   fs.writeFileSync(`${OUT}/wf_${name}.html`, `<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1">${css}<style>body{margin:0}</style></head><body>${document.body.innerHTML}</body></html>`);
 };
 
-test('outreach plan math', () => {
-  expect(outreachPlan(40000, 100, 0.08, 0.32)).toEqual({ deals: 4, pitches: 157, perWeek: 37, perDay: 8 });
+test('hours saved per week at ~12 min a brand, for the real Autopilot paces', () => {
+  expect([100, 150, 400].map(hoursSaved)).toEqual([5, 7, 19]);
+  expect(offerOf({ body: 'Hi\n\nRate: $100 for 1 post' })).toBe('paid');
+  expect(offerOf({ body: 'Hi\n\nNo fee. Just product + shipping.' })).toBe('gifted');
+  const parts = withLinkChips('A recent video: https://www.tiktok.com/@a/video/1\nKit: https://newcollab.co/kit/a');
+  expect(parts.filter((x) => typeof x !== 'string').map((x) => x.props.children)).toEqual(['▶ Recent video', '✦ My portfolio']);
 });
 
 test('the whole welcome stays in the flow: matches, pitch, plan, choice; manual keeps the free pitches', async () => {
@@ -60,7 +70,7 @@ test('the whole welcome stays in the flow: matches, pitch, plan, choice; manual 
   Object.assign(navigator, { clipboard: { writeText: jest.fn(() => Promise.resolve()) } });
   render(<WelcomeFlow data={data} onTrial={onTrial} onClose={onClose} />);
 
-  expect(screen.getByText(/We found 24 brands that fit your travel content/)).toBeInTheDocument();
+  expect(screen.getByText(/Polly found 24 travel brands that work with creators/)).toBeInTheDocument();
   expect(screen.getByText('Travel • Stays')).toBeInTheDocument();
   expect(screen.getByText('Béis')).toBeInTheDocument(); // 6 fill the screen
   expect(screen.queryByText('Calpak')).toBeNull();
@@ -69,18 +79,36 @@ test('the whole welcome stays in the flow: matches, pitch, plan, choice; manual 
 
   fireEvent.click(screen.getByRole('button', { name: /preview my first pitch/i }));
   await screen.findByText('UGC collaboration for Wander?', { exact: false });
+  expect(screen.getByText('Your daily outreach assistant')).toBeInTheDocument();
+  expect(screen.getByText(/One polite follow-up, in the same Gmail thread/)).toBeInTheDocument();
+  expect(screen.getByRole('radio', { name: /Gifted collab/ })).toHaveAttribute('aria-checked', 'true');
   snap('2_pitch');
+  fireEvent.click(screen.getByRole('radio', { name: /Paid UGC/ }));
+  await screen.findByText(/Rate: \$100 for 1 organic post/);
+  expect(screen.getByText('Paid UGC — 1 post + 2 raw files')).toBeInTheDocument();
+  expect(mockPosts.filter(([u]) => u === '/api/polly/pitch/offer')).toHaveLength(1);
+  snap('2_pitch_paid');
+  fireEvent.click(screen.getByRole('radio', { name: /Gifted collab/ }));
+  expect(screen.getByText('UGC collaboration for Wander?')).toBeInTheDocument(); // back to what Polly wrote
+  fireEvent.click(screen.getByRole('radio', { name: /Paid UGC/ }));
+  expect(mockPosts.filter(([u]) => u === '/api/polly/pitch/offer')).toHaveLength(1); // cached, no second call
 
   fireEvent.click(screen.getByRole('button', { name: /^continue/i }));
-  await screen.findByText(/Let's work towards your first \$400 month/);
-  expect(screen.getByText('Paid collaborations')).toBeInTheDocument();
+  await screen.findByText('Put your daily brand outreach on autopilot');
+  expect(screen.getByText('~7h')).toBeInTheDocument(); // Growth (150/mo) preselected
+  fireEvent.click(screen.getByRole('radio', { name: /Max/ }));
+  expect(screen.getByText('~19h')).toBeInTheDocument();
+  expect(screen.queryByText(/\$400 month|Paid collaborations/)).toBeNull();
   snap('3_goal');
 
   fireEvent.click(screen.getByRole('button', { name: /^continue/i }));
-  await screen.findByText('How do you want to start?');
+  await screen.findByText('Ready to put Polly to work?');
+  expect(localStorage.getItem('nc_welcome_pace')).toBe('400'); // Autopilot setup starts on this pace
+  expect(screen.getByText(/Saves ~19h a week of manual outreach/)).toBeInTheDocument();
+  expect(screen.getByText(/3 pitches to start. Send them yourself/)).toBeInTheDocument();
   snap('4_choose');
 
-  fireEvent.click(screen.getByRole('button', { name: /pitch manually/i }));
+  fireEvent.click(screen.getByRole('button', { name: /pitch on your own for free/i }));
   // Dec 2026: the welcome never spends their free pitches. No picking and copying 3 pitches on the spot: they
   // land in the app with all 3 and choose their own brands.
   await screen.findByText('Your 3 free pitches are yours');
@@ -128,13 +156,13 @@ test('profile being verified: explore everything, sending waits, manual opens th
   drafts.forEach(([, body]) => expect(body).toEqual(expect.objectContaining({ preview: true, source: 'welcome' })));
   snap('v_pitch');
   fireEvent.click(screen.getByText('Continue'));
-  fireEvent.click(await screen.findByText('Skip for now'));
+  fireEvent.click(await screen.findByText('Continue'));
   expect(screen.getByText(/Skips the profile review/)).toBeInTheDocument();
   expect(screen.getByText(/Skip the wait · \$19\/mo/)).toBeInTheDocument();
   expect(screen.queryByText(/7 days free/)).toBeNull();
-  expect(screen.getByText('Unlocks once your profile is verified.')).toBeInTheDocument();
+  expect(screen.getByText('3 pitches to start, unlocked once your profile is verified.')).toBeInTheDocument();
   snap('v_choose');
-  fireEvent.click(screen.getByText(/pitch manually/));
+  fireEvent.click(screen.getByText(/Pitch on your own for free/));
   expect(await screen.findByText('We’re checking your profile')).toBeInTheDocument();
   expect(await screen.findByText('Last post 41 days ago')).toBeInTheDocument();
   expect(mockPosts.some(([url]) => url === '/api/subscription/start-choice')).toBe(false);
@@ -155,9 +183,9 @@ test('back after verification: opens on "You\'re verified", then how to start, n
   expect(screen.queryByLabelText('Back')).toBeNull();
   snap('back_verified');
   fireEvent.click(screen.getByText('Choose how to start'));
-  expect(screen.getByText('How do you want to start?')).toBeInTheDocument();
-  expect(screen.getByText(/Get 3 free pitches/)).toBeInTheDocument();
-  expect(screen.queryByText(/Unlocks once your profile is verified/)).toBeNull();
+  expect(screen.getByText('Ready to put Polly to work?')).toBeInTheDocument();
+  expect(screen.getByText(/3 pitches to start. Send them yourself/)).toBeInTheDocument();
+  expect(screen.queryByText(/unlocked once your profile is verified/)).toBeNull();
   fireEvent.click(screen.getByLabelText('Back'));
   expect(screen.getByText(/Profile verified/i)).toBeInTheDocument();
 });

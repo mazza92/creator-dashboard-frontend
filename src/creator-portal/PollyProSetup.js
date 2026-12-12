@@ -20,6 +20,13 @@ const DEALS = [
   { id: 'paid', label: 'Paid only' },
 ];
 const TARGETS = [30, 60, 100, 150, 400];
+// The pace picked in the welcome flow (before they had Pro) wins over the untouched server default (60).
+function welcomePace(saved) {
+  let picked = 0;
+  try { picked = Number(localStorage.getItem('nc_welcome_pace')) || 0; } catch (_) { /* ignore */ }
+  if (TARGETS.includes(picked) && (!saved || saved === 60)) return picked;
+  return TARGETS.includes(saved) ? saved : 60;
+}
 const MAX_DAILY = MAX_DAILY_PITCHES;
 const TARGET_LABEL = { 60: ' · recommended', 400: ` · up to ${MAX_DAILY} a day` };
 const MAX_NICHES = 3;
@@ -288,7 +295,7 @@ function formFrom(d) {
     win: p.win || '',
     showEngagement: Boolean(d.stats?.engagement_strong && d.stats?.lead_metric === 'engagement'),
     niches: (d.niches || []).slice(0, MAX_NICHES),
-    target: TARGETS.includes(d.monthly_target) ? d.monthly_target : 60,
+    target: welcomePace(d.monthly_target),
   };
 }
 
