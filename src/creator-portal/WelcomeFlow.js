@@ -13,7 +13,7 @@ import VerifiedTour from './VerifiedTour';
  *
  *   matches  "We found N brands that fit your travel content"  (list rows: logo, name, signal, tags)
  *   pitch    their personalized pitch to the top match          (Edit, Copy pitch)
- *   goal     their UGC plan (optional): goal, rate per video, the outreach it takes
+ *   goal     their outreach pace (Steady / Growth / Max) and the hours Polly saves them each week
  *   choose   "Let Polly handle the outreach" (7 days free) or "I'll pitch manually" (3 free pitches)
  *
  * Manual path: one screen, "Your N free pitches are yours", then the app. Dec 2026: the flow used to make them pick
@@ -33,27 +33,17 @@ import VerifiedTour from './VerifiedTour';
 const STEPS = ['matches', 'pitch', 'goal', 'choose'];
 const MANUAL = ['free'];
 const SHOWN = 6; // fills a phone screen; "Show +N more brands" opens the rest
-// UGC creators sell content production, not reach: goals and the rate per video are plain UGC numbers, never
-// derived from follower count. The creator's own goal (set at signup) is preselected; the step shows the plan
-// that reaches it.
-const GOAL_TIERS = [
-  { id: 't200', amount_cents: 20000, label: 'Get started' },
-  { id: 't400', amount_cents: 40000, label: 'Build momentum' },
-  { id: 't1000', amount_cents: 100000, label: 'Grow your UGC business' },
+// Dec 2026: the plan step sells the daily outreach Polly takes off their hands, not an income goal. These are the
+// real Autopilot monthly targets (services/polly_autopilot TARGET_OPTIONS); hours at ~12 min per brand by hand
+// (research, contact, pitch, follow-up). Saved to Autopilot setup once they're on Pro (PollyProSetup reads it).
+export const PACE_TIERS = [
+  { id: 'steady', target: 100, label: 'Steady', perDay: '~5 a day' },
+  { id: 'growth', target: 150, label: 'Growth', perDay: '~7 a day', rec: true },
+  { id: 'max', target: 400, label: 'Max', perDay: 'up to 20 a day' },
 ];
-const DEFAULT_RATE = 100;
-
-function money(cents) {
-  return `$${Math.round((cents || 0) / 100).toLocaleString('en-US')}`;
-}
-
-export function outreachPlan(goalCents, rateDollars, replyRate = 0.08, dealRate = 0.35) {
-  const rate = Math.max(1, Number(rateDollars) || 0);
-  const deals = Math.max(1, Math.ceil((goalCents / 100) / rate));
-  const pitches = Math.ceil(deals / Math.max(0.001, replyRate * dealRate));
-  const perWeek = Math.max(1, Math.round(pitches / 4.3));
-  const perDay = Math.max(1, Math.ceil(perWeek / 5));
-  return { deals, pitches, perWeek, perDay };
+export const PACE_KEY = 'nc_welcome_pace';
+export function hoursSaved(target) {
+  return Math.max(1, Math.round((Number(target) * 12) / 60 / 4.3));
 }
 
 async function draftPitch(brandId) {
@@ -109,8 +99,10 @@ export default function WelcomeFlow({ data, onTrial, onClose }) {
   const [openBrand, setOpenBrand] = useState(null);
   const [pitches, setPitches] = useState({});
   const [editing, setEditing] = useState(false);
-  const [goal, setGoal] = useState(null); // {options, pick, rate, reply, deal}
-  const [saving, setSaving] = useState(false);
+  const [pace, setPace] = useState(() => {
+    try { return PACE_TIERS.find((p) => p.target === Number(localStorage.getItem(PACE_KEY)))?.id || 'growth'; } catch (_) { return 'growth'; }
+  });
+  const paceTier = PACE_TIERS.find((p) => p.id === pace) || PACE_TIERS[1];
   const [review, setReview] = useState(null); // GET /api/creator/verification, on the verify step
   const top = useRef(null);
 
@@ -125,18 +117,6 @@ export default function WelcomeFlow({ data, onTrial, onClose }) {
   };
 
   useEffect(() => { if (step === 'pitch') pitchFor(lead); }, [step]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  useEffect(() => {
-    if (step !== 'goal' || goal) return;
-    apiClient.get('/api/tracker/goal/suggest').then(({ data: res }) => {
-      const m = (res?.options || [])[0]?.math || {};
-      const current = Number(res?.current?.amount_cents) || 0;
-      const options = GOAL_TIERS.some((o) => o.amount_cents === current) || !current
-        ? GOAL_TIERS : [{ id: 'mine', amount_cents: current, label: 'Your goal' }, ...GOAL_TIERS];
-      const pick = (options.find((o) => o.amount_cents === current) || options.find((o) => o.id === 't400')).id;
-      setGoal({ options, pick, initial: pick, rate: DEFAULT_RATE, reply: m.reply_rate || 0.08, deal: m.deal_rate || 0.35 });
-    }).catch(() => setGoal({ options: GOAL_TIERS, pick: 't400', initial: null, rate: DEFAULT_RATE, reply: 0.08, deal: 0.35 }));
-  }, [step, goal]);
 
   const editPitch = (brandId, patch) => setPitches((p) => ({ ...p, [brandId]: { ...p[brandId], ...patch } }));
 
@@ -154,12 +134,8 @@ export default function WelcomeFlow({ data, onTrial, onClose }) {
     setStep('free');
   };
 
-  const saveGoal = async () => {
-    const opt = goal?.options?.find((o) => o.id === goal.pick);
-    if (!opt || goal.pick === goal.initial) { setStep('choose'); return; } // their signup goal: nothing to save
-    setSaving(true);
-    try { await apiClient.post('/api/tracker/goal', { amount_cents: opt.amount_cents, source: 'custom' }); } catch (_) { /* optional step */ }
-    setSaving(false);
+  const savePace = () => {
+    try { localStorage.setItem(PACE_KEY, String(paceTier.target)); } catch (_) { /* optional */ }
     setStep('choose');
   };
 
@@ -183,9 +159,9 @@ export default function WelcomeFlow({ data, onTrial, onClose }) {
     const list = more ? brands : brands.slice(0, SHOWN);
     body = (
       <>
-        <Eyebrow>Your brand opportunities are ready</Eyebrow>
-        <H1>We found {total} brand{total === 1 ? '' : 's'} that fit your {niche ? `${niche} ` : ''}content <span aria-hidden="true">🎉</span></H1>
-        <Sub>These brands are investing in creator content and match your niche and style.</Sub>
+        <Eyebrow>Polly already got to work</Eyebrow>
+        <H1>Polly found {total} {niche ? `${niche} ` : ''}brand{total === 1 ? '' : 's'} that work with creators</H1>
+        <Sub>Matched to your profile, contacts found, and your first outreach batch is lined up.</Sub>
         <List>
           {list.map((b, i) => (
             <MatchRow key={b.brand_id} brand={b} index={i} open={openBrand === b.brand_id}
@@ -205,9 +181,15 @@ export default function WelcomeFlow({ data, onTrial, onClose }) {
     const p = pitches[lead?.brand_id] || { status: 'writing' };
     body = (
       <>
-        <Eyebrow>Preview your pitch</Eyebrow>
+        <Eyebrow>Meet Polly</Eyebrow>
+        <H1>Your daily outreach assistant</H1>
+        <Loop aria-label="What Polly does for every brand">
+          <li><span className="d">Day 1</span><span>Sends a pitch written for the brand and its product</span></li>
+          <li><span className="d">Day 4</span><span>One polite follow-up, in the same Gmail thread</span></li>
+          <li><span className="d">Answered</span><span>Follow-ups stop on their own: the brand&apos;s email lands in your inbox</span></li>
+        </Loop>
+        <H2>Her first pitch for you</H2>
         <BrandRow brand={lead} index={0} />
-        <H2>Your personalized pitch</H2>
         <PitchBox pitch={p} brandName={lead?.brand_name} editing={editing}
           onEdit={(patch) => editPitch(lead.brand_id, patch)} onRetry={() => { setPitches((x) => ({ ...x, [lead.brand_id]: null })); pitchFor(lead); }} />
         {p.status === 'ready' ? (
@@ -225,65 +207,52 @@ export default function WelcomeFlow({ data, onTrial, onClose }) {
     );
     foot = <Primary type="button" disabled={p.status === 'writing'} onClick={() => setStep('goal')}>Continue <ArrowRight size={18} aria-hidden="true" /></Primary>;
   } else if (step === 'goal') {
-    const opt = goal?.options?.find((o) => o.id === goal.pick);
-    const plan = opt ? outreachPlan(opt.amount_cents, goal.rate, goal.reply, goal.deal) : null;
     body = (
       <>
-        <Eyebrow>Your UGC plan</Eyebrow>
-        <H1>{opt ? `Let's work towards your first ${money(opt.amount_cents)} month.` : "Let's set your monthly goal."}</H1>
-        <Sub>How much would you like to earn from paid UGC deals each month?</Sub>
-        {!goal ? <Muted>Loading your plan…</Muted> : (
-          <>
-            <Options role="radiogroup" aria-label="Monthly goal">
-              {goal.options.map((o) => (
-                <Option key={o.id} type="button" role="radio" aria-checked={goal.pick === o.id} $on={goal.pick === o.id}
-                  onClick={() => setGoal((g) => ({ ...g, pick: o.id }))}>
-                  <span className="dot" aria-hidden="true">{goal.pick === o.id ? <Check size={13} strokeWidth={3} /> : null}</span>
-                  <b>{money(o.amount_cents)}</b>
-                  <span className="lbl">{o.label}</span>
-                </Option>
-              ))}
-            </Options>
-            <Label htmlFor="wf-rate">Estimated rate per UGC video ($)</Label>
-            <Input id="wf-rate" type="number" min="1" inputMode="numeric" value={goal.rate}
-              onChange={(e) => setGoal((g) => ({ ...g, rate: e.target.value }))} />
-            {plan ? (
-              <>
-                <Label as="div">Your estimated monthly outreach plan</Label>
-                <Stats>
-                  <div><b>{plan.deals}</b><span>Paid collaborations</span></div>
-                  <div><b>{plan.pitches}</b><span>Brand pitches</span></div>
-                  <div><b>{plan.perWeek}</b><span>Pitches per week</span></div>
-                  <div><b>{plan.perDay}</b><span>Pitches per day</span></div>
-                </Stats>
-                <Muted>Polly can handle your daily outreach while you focus on creating content.</Muted>
-              </>
-            ) : null}
-          </>
-        )}
+        <Eyebrow>Your outreach plan</Eyebrow>
+        <H1>Put your daily brand outreach on autopilot</H1>
+        <Sub>Pick a pace. Polly does the research, the pitches and the follow-ups every weekday, so you can focus on filming.</Sub>
+        <Options role="radiogroup" aria-label="Outreach pace">
+          {PACE_TIERS.map((o) => (
+            <Option key={o.id} type="button" role="radio" aria-checked={pace === o.id} $on={pace === o.id}
+              onClick={() => setPace(o.id)}>
+              <span className="dot" aria-hidden="true">{pace === o.id ? <Check size={13} strokeWidth={3} /> : null}</span>
+              <b>{o.label}{o.rec ? <Tag>Recommended</Tag> : null}</b>
+              <span className="lbl">{o.target}/mo · {o.perDay}</span>
+            </Option>
+          ))}
+        </Options>
+        <Stats $cols={3}>
+          <div><b>{paceTier.target}</b><span>Brands pitched a month</span></div>
+          <div><b>~{hoursSaved(paceTier.target)}h</b><span>Saved every week</span></div>
+          <div><b>5</b><span>Days a week, on its own</span></div>
+        </Stats>
+        <Muted>Polly keeps your pipeline full every weekday, so your outreach never stops, even on days you&apos;re busy filming.</Muted>
       </>
     );
     foot = (
-      <>
-        <Primary type="button" disabled={saving || !goal} onClick={saveGoal}>{saving ? 'Saving…' : 'Continue'} <ArrowRight size={18} aria-hidden="true" /></Primary>
-        <TextLink type="button" onClick={() => setStep('choose')}>Skip for now</TextLink>
-      </>
+      <Primary type="button" onClick={savePace}>Continue <ArrowRight size={18} aria-hidden="true" /></Primary>
     );
   } else if (step === 'choose') {
     body = (
       <>
-        <H1>How do you want to start?</H1>
-        <Sub>Get brand deals on your terms.</Sub>
+        <H1>Ready to put Polly to work?</H1>
+        <Sub>Your outreach, done for you every weekday.</Sub>
         <Rec>
           <span className="badge">Recommended</span>
-          <div className="head"><span className="ic" aria-hidden="true"><Zap size={20} /></span><div><b>🔥 Activate your assistant</b><span>It finds fresh brands, sends your pitches and follows up, every day.</span></div></div>
+          <div className="head"><span className="ic" aria-hidden="true"><Zap size={20} /></span><div><b>Run your outreach on autopilot</b><span>Your assistant for {paceTier.target} brands a month.</span></div></div>
+          <Bullets>
+            <li><Check size={16} strokeWidth={3} aria-hidden="true" />Finds brands in your niche and their contacts, daily</li>
+            <li><Check size={16} strokeWidth={3} aria-hidden="true" />Sends tailored pitches, plus a follow-up in the same thread</li>
+            <li><Check size={16} strokeWidth={3} aria-hidden="true" />Saves ~{hoursSaved(paceTier.target)}h a week of manual outreach</li>
+          </Bullets>
           <Primary type="button" onClick={() => choose('trial')}>{unverified ? 'Skip the wait · $19/mo' : 'Start 7 days free'} <ArrowRight size={18} aria-hidden="true" /></Primary>
-          <Fine>{unverified ? 'Skips the profile review: Polly starts sending today. $19/month, cancel anytime.' : '$0 today, then $19/month. Cancel anytime.'}</Fine>
+          <Fine>{unverified ? 'Skips the profile review: Polly starts sending today. Less than $0.65 a day, cancel anytime.' : '$0 today, then $19/month (less than $0.65 a day). Cancel anytime.'}</Fine>
         </Rec>
         <Or><span>or</span></Or>
         <ManualRow type="button" onClick={() => choose('free')}>
           <Pencil size={20} aria-hidden="true" />
-          <span><b>I&apos;ll pitch manually</b><span>{unverified ? 'Unlocks once your profile is verified.' : `Get ${freeLeft} free pitches and send emails yourself from your matches.`}</span></span>
+          <span><b>Pitch on your own for free</b><span>{unverified ? `${freeLeft} pitches to start, unlocked once your profile is verified.` : `${freeLeft} pitches to start. Send them yourself from your matches.`}</span></span>
           <ChevronRight size={18} aria-hidden="true" />
         </ManualRow>
       </>
@@ -384,9 +353,24 @@ function PitchBox({ pitch, brandName, editing, onEdit, onRetry }) {
   return (
     <Card>
       <div className="subj"><b>Subject:</b> {pitch.subject}</div>
-      <div className="body">{pitch.body}</div>
+      <div className="body">{withLinkChips(pitch.body)}</div>
     </Card>
   );
+}
+
+const URL_RE = /(https?:\/\/[^\s]+)/g;
+function linkLabel(url) {
+  if (/tiktok\.com|instagram\.com|youtube\.com|youtu\.be/i.test(url)) return '▶ Recent video';
+  if (/newcollab\.co\/kit\//i.test(url)) return '✦ My portfolio';
+  return '↗ Link';
+}
+// Preview only: long links read as noise on a phone. Pitches go out as plain text, so the email keeps the link.
+export function withLinkChips(text) {
+  return String(text || '').split(URL_RE).map((part, i) => (
+    i % 2 === 1
+      ? <LinkChip key={i} href={part} target="_blank" rel="noopener noreferrer" title={part}>{linkLabel(part)}</LinkChip>
+      : part
+  ));
 }
 
 const fade = keyframes`from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; }`;
@@ -493,7 +477,7 @@ const Option = styled.button`
   .lbl { margin-left: auto; font-size: 14px; color: ${t.muted}; }
 `;
 const Stats = styled.div`
-  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; background: ${t.accentSoft}; border-radius: 14px; padding: 12px 6px;
+  display: grid; grid-template-columns: repeat(${(p) => p.$cols || 4}, minmax(0, 1fr)); gap: 6px; background: ${t.accentSoft}; border-radius: 14px; padding: 12px 6px;
   div { display: grid; gap: 2px; text-align: center; }
   b { font-size: 22px; color: ${t.accentDeep}; }
   span { font-size: 11.5px; color: ${t.inkSoft}; line-height: 1.25; }
@@ -505,6 +489,24 @@ const Rec = styled.div`
   .head .ic { width: 38px; height: 38px; border-radius: 12px; display: grid; place-items: center; background: #fff7e6; color: #f59e0b; flex: none; }
   .head b { display: block; font-size: 17px; }
   .head span { font-size: 14px; line-height: 1.45; color: ${t.muted}; }
+`;
+const Bullets = styled.ul`
+  list-style: none; margin: 0; padding: 0; display: grid; gap: 8px;
+  li { display: flex; gap: 8px; align-items: flex-start; font-size: 14.5px; line-height: 1.4; color: ${t.inkSoft}; }
+  svg { color: ${t.accent}; flex: none; margin-top: 2px; }
+`;
+const Loop = styled.ol`
+  list-style: none; margin: 0; padding: 14px; display: grid; gap: 10px; background: #fff; border: 1px solid ${t.line}; border-radius: 16px;
+  li { display: grid; grid-template-columns: 76px 1fr; gap: 10px; align-items: baseline; font-size: 14px; line-height: 1.4; color: ${t.inkSoft}; }
+  .d { font-size: 12px; font-weight: 800; color: ${t.accentDeep}; background: ${t.accentSoft}; border-radius: 999px; padding: 3px 8px; text-align: center; }
+`;
+const Tag = styled.span`
+  display: block; width: max-content; margin-top: 3px; font-size: 11px; font-weight: 700; color: ${t.accentDeep}; background: ${t.accentSoft};
+  padding: 2px 8px; border-radius: 999px; vertical-align: middle;
+`;
+const LinkChip = styled.a`
+  display: inline-block; margin: 2px 0; padding: 3px 10px; border-radius: 999px; background: ${t.accentSoft};
+  color: ${t.accentDeep}; font-weight: 700; font-size: 13px; text-decoration: none; white-space: nowrap;
 `;
 const Or = styled.div`
   display: flex; align-items: center; gap: 12px; color: ${t.muted}; font-size: 13px; text-transform: uppercase;
