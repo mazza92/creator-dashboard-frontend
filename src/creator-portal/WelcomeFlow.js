@@ -120,6 +120,22 @@ export default function WelcomeFlow({ data, onTrial, onClose }) {
 
   const editPitch = (brandId, patch) => setPitches((p) => ({ ...p, [brandId]: { ...p[brandId], ...patch } }));
 
+  // Gifted / paid switch on the preview: the same pitch with the other ask (server swaps only the offer line and
+  // subject, no AI call). The pitch Polly wrote stays as it is for its own offer.
+  const [offer, setOffer] = useState(null); // 'gifted' | 'paid' (null = the one Polly wrote)
+  const [converted, setConverted] = useState({}); // offer -> {status, subject, body}
+  const switchOffer = async (next, base) => {
+    setOffer(next);
+    if (next === offerOf(base) || converted[next]?.status === 'ready' || converted[next]?.status === 'writing') return;
+    setConverted((c) => ({ ...c, [next]: { status: 'writing' } }));
+    try {
+      const { data: res } = await apiClient.post('/api/polly/pitch/offer', { offer: next, subject: base.subject, body: base.body });
+      setConverted((c) => ({ ...c, [next]: res?.pitch ? { status: 'ready', ...res.pitch } : { status: 'error', message: 'Could not switch the offer. Try again.' } }));
+    } catch (_) {
+      setConverted((c) => ({ ...c, [next]: { status: 'error', message: 'Could not switch the offer. Try again.' } }));
+    }
+  };
+
   useEffect(() => {
     if (step !== 'verify' || review) return;
     apiClient.get('/api/creator/verification').then(({ data: res }) => setReview(res || {})).catch(() => setReview({}));
@@ -178,7 +194,10 @@ export default function WelcomeFlow({ data, onTrial, onClose }) {
     );
     foot = <Primary type="button" onClick={() => setStep('pitch')}>Preview my first pitch <ArrowRight size={18} aria-hidden="true" /></Primary>;
   } else if (step === 'pitch') {
-    const p = pitches[lead?.brand_id] || { status: 'writing' };
+    const base = pitches[lead?.brand_id] || { status: 'writing' };
+    const wrote = base.status === 'ready' ? offerOf(base) : null;
+    const current = offer || wrote;
+    const p = !current || current === wrote ? base : (converted[current] || { status: 'writing' });
     body = (
       <>
         <Eyebrow>Meet Polly</Eyebrow>
@@ -190,8 +209,23 @@ export default function WelcomeFlow({ data, onTrial, onClose }) {
         </Loop>
         <H2>Her first pitch for you</H2>
         <BrandRow brand={lead} index={0} />
+        {wrote ? (
+          <>
+            <Switch role="radiogroup" aria-label="Offer in this pitch">
+              {[['gifted', '🎁 Gifted collab'], ['paid', '💵 Paid UGC']].map(([id, label]) => (
+                <button key={id} type="button" role="radio" aria-checked={current === id}
+                  onClick={() => switchOffer(id, base)}>{label}</button>
+              ))}
+            </Switch>
+            <Muted>Polly adapts every pitch to the deal: product for a gifted collab, or your rate for paid UGC.</Muted>
+          </>
+        ) : null}
         <PitchBox pitch={p} brandName={lead?.brand_name} editing={editing}
-          onEdit={(patch) => editPitch(lead.brand_id, patch)} onRetry={() => { setPitches((x) => ({ ...x, [lead.brand_id]: null })); pitchFor(lead); }} />
+          onEdit={(patch) => (p === base ? editPitch(lead.brand_id, patch) : setConverted((c) => ({ ...c, [current]: { ...c[current], ...patch } })))}
+          onRetry={() => {
+            if (p !== base) { setConverted((c) => ({ ...c, [current]: null })); switchOffer(current, base); return; }
+            setPitches((x) => ({ ...x, [lead.brand_id]: null })); pitchFor(lead);
+          }} />
         {p.status === 'ready' ? (
           <LockNote role="note">
             <span className="ic" aria-hidden="true"><Lock size={14} strokeWidth={2.5} /></span>
@@ -358,6 +392,11 @@ function PitchBox({ pitch, brandName, editing, onEdit, onRetry }) {
   );
 }
 
+/** Which ask a pitch carries: a 'Rate:' line is paid UGC, anything else is a gifted ask. */
+export function offerOf(pitch) {
+  return /^rate:/im.test(String(pitch?.body || '')) ? 'paid' : 'gifted';
+}
+
 const URL_RE = /(https?:\/\/[^\s]+)/g;
 function linkLabel(url) {
   if (/tiktok\.com|instagram\.com|youtube\.com|youtu\.be/i.test(url)) return '▶ Recent video';
@@ -489,6 +528,14 @@ const Rec = styled.div`
   .head .ic { width: 38px; height: 38px; border-radius: 12px; display: grid; place-items: center; background: #fff7e6; color: #f59e0b; flex: none; }
   .head b { display: block; font-size: 17px; }
   .head span { font-size: 14px; line-height: 1.45; color: ${t.muted}; }
+`;
+const Switch = styled.div`
+  display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; border-radius: 14px; background: ${t.subtle || '#ecebe7'};
+  button {
+    border: 0; border-radius: 10px; padding: 10px 8px; font-family: inherit; font-size: 14.5px; font-weight: 700;
+    background: transparent; color: ${t.muted}; cursor: pointer;
+  }
+  button[aria-checked='true'] { background: #fff; color: ${t.ink}; box-shadow: 0 1px 3px rgba(0, 0, 0, .08); }
 `;
 const Bullets = styled.ul`
   list-style: none; margin: 0; padding: 0; display: grid; gap: 8px;

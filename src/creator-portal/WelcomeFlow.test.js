@@ -1,7 +1,7 @@
 import React from 'react';
 import fs from 'fs';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import WelcomeFlow, { hoursSaved, withLinkChips } from './WelcomeFlow';
+import WelcomeFlow, { hoursSaved, offerOf, withLinkChips } from './WelcomeFlow';
 
 const mockPosts = [];
 jest.mock('../config/api', () => ({
@@ -23,6 +23,12 @@ jest.mock('../config/api', () => ({
         return Promise.resolve({ data: { pitch: {
           subject: `UGC collaboration for ${name}?`, email: `hello@${name.toLowerCase().replace(/ /g, '')}.com`,
           body: `Hi ${name} team,\n\nI'm Mahery, a travel content creator who shares hotel stays, travel tips and experience-led videos.\n\nI'd love to create authentic UGC for ${name}, showcasing what makes it unique for travelers.\n\nA recent video: https://www.tiktok.com/@mahery/video/7713672855111634215\n\nWould you be open to a collaboration?\n\nBest,\nMahery`,
+        } } });
+      }
+      if (url === '/api/polly/pitch/offer') {
+        return Promise.resolve({ data: { offer: body.offer, pitch: {
+          subject: 'Paid UGC — 1 post + 2 raw files',
+          body: `${body.body}\n\nRate: $100 for 1 organic post + 2 UGC files (6-month paid usage).`,
         } } });
       }
       return Promise.resolve({ data: { ok: true } });
@@ -52,6 +58,8 @@ const snap = (name) => {
 
 test('hours saved per week at ~12 min a brand, for the real Autopilot paces', () => {
   expect([100, 150, 400].map(hoursSaved)).toEqual([5, 7, 19]);
+  expect(offerOf({ body: 'Hi\n\nRate: $100 for 1 post' })).toBe('paid');
+  expect(offerOf({ body: 'Hi\n\nNo fee. Just product + shipping.' })).toBe('gifted');
   const parts = withLinkChips('A recent video: https://www.tiktok.com/@a/video/1\nKit: https://newcollab.co/kit/a');
   expect(parts.filter((x) => typeof x !== 'string').map((x) => x.props.children)).toEqual(['▶ Recent video', '✦ My portfolio']);
 });
@@ -73,7 +81,17 @@ test('the whole welcome stays in the flow: matches, pitch, plan, choice; manual 
   await screen.findByText('UGC collaboration for Wander?', { exact: false });
   expect(screen.getByText('Your daily outreach assistant')).toBeInTheDocument();
   expect(screen.getByText(/One polite follow-up, in the same Gmail thread/)).toBeInTheDocument();
+  expect(screen.getByRole('radio', { name: /Gifted collab/ })).toHaveAttribute('aria-checked', 'true');
   snap('2_pitch');
+  fireEvent.click(screen.getByRole('radio', { name: /Paid UGC/ }));
+  await screen.findByText(/Rate: \$100 for 1 organic post/);
+  expect(screen.getByText('Paid UGC — 1 post + 2 raw files')).toBeInTheDocument();
+  expect(mockPosts.filter(([u]) => u === '/api/polly/pitch/offer')).toHaveLength(1);
+  snap('2_pitch_paid');
+  fireEvent.click(screen.getByRole('radio', { name: /Gifted collab/ }));
+  expect(screen.getByText('UGC collaboration for Wander?')).toBeInTheDocument(); // back to what Polly wrote
+  fireEvent.click(screen.getByRole('radio', { name: /Paid UGC/ }));
+  expect(mockPosts.filter(([u]) => u === '/api/polly/pitch/offer')).toHaveLength(1); // cached, no second call
 
   fireEvent.click(screen.getByRole('button', { name: /^continue/i }));
   await screen.findByText('Put your daily brand outreach on autopilot');
