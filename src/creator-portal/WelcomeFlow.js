@@ -176,7 +176,7 @@ export default function WelcomeFlow({ data, onTrial, onClose }) {
     body = (
       <>
         <Eyebrow>Polly already got to work</Eyebrow>
-        <H1>Polly found {total} {niche ? `${niche} ` : ''}brand{total === 1 ? '' : 's'} that work with creators</H1>
+        <H1>Polly found {total} {niche ? `${niche} ` : ''}brand{total === 1 ? '' : 's'} that work with creators <span aria-hidden="true">🎉</span></H1>
         <Sub>Matched to your profile, contacts found, and your first outreach batch is lined up.</Sub>
         <List>
           {list.map((b, i) => (
