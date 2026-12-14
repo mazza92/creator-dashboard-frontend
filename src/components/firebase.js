@@ -1,16 +1,16 @@
 import { initializeApp } from 'firebase/app';
 import { getAuth } from 'firebase/auth';
 
-// iOS Safari drops the redirect result when the auth handler lives on another
-// host, so iPhone sign-in uses this host's /__/auth proxy (see vercel.json).
-// That host's /__/auth/handler must be an authorized redirect URI on the
-// Google OAuth client.
+// Sign-in runs through this host's /__/auth proxy (see vercel.json), not auth-app-feed3.firebaseapp.com.
+// iOS Safari dropped the redirect result from the other host, and Dec 2026 telemetry showed the same cross-site
+// storage blocking hang Chrome, Edge and Android popups ("Google never opens", fixed by clearing cache or going
+// incognito). Firebase's recommended fix: an auth domain on the app's own site, for every browser.
+// app.newcollab.co/__/auth/handler is already an authorized redirect URI on the Google OAuth client.
 function resolveAuthDomain() {
   const configured = process.env.REACT_APP_FIREBASE_AUTH_DOMAIN;
-  if (typeof window === 'undefined' || typeof navigator === 'undefined') return configured;
+  if (typeof window === 'undefined') return configured;
   const { hostname, host } = window.location;
-  const ios = /iPhone|iPad|iPod/i.test(navigator.userAgent);
-  if (ios && hostname === 'app.newcollab.co') return host;
+  if (hostname === 'app.newcollab.co') return host;
   return configured;
 }
 
