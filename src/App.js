@@ -150,6 +150,13 @@ function TimelineRedirect() {
 
 // Role-aware onboarding router - brands complete onboarding during registration,
 // so if they end up here, redirect them to their dashboard
+function PollyToDock() {
+    const location = useLocation();
+    const params = new URLSearchParams(location.search);
+    params.set('polly', '1');
+    return <Navigate to={`/creator/dashboard/matches?${params.toString()}`} replace />;
+}
+
 function OnboardingRouter() {
     const { user, loading } = useContext(UserContext);
 
@@ -604,8 +611,10 @@ function AppContent() {
                 <Route path='dashboard/promote' element={<LazyRoute skeleton={<ForYouSkeleton />}><PromoteNewcollab /></LazyRoute>} />
                 <Route path='dashboard/payments' element={<PaymentsPage />} />
                 <Route path='dashboard/matches' element={<LazyRoute skeleton={<ForYouSkeleton />}><Matches /></LazyRoute>} />
-                <Route path='dashboard/for-you' element={<LazyRoute skeleton={<ForYouSkeleton />}><Polly /></LazyRoute>} />
-                <Route path='dashboard/polly' element={<Navigate to="/creator/dashboard/for-you" replace />} />
+                {/* Dec 2026: Polly is a side chat. Old links (emails, buttons, bookmarks) to her full page open the
+                    Matches home with the side chat open, carrying the link's request (?chip=, ?upgrade=, ...). */}
+                <Route path='dashboard/for-you' element={<PollyToDock />} />
+                <Route path='dashboard/polly' element={<PollyToDock />} />
                 <Route path='dashboard/tracker/:brandId' element={<LazyRoute skeleton={<ForYouSkeleton />}><Tracker /></LazyRoute>} />
                 <Route path='dashboard/tracker' element={<LazyRoute skeleton={<ForYouSkeleton />}><Tracker /></LazyRoute>} />
                 <Route path='dashboard/pulse' element={<LazyRoute skeleton={<ForYouSkeleton />}><Pulse /></LazyRoute>} />

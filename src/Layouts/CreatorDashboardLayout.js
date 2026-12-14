@@ -3,7 +3,8 @@ import styled, { keyframes } from 'styled-components';
 import { portfolioStrength, STRENGTH_STEPS } from '../kit-builder/portfolioStrength';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { Sparkles, Bell, CalendarDays, Activity, Store, Clapperboard, LayoutGrid } from 'lucide-react';
-import PollyDock from '../creator-portal/matches/PollyDock';
+import PollyDock, { openPolly } from '../creator-portal/matches/PollyDock';
+import { POLLY_LINK_PARAMS } from '../creator-portal/pollyLinks';
 import { heldCredits } from '../utils/heldCredits';
 import UpgradeModal from '../creator-portal/UpgradeModal';
 import { message, Avatar } from 'antd';
@@ -795,6 +796,14 @@ const CreatorDashboardLayout = () => {
   const pulseFresh = Boolean(pulseDay) && pulseDay > pulseSeen
     && !location.pathname.startsWith('/creator/dashboard/pulse');
 
+  // Links that used to open Polly's full page (?polly=1 from the redirect, ?chip=, ?autopilot=) open the
+  // side chat on top of the page instead; the chat reads the request from the URL, then clears it.
+  useEffect(() => {
+    const q = new URLSearchParams(location.search);
+    if (!POLLY_LINK_PARAMS.some((k) => q.has(k))) return;
+    openPolly();
+  }, [location.search]);
+
   if (isLoading) {
     return (
       <LayoutContainer>
@@ -804,6 +813,7 @@ const CreatorDashboardLayout = () => {
   }
 
   const onPolly = /\/dashboard\/(for-you|polly)(\/|$)/.test(location.pathname);
+
 
   return (
     <LayoutContainer $polly={onPolly}>
