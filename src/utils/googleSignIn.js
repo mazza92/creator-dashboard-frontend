@@ -7,14 +7,25 @@ import {
 import api from './api';
 
 const IN_APP_BROWSER_RE =
-  /Instagram|FBAN|FBAV|FB_IAB|FBIOS|TikTok|musical_ly|Bytedance|BytedanceWebview|Snapchat|LinkedInApp|Pinterest|Line\/|Twitter|MicroMessenger|GSA\/|GoogleApp|Ecosia|DuckDuckGo/i;
+  /Instagram|FBAN|FBAV|FB_IAB|FBIOS|TikTok|musical_ly|Bytedance|BytedanceWebview|Snapchat|LinkedInApp|Pinterest|Line\/|Twitter|MicroMessenger|GSA\/|GoogleApp|Ecosia|DuckDuckGo|Lark\/|Feishu|KAKAOTALK|NAVER\(|; wv\)/i;
+
+// An iPhone page with no 'Safari/' token and no known browser is an app's own web view (Dec 2026: Google sign-in
+// failed there with a bare 'Mobile/15E148' user agent).
+function isIOSWebView(ua) {
+  return /iPhone|iPad|iPod/i.test(ua) && !/Safari\//i.test(ua) && !/CriOS|FxiOS|EdgiOS|OPiOS/i.test(ua);
+}
 
 const REDIRECT_FLAG = 'nc_google_redirect';
-const POPUP_TIMEOUT_MS = 40000;
+const POPUP_TIMEOUT_MS = 30000;
+const REDIRECT_FLAG_MAX_AGE_MS = 10 * 60 * 1000;
+// A popup that is blocked or never finishes falls back to the full-page redirect (Dec 2026).
+const POPUP_FALLBACK_CODES = ['auth/popup-blocked', 'auth/popup-timeout', 'auth/web-storage-unsupported'];
 const STEP_TIMEOUT_MS = 20000;
 
-export function inAppBrowserName(ua = typeof navigator !== 'undefined' ? navigator.userAgent : '') {
-  if (!ua || !IN_APP_BROWSER_RE.test(ua)) return null;
+export function inAppBrowserName(ua = typeof navigator !== 'undefined' ? navigator.userAgent : '', standalone = (
+  typeof navigator !== 'undefined' && navigator.standalone === true)) {
+  if (!ua) return null;
+  if (!IN_APP_BROWSER_RE.test(ua)) return isIOSWebView(ua) && !standalone ? 'this app' : null;
   if (/Instagram/i.test(ua)) return 'Instagram';
   if (/TikTok|musical_ly|Bytedance/i.test(ua)) return 'TikTok';
   if (/FBAN|FBAV|FB_IAB|FBIOS/i.test(ua)) return 'Facebook';
@@ -24,6 +35,7 @@ export function inAppBrowserName(ua = typeof navigator !== 'undefined' ? navigat
   if (/GSA\/|GoogleApp/i.test(ua)) return 'Google';
   if (/Ecosia/i.test(ua)) return 'Ecosia';
   if (/DuckDuckGo/i.test(ua)) return 'DuckDuckGo';
+  if (/Lark\/|Feishu/i.test(ua)) return 'Lark';
   return 'this app';
 }
 
@@ -40,10 +52,16 @@ export function shouldUseGoogleRedirect(ua = typeof navigator !== 'undefined' ? 
   return isIOS(ua);
 }
 
-export function openInSystemBrowserUrl(href = typeof window !== 'undefined' ? window.location.href : '') {
-  if (!href || !isAndroid()) return null;
+export function openInSystemBrowserUrl(href = typeof window !== 'undefined' ? window.location.href : '',
+  ua = typeof navigator !== 'undefined' ? navigator.userAgent : '') {
+  if (!href) return null;
   const url = new URL(href);
-  return `intent://${url.host}${url.pathname}${url.search}#Intent;scheme=${url.protocol.replace(':', '')};package=com.android.chrome;end`;
+  if (isAndroid(ua)) {
+    return `intent://${url.host}${url.pathname}${url.search}#Intent;scheme=${url.protocol.replace(':', '')};package=com.android.chrome;end`;
+  }
+  // iOS 17+: x-safari-https:// opens the page in Safari from an in-app browser.
+  if (isIOS(ua)) return `x-safari-${url.href}`;
+  return null;
 }
 
 export function inAppGoogleMessage(appName) {
@@ -74,7 +92,16 @@ export function googleSignInErrorMessage(err) {
 
 export function googleRedirectPending() {
   try {
-    return Boolean(sessionStorage.getItem(REDIRECT_FLAG));
+    const raw = sessionStorage.getItem(REDIRECT_FLAG);
+    if (!raw) return false;
+    // Old flags were the bare path; new ones carry a time. A flag from an attempt left long ago would keep the
+    // button spinning on every visit ("had to clear the cache"), so it expires.
+    const at = Number((raw.match(/\|(\d+)$/) || [])[1] || 0);
+    if (at && Date.now() - at > REDIRECT_FLAG_MAX_AGE_MS) {
+      sessionStorage.removeItem(REDIRECT_FLAG);
+      return false;
+    }
+    return true;
   } catch {
     return false;
   }
@@ -147,27 +174,35 @@ function clearRedirectFlag() {
   }
 }
 
+async function startRedirect(auth, provider) {
+  try {
+    sessionStorage.setItem(REDIRECT_FLAG, `${window.location.pathname}${window.location.search}|${Date.now()}`);
+  } catch {
+    // sessionStorage can be blocked; redirect still works.
+  }
+  reportGoogleStep('redirect_start');
+  try {
+    // Resolves only if the browser never leaves the page.
+    await withTimeout(signInWithRedirect(auth, provider), STEP_TIMEOUT_MS, 'auth/redirect-timeout');
+  } catch (err) {
+    clearRedirectFlag();
+    reportGoogleStep('redirect_start_failed', err);
+    throw err;
+  }
+  return { redirected: true, user: null };
+}
+
 export async function startGoogleSignIn(auth) {
   const provider = googleProvider();
-  if (shouldUseGoogleRedirect()) {
-    try {
-      sessionStorage.setItem(REDIRECT_FLAG, window.location.pathname + window.location.search);
-    } catch {
-      // sessionStorage can be blocked; redirect still works.
-    }
-    reportGoogleStep('redirect_start');
-    try {
-      // Resolves only if the browser never leaves the page.
-      await withTimeout(signInWithRedirect(auth, provider), STEP_TIMEOUT_MS, 'auth/redirect-timeout');
-    } catch (err) {
-      clearRedirectFlag();
-      reportGoogleStep('redirect_start_failed', err);
-      throw err;
-    }
-    return { redirected: true, user: null };
+  if (shouldUseGoogleRedirect()) return startRedirect(auth, provider);
+  try {
+    const result = await popupWithTimeout(auth, provider, POPUP_TIMEOUT_MS);
+    return { redirected: false, user: result.user };
+  } catch (err) {
+    if (!POPUP_FALLBACK_CODES.includes(err?.code)) throw err;
+    reportGoogleStep('popup_fallback', err);
+    return startRedirect(auth, provider);
   }
-  const result = await popupWithTimeout(auth, provider, POPUP_TIMEOUT_MS);
-  return { redirected: false, user: result.user };
 }
 
 let redirectResultPromise = null;

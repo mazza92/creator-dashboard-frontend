@@ -3,6 +3,7 @@ import HotTag from './HotTag';
 import { POLLY_AVATAR_URL } from '../config/pollyAvatar';
 import styled, { keyframes } from 'styled-components';
 import { useNavigate, useSearchParams } from 'react-router-dom';
+import { withoutPollyParams } from './pollyLinks';
 import { apiClient, API_URL } from '../config/api';
 import { creatorTokens as t } from '../theme/creatorTokens';
 import UpgradeModal from './UpgradeModal';
@@ -1747,7 +1748,8 @@ export default function Polly({ docked = false } = {}) {
 
   useEffect(() => {
     const brand = searchParams.get('brand');
-    if (!brand) return;
+    // Only for Polly's old page links (?polly=1): as a side chat she sits on pages that use ?brand= themselves.
+    if (!brand || !searchParams.get('polly')) return;
     navigate(`/creator/dashboard/pr-brands?${searchParams.toString()}`, { replace: true });
   }, [searchParams, navigate]);
 
@@ -2661,7 +2663,7 @@ export default function Polly({ docked = false } = {}) {
     if (!chipId || deepLinkRef.current || !ready || !serverReady || !creatorId) return;
     deepLinkRef.current = true;
     setPendingLinkKind(null);
-    navigate('/creator/dashboard/for-you', { replace: true });
+    navigate(withoutPollyParams(window.location.pathname, window.location.search), { replace: true });
     // A new creator's first open belongs to the welcome (lined-up brands + the two choices). Email links like
     // "Meet Polly" (?chip=line_up) must not send a message over it; the welcome already lines up their brands.
     if (firstRun) {
@@ -2705,7 +2707,7 @@ export default function Polly({ docked = false } = {}) {
     if (batchPending) {
       if (!serverReady) return;
       try { localStorage.removeItem(BATCH_AFTER_CONNECT_KEY); sessionStorage.removeItem(BATCH_AFTER_CONNECT_KEY); } catch (_) { /* ignore */ }
-      navigate('/creator/dashboard/for-you', { replace: true });
+      navigate(withoutPollyParams(window.location.pathname, window.location.search), { replace: true });
       if (result === 'gmail_connected') {
         autopilot.reload();
         if (pendingSend && pendingSend.startsWith('brand:')) sendSingle(pendingSend.slice(6));
@@ -2724,7 +2726,7 @@ export default function Polly({ docked = false } = {}) {
       if (!serverReady) return;
       if (!credits?.is_unlimited) {
         // Free creators still on their free pitches: no Autopilot pitch here, just the confirmation.
-        navigate('/creator/dashboard/for-you', { replace: true });
+        navigate(withoutPollyParams(window.location.pathname, window.location.search), { replace: true });
         setMessages((prev) => [...prev, {
           id: newId(), role: 'assistant',
           content: "Gmail connected ✓ Tap **Send for me** on any pitch and it goes out from your own address.",
@@ -2735,13 +2737,13 @@ export default function Polly({ docked = false } = {}) {
     setAutopilotNotice(AUTOPILOT_NOTICES[result] || '');
     setAutopilotReturn(result);
     openAutopilot();
-    navigate('/creator/dashboard/for-you', { replace: true });
+    navigate(withoutPollyParams(window.location.pathname, window.location.search), { replace: true });
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchParams, navigate, openAutopilot, serverReady]);
 
   // Email upgrade CTAs (?upgrade=pro): open the Autopilot card, which carries the $19 upgrade.
   useEffect(() => {
-    if (!searchParams.get('upgrade')) return;
+    if (!searchParams.get('upgrade') || (docked && !searchParams.get('polly'))) return;
     captureUpgradeDeeplink(searchParams);
     if (isWinbackUpgradePending()) {
       setShowUpgrade(true);
@@ -2749,7 +2751,7 @@ export default function Polly({ docked = false } = {}) {
       dismissUpgradeDeeplink();
       openAutopilot();
     }
-    navigate('/creator/dashboard/for-you', { replace: true });
+    navigate(withoutPollyParams(window.location.pathname, window.location.search), { replace: true });
   }, [searchParams, navigate, openAutopilot]);
 
   const loadMoreGigs = async () => {
