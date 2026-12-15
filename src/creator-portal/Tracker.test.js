@@ -255,3 +255,25 @@ test('Resume restarts Polly right on the page (no trip to Matches) and the page 
   expect(await screen.findByText(/You're all set/)).toBeInTheDocument();
   expect(screen.getByText('Running')).toBeInTheDocument();
 });
+
+test('No Gmail: "Send without Gmail" switches Polly to sending via Newcollab right on the page', async () => {
+  let needsGmail = true;
+  apiClient.get.mockImplementation((url) => {
+    if (url === '/api/tracker') return Promise.resolve({ data: tracker });
+    if (url === '/api/tracker/assistant') {
+      return Promise.resolve({ data: needsGmail
+        ? assistant({ running: false, attention: [{ id: 'gmail', text: 'Connect your Gmail so Polly can send your pitches.', action: 'Connect Gmail', href: '/x', alt: { id: 'relay', action: 'Send without Gmail' } }] })
+        : assistant() });
+    }
+    return Promise.resolve({ data: {} });
+  });
+  apiClient.post.mockImplementation((url) => {
+    if (url === '/api/polly/autopilot/settings') { needsGmail = false; return Promise.resolve({ data: { success: true } }); }
+    return Promise.resolve({ data: { success: true } });
+  });
+  renderAt('/creator/dashboard/tracker');
+  expect(await screen.findByRole('button', { name: 'Connect Gmail' })).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Send without Gmail' }));
+  await waitFor(() => expect(apiClient.post).toHaveBeenCalledWith('/api/polly/autopilot/settings', { send_via: 'newcollab', enabled: true }));
+  expect(await screen.findByText(/You're all set/)).toBeInTheDocument();
+});
