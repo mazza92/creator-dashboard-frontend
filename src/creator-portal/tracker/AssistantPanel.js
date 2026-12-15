@@ -1,10 +1,10 @@
-import React, { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import React, { useCallback, useEffect, useState } from 'react';
 import styled from 'styled-components';
 import { Check, Mail, PenLine, Search, ShieldCheck, Send } from 'lucide-react';
 import { apiClient } from '../../config/api';
 import { creatorTokens as t } from '../../theme/creatorTokens';
 import { POLLY_AVATAR_URL } from '../../config/pollyAvatar';
+import { openPolly } from '../matches/PollyDock';
 
 /**
  * My assistant (Dec 2026): the top of the old Tracker. Newcollab sells the work Polly reliably does, not replies
@@ -13,14 +13,43 @@ import { POLLY_AVATAR_URL } from '../../config/pollyAvatar';
  */
 export function useAssistant() {
   const [state, setState] = useState({ data: null, loading: true });
-  useEffect(() => {
+  const load = useCallback(() => {
     let live = true;
     apiClient.get('/api/tracker/assistant')
       .then(({ data }) => { if (live) setState({ data: data?.success ? data : null, loading: false }); })
-      .catch(() => { if (live) setState({ data: null, loading: false }); });
+      .catch(() => { if (live) setState((s) => ({ ...s, loading: false })); });
     return () => { live = false; };
   }, []);
-  return state;
+  useEffect(() => load(), [load]);
+  return { ...state, reload: load };
+}
+
+// Each to-do does its job right here (Dec 2026: "Resume" used to send the creator to Matches and do nothing).
+function useAttentionActions(onDone) {
+  const [busy, setBusy] = useState('');
+  const [error, setError] = useState('');
+  const run = async (item) => {
+    setError('');
+    if (item.id === 'held') { openPolly({ autopilot: true }); return; }
+    setBusy(item.id);
+    try {
+      if (item.id === 'paused') {
+        await apiClient.post('/api/polly/autopilot/toggle', { enabled: true });
+        onDone();
+      } else if (item.id === 'gmail') {
+        const res = await apiClient.get('/api/polly/autopilot/gmail/connect');
+        if (res.data?.url) { window.location.href = res.data.url; return; }
+        throw new Error('no url');
+      } else if (item.href) {
+        window.location.href = item.href;
+        return;
+      }
+    } catch (_) {
+      setError(item.id === 'gmail' ? "Gmail didn't open. Try again in a moment." : "That didn't work. Try again in a moment.");
+    }
+    setBusy('');
+  };
+  return { run, busy, error };
 }
 
 const STEP_ICON = { find: Search, contacts: ShieldCheck, write: PenLine, send: Send };
@@ -32,7 +61,8 @@ function status(data) {
   return { label: 'Paused', tone: 'warn' };
 }
 
-export default function AssistantPanel({ data, onUpgrade }) {
+export default function AssistantPanel({ data, onUpgrade, onReload = () => {} }) {
+  const actions = useAttentionActions(onReload);
   if (!data) return null;
   const w = data.work || {};
   const st = status(data);
@@ -95,9 +125,12 @@ export default function AssistantPanel({ data, onUpgrade }) {
           {attention.map((a) => (
             <div key={a.id} className="row">
               <span>{a.text}</span>
-              <Link to={a.href}>{a.action}</Link>
+              <button type="button" disabled={actions.busy === a.id} onClick={() => actions.run(a)}>
+                {actions.busy === a.id ? (a.id === 'paused' ? 'Resuming…' : 'Opening…') : a.action}
+              </button>
             </div>
           ))}
+          {actions.error ? <span className="err" role="alert">{actions.error}</span> : null}
         </Attention>
       ) : (
         <AllSet role="status">
@@ -162,7 +195,12 @@ const AllSet = styled.div`
 const Attention = styled.div`
   display: grid; gap: 8px; padding: 12px 14px; border-radius: 14px; background: #fff8ec; border: 1px solid #f6d9a8; font-size: 14px;
   .row { display: flex; gap: 10px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
-  a { font-weight: 700; color: ${t.ink}; white-space: nowrap; }
+  button {
+    border: 0; border-radius: 10px; padding: 8px 14px; background: ${t.ink}; color: #fff; font-family: inherit;
+    font-size: 13.5px; font-weight: 700; cursor: pointer; white-space: nowrap;
+  }
+  button:disabled { opacity: .6; cursor: default; }
+  .err { color: #b42318; font-size: 13px; }
 `;
 const Cta = styled.div`
   display: flex; gap: 12px; align-items: center; justify-content: space-between; flex-wrap: wrap;

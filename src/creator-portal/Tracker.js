@@ -401,7 +401,7 @@ export default function Tracker() {
   return (
     <Shell>
       {assistant.data ? (
-        <AssistantPanel data={assistant.data} onUpgrade={() => setPaywall(true)} />
+        <AssistantPanel data={assistant.data} onUpgrade={() => setPaywall(true)} onReload={assistant.reload} />
       ) : (
         <TitleRow><Title>My assistant</Title></TitleRow>
       )}

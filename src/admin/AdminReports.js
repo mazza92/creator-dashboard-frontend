@@ -614,11 +614,25 @@ const AdminReports = () => {
               <MilestoneSub>Target: 2% industry avg</MilestoneSub>
             </Milestone>
             <Milestone>
-              <MilestoneLabel>At-limit users</MilestoneLabel>
-              <MilestoneVal style={{ color: '#F59E0B' }}>{at_limit_count}</MilestoneVal>
-              <MilestoneSub>
-                {at_limit_change > 0 ? '+' : ''}{at_limit_change} vs last month ({at_limit_last_month})
-              </MilestoneSub>
+              {/* Rolling 30 days (Dec 2026): the old card compared this month so far with all of last month. */}
+              <MilestoneLabel>Hit free limit · 30 days</MilestoneLabel>
+              {data.at_limit_30d ? (
+                <>
+                  <MilestoneVal style={{ color: '#F59E0B' }}>{data.at_limit_30d.hit}</MilestoneVal>
+                  <MilestoneSub>
+                    {data.at_limit_30d.upgraded} upgraded
+                    {data.at_limit_30d.hit ? ` (${Math.round((data.at_limit_30d.upgraded / data.at_limit_30d.hit) * 100)}%)` : ''}
+                    {' · '}{data.at_limit_30d.emailed} emailed · prev 30 days {data.at_limit_30d.prev_hit}
+                  </MilestoneSub>
+                </>
+              ) : (
+                <>
+                  <MilestoneVal style={{ color: '#F59E0B' }}>{at_limit_count}</MilestoneVal>
+                  <MilestoneSub>
+                    {at_limit_change > 0 ? '+' : ''}{at_limit_change} vs last month ({at_limit_last_month})
+                  </MilestoneSub>
+                </>
+              )}
             </Milestone>
             <Milestone>
               <MilestoneLabel>New signups</MilestoneLabel>
