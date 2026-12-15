@@ -280,3 +280,19 @@ test('Pro: brands already in the autopilot get a green flag and open the Tracker
   fireEvent.click(screen.getByRole('button', { name: 'Scheduled · see it in my Tracker' }));
   expect(window.location.pathname).toBe('/creator/dashboard/tracker/1');
 });
+
+test('tapping a brand opens its details (like the Directory); Pitch from there opens the pitch drawer', async () => {
+  const { within } = require('@testing-library/react');
+  api.get.mockImplementation((url) => {
+    if (url === '/api/pr-crm/matches') return Promise.resolve({ data: { success: true, brands: [{ ...cards[0], brand: { ...cards[0].brand, slug: 'rhode' } }], has_more: false } });
+    if (url === '/api/public/brands/rhode') return Promise.resolve({ data: { brand: { description: 'Lip treatments and skincare.', heroProduct: 'Peptide Lip Tint' } } });
+    return Promise.resolve({ data: {} });
+  });
+  render(<Matches />);
+  fireEvent.click(await screen.findByRole('button', { name: 'See Rhode details' }));
+  const sheet = await screen.findByRole('dialog', { name: 'Rhode' });
+  expect(await within(sheet).findByText(/Peptide Lip Tint/)).toBeInTheDocument();
+  expect(api.post).not.toHaveBeenCalledWith('/api/polly/pitch/draft', expect.anything(), expect.anything());
+  fireEvent.click(within(sheet).getByRole('button', { name: 'Pitch Rhode' }));
+  expect(await screen.findByDisplayValue('UGC idea for Rhode')).toBeInTheDocument();
+});
