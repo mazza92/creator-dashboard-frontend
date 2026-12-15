@@ -1,9 +1,10 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import styled from 'styled-components';
-import { Bookmark, MapPin, Play } from 'lucide-react';
+import { Bookmark, ChevronRight, MapPin, Play } from 'lucide-react';
 import api from '../../config/api';
 import { creatorTokens as t } from '../../theme/creatorTokens';
 import PitchDrawer from './PitchDrawer';
+import BrandSheet from '../BrandSheet';
 import WelcomeFlow from '../WelcomeFlow';
 import { GigSheet, gigTitles, payText } from '../PaidGigs';
 import { startProCheckout } from '../../utils/startProCheckout';
@@ -173,7 +174,7 @@ function GigCard({ gig, onOpen }) {
   );
 }
 
-function MatchCard({ card, onPitch, onSave, saving, unsent, auto }) {
+function MatchCard({ card, onPitch, onSave, onView, saving, unsent, auto }) {
   const { brand, posts } = card;
   const signals = unsent ? [{ id: 'unsent', label: 'Written, not sent' }, ...card.signals].slice(0, 3) : card.signals;
   return (
@@ -195,15 +196,19 @@ function MatchCard({ card, onPitch, onSave, saving, unsent, auto }) {
         </SaveBtn>
       </Strip>
       <CardBody>
+        {/* Dec 2026: tap the brand to see its details first, like the Directory (no AI cost). */}
         <Head>
           <Logo brand={brand} />
           <div className="txt">
-            <h2>{brand.name}</h2>
+            <h2><button type="button" className="name" onClick={() => onView(card)}>{brand.name}</button></h2>
             <span>
               {[cap(brand.category), brand.regions].filter(Boolean).join(' · ')}
               {brand.has_email ? <em className="ok"> · ✓ Verified contact</em> : null}
             </span>
           </div>
+          <button type="button" className="chev" onClick={() => onView(card)} aria-label={`See ${brand.name} details`}>
+            <ChevronRight size={18} aria-hidden="true" />
+          </button>
         </Head>
         {card.description ? <Desc>{card.description}</Desc> : null}
         {signals.length ? (
@@ -245,6 +250,7 @@ export default function Matches() {
   const [filter, setFilter] = useState('all');
   const [saving, setSaving] = useState(null);
   const [drawer, setDrawer] = useState(null);
+  const [sheet, setSheet] = useState(null);
   const [welcome, setWelcome] = useState(null);
   const [unsent, setUnsent] = useState([]);
   const [autoMarks, setAutoMarks] = useState({});
@@ -457,7 +463,8 @@ export default function Matches() {
               <MatchCard card={c} saving={saving === c.brand.id} onSave={onSave}
                 unsent={unsent.some((u) => u.id === c.brand.id)}
                 auto={autoMarks[String(c.brand.id)]}
-                onPitch={(card, tab) => setDrawer({ card, tab })} />
+                onPitch={(card, tab) => setDrawer({ card, tab })}
+                onView={(card) => setSheet(card)} />
             </React.Fragment>
           ))}
           {filter === 'paid' ? gigs.map((g) => (
@@ -499,6 +506,26 @@ export default function Matches() {
             onSent={afterSend} onSetCity={() => { setLocalOpen(false); setTour(2); }} />
         </React.Suspense>
       ) : null}
+
+      {sheet ? (() => {
+        // Live card, so Save toggles show at once in the sheet.
+        const c = cards.find((x) => x.brand.id === sheet.brand.id) || sheet;
+        const b = c.brand;
+        return (
+          <BrandSheet
+            brand={{
+              id: b.id, slug: b.slug, name: b.name, logo: b.logo_url, category: b.category,
+              regions: Array.isArray(b.regions) ? b.regions : (b.regions ? String(b.regions).split(/,\s*/) : []),
+              minFollowers: b.min_followers, heroProduct: b.hero_product, description: c.description,
+              hasEmail: b.has_email,
+            }}
+            saved={Boolean(b.targeted)}
+            onClose={() => setSheet(null)}
+            onToggleSave={() => onSave(c)}
+            onPitch={() => { setSheet(null); setDrawer({ card: c, tab: 'email' }); }}
+          />
+        );
+      })() : null}
 
       {drawer ? (
         <PitchDrawer card={drawer.card} tab={drawer.tab} onTab={(tab) => setDrawer((d) => ({ ...d, tab }))}
@@ -600,7 +627,18 @@ const LogoBox = styled.div`
 `;
 const Head = styled.div`
   display: flex; align-items: center; gap: 10px; min-width: 0;
-  .txt { min-width: 0; }
+  .txt { min-width: 0; flex: 1; }
+  button.name {
+    border: 0; background: none; padding: 0; margin: 0; font: inherit; color: inherit; cursor: pointer;
+    max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left;
+  }
+  button.name:hover { text-decoration: underline; text-underline-offset: 3px; }
+  button.chev {
+    flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 999px;
+    border: 1px solid ${t.line}; background: ${t.white}; color: ${t.muted}; cursor: pointer;
+  }
+  button.chev:hover { color: ${t.ink}; border-color: ${t.ink}; }
+  button:focus-visible { outline: 2px solid ${t.ink}; outline-offset: 2px; }
   h2 { margin: 0; font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   span { font-size: 12px; color: ${t.muted}; }
   em.ok { font-style: normal; color: ${t.accentDeep}; font-weight: 600; }
