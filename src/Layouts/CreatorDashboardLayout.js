@@ -495,7 +495,7 @@ const MenuDivider = styled.div`
 
 const navItems = [
   { label: 'Matches', icon: Sparkles, path: '/creator/dashboard/matches' },
-  { label: 'Tracker', icon: CalendarDays, path: '/creator/dashboard/tracker' },
+  { label: 'Assistant', icon: CalendarDays, path: '/creator/dashboard/tracker' },
   { label: 'Pulse', icon: Activity, path: '/creator/dashboard/pulse' },
   { label: 'Brands', icon: Store, path: '/creator/dashboard/pr-brands' },
   { label: 'UGC gigs', icon: Clapperboard, path: '/creator/dashboard/paid-gigs' },
@@ -827,7 +827,7 @@ const CreatorDashboardLayout = () => {
               key={path}
               to={path}
               $active={navActive(location.pathname, path)}
-              aria-label={label === 'Tracker' && yourMove > 0 ? `Tracker, ${yourMove} waiting on you` : undefined}
+              aria-label={label === 'Assistant' && yourMove > 0 ? `Assistant, ${yourMove} waiting on you` : undefined}
               onMouseEnter={() => handleNavHover(path)}
             >
               <Icon />
@@ -835,7 +835,7 @@ const CreatorDashboardLayout = () => {
               {label === 'Matches' && matchedRemaining > 0 && (
                 <ForYouDesktopBadge>{matchedRemaining}</ForYouDesktopBadge>
               )}
-              {label === 'Tracker' && yourMove > 0 && (
+              {label === 'Assistant' && yourMove > 0 && (
                 <DesktopCountBadge title="Your move">{yourMove}</DesktopCountBadge>
               )}
               {label === 'Pulse' && pulseFresh && <FreshDot aria-label="New today" />}
@@ -987,13 +987,13 @@ const CreatorDashboardLayout = () => {
             to={path}
             $active={navActive(location.pathname, path)}
             aria-current={navActive(location.pathname, path) ? 'page' : undefined}
-            aria-label={label === 'Tracker' && yourMove > 0 ? `Tracker, ${yourMove} waiting on you`
+            aria-label={label === 'Assistant' && yourMove > 0 ? `Assistant, ${yourMove} waiting on you`
               : label === 'UGC gigs' && gigsBadge > 0 ? `UGC gigs, ${gigsBadge} new`
                 : label === 'Portfolio' && kitTodo > 0 ? `Portfolio, ${kitTodo} steps to finish` : label}
           >
             <Icon aria-hidden="true" />
             <span className="l">{label}</span>
-            {label === 'Tracker' && yourMove > 0 && <TabDot>{yourMove > 9 ? '9+' : yourMove}</TabDot>}
+            {label === 'Assistant' && yourMove > 0 && <TabDot>{yourMove > 9 ? '9+' : yourMove}</TabDot>}
             {label === 'Matches' && matchedRemaining > 0 && <TabDot>{matchedRemaining > 9 ? '9+' : matchedRemaining}</TabDot>}
             {label === 'Pulse' && pulseFresh && <TabFreshDot aria-label="New today" />}
             {label === 'UGC gigs' && gigsBadge > 0 && <TabDot>{gigsBadge > 9 ? '9+' : gigsBadge}</TabDot>}

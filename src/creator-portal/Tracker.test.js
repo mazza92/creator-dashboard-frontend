@@ -71,18 +71,69 @@ beforeEach(() => {
   apiClient.post.mockResolvedValue({ data: { success: true, deal: { stage: 'negotiating' } } });
 });
 
-test('goal header, funnel, hot brand and a locked card that opens the paywall', async () => {
-  renderAt('/creator/dashboard/tracker');
-  expect(await screen.findByText(/November goal/)).toBeInTheDocument();
-  expect(screen.getByText('$325')).toBeInTheDocument();
-  expect(screen.getByText(/Pitch about 9 brands a week/)).toBeInTheDocument();
-  expect(screen.getByText('19 days left')).toBeInTheDocument();
-  expect(screen.getAllByRole('img', { name: 'Hot brand today' }).length).toBeGreaterThan(0);
-  expect(screen.getByRole('button', { name: /Your move \(1\)/ })).toBeInTheDocument();
+const assistant = (o = {}) => ({
+  success: true, is_pro: true, running: true, week_start: '2026-12-14',
+  work: { lined_up: 23, written: 14, contacts_checked: 14, contacts_rejected: 2, sent: 12, followups_sent: 4,
+    followups_scheduled: 5, kit_views: 3, hours_saved_month: 7, sent_month: 30 },
+  workflow: [
+    { id: 'find', title: 'Finding brands', detail: '23 brands lined up that fit your niche.', state: 'Ongoing' },
+    { id: 'contacts', title: 'Checking contacts', detail: '14 inboxes checked this week.', state: 'Ongoing' },
+    { id: 'write', title: 'Personalising pitches', detail: '14 pitches written this week.', state: 'Automated' },
+    { id: 'send', title: 'Sending and following up', detail: 'Next pitches go out today.', state: 'Scheduled' },
+  ],
+  attention: [], results: { replies: 0, posted: 0, gifted_open: 0, paid_open: 0 }, ...o,
+});
 
-  expect(screen.queryByRole('button', { name: 'Board' })).not.toBeInTheDocument(); // Calendar only
-  fireEvent.click(screen.getByRole('button', { name: /my plan/ }));
+function snap(name) {
+  if (!process.env.WF_OUT) return;
+  const css = Array.from(document.querySelectorAll('style')).map((x) => x.outerHTML).join('');
+  require('fs').writeFileSync(`${process.env.WF_OUT}/${name}.html`, `<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1">${css}<style>body{margin:0;background:#f6f5f2}</style></head><body>${document.body.innerHTML}</body></html>`);
+}
+
+function mockWithAssistant(a) {
+  apiClient.get.mockImplementation((url) => {
+    if (url === '/api/tracker') return Promise.resolve({ data: tracker });
+    if (url === '/api/tracker/assistant') return Promise.resolve({ data: a });
+    return Promise.resolve({ data: {} });
+  });
+}
+
+test('My assistant leads with the work Polly did, her four jobs and "all set"; results, schedule and goal are tabs', async () => {
+  mockWithAssistant(assistant());
+  renderAt('/creator/dashboard/tracker');
+  expect(await screen.findByText('Your creator business, on autopilot.')).toBeInTheDocument();
+  expect(screen.getByText('Running')).toBeInTheDocument();
+  ['Brands lined up', 'Pitches written', 'Inboxes checked', 'Pitches sent'].forEach((k) => expect(screen.getByText(k)).toBeInTheDocument());
+  ['Finding brands', 'Checking contacts', 'Personalising pitches', 'Sending and following up'].forEach((k) => expect(screen.getByText(new RegExp(k))).toBeInTheDocument());
+  expect(screen.getByText(/You're all set/)).toBeInTheDocument();
+  expect(screen.queryByText(/November goal/)).not.toBeInTheDocument(); // the money goal is a tab now, not the top
+  expect(await screen.findByText('Rhode')).toBeInTheDocument(); // results list by default
+  expect(screen.getByText('Answer with your rate')).toBeInTheDocument();
+  snap('assistant_pro');
+  fireEvent.click(screen.getByRole('tab', { name: 'Earnings goal' }));
+  expect(screen.getByText(/November goal/)).toBeInTheDocument();
+  expect(screen.getByText(/Pitch about 9 brands a week/)).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('tab', { name: 'Outreach schedule' }));
+  expect(screen.getByRole('button', { name: /Your move \(1\)/ })).toBeInTheDocument();
+});
+
+test('free creators see the jobs as Pro work and "Let Polly handle it" opens the upgrade', async () => {
+  mockWithAssistant(assistant({ is_pro: false, running: false,
+    workflow: assistant().workflow.map((st) => ({ ...st, state: 'On Pro' })) }));
+  renderAt('/creator/dashboard/tracker');
+  expect(await screen.findByText('Not running')).toBeInTheDocument();
+  snap('assistant_free');
+  fireEvent.click(screen.getByRole('button', { name: /Let Polly handle it · \$19\/mo/ }));
   expect(screen.getByRole('dialog', { name: 'Upgrade' })).toHaveTextContent('goal-left-17500 lined-2');
+});
+
+test('a to-do replaces "all set": Gmail missing', async () => {
+  mockWithAssistant(assistant({ running: false, attention: [{ id: 'gmail', text: 'Connect your Gmail so Polly can send your pitches.', action: 'Connect Gmail', href: '/x' }] }));
+  renderAt('/creator/dashboard/tracker');
+  expect(await screen.findByText('Needs Gmail')).toBeInTheDocument();
+  expect(screen.getByRole('link', { name: 'Connect Gmail' })).toBeInTheDocument();
+  expect(screen.queryByText(/You're all set/)).toBeNull();
+  snap('assistant_gmail');
 });
 
 test('?brand=ID&step=amount opens the drawer on the paid amount and saves it', async () => {
@@ -181,25 +232,4 @@ test('kit opens: Follow up only once the follow-up is due, otherwise the day it 
     const css = Array.from(document.querySelectorAll('style')).map((s) => s.outerHTML).join('');
     require('fs').writeFileSync(`${process.env.WF_OUT}/tracker-kit-opens.html`, `<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1">${css}<style>body{margin:0}</style></head><body>${box.outerHTML}</body></html>`);
   }
-});
-
-test("Polly's goal tracker replaces the overview when the agent has a goal; the calendar stays", async () => {
-  const agent = {
-    state: 'working',
-    funnel: [{ value: 12, label: 'pitched' }, { value: 2, label: 'replies' }],
-    goal: { goal: '$500 in December', stages: [
-      { key: 'discover', label: 'Found', count: 30 }, { key: 'pitch', label: 'Pitched', count: 12, current: true },
-    ], next_action: 'Pitch 3 more skincare brands this week' },
-  };
-  apiClient.get.mockImplementation((url) => {
-    if (url === '/api/tracker') return Promise.resolve({ data: tracker });
-    if (url === '/api/polly/agent') return Promise.resolve({ data: { agent } });
-    return Promise.resolve({ data: {} });
-  });
-  renderAt('/creator/dashboard/tracker');
-  expect(await screen.findByText('$500 in December')).toBeInTheDocument();
-  expect(screen.getByText('Pitch 3 more skincare brands this week')).toBeInTheDocument();
-  expect(screen.getByRole('button', { name: "Open Polly's agent home" })).toBeInTheDocument();
-  expect(screen.queryByText(/November goal/)).not.toBeInTheDocument();
-  expect(screen.getByRole('button', { name: 'Edit my goal' })).toBeInTheDocument();
 });

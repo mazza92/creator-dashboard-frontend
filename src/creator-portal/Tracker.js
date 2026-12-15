@@ -8,11 +8,10 @@ import DealDrawer from './tracker/DealDrawer';
 import HotTag from './HotTag';
 import { isHotBrand, useHotBrandIds } from './hotBrands';
 import GoalModal from './tracker/GoalModal';
-import { AgentBar, GoalPath } from './agent/AgentHome';
-import { openPolly } from './matches/PollyDock';
+import AssistantPanel, { useAssistant } from './tracker/AssistantPanel';
 import { Flame, KindIcon, KIND_LABEL, HOT_COLOR, LineIcon } from './tracker/TrackerIcons';
 import {
-  TRACKER_PATH, agendaDays, allCards, cardMatches, dayLabel, findCard, localIso, mondayOf, money, monthName, monthWeeks, parseIso, plainLabel, paywallGoal, weekGroups, weekTarget,
+  COLUMN_LABELS, typeLabel, TRACKER_PATH, agendaDays, allCards, cardMatches, dayLabel, findCard, localIso, mondayOf, money, monthName, monthWeeks, parseIso, plainLabel, paywallGoal, weekGroups, weekTarget,
 } from './tracker/trackerModel';
 
 // Tracker (replaces Timeline): the monthly goal, every brand on one calendar, the dates that matter.
@@ -292,36 +291,30 @@ function CalendarView({ events, onOpen, weekly = 0 }) {
   );
 }
 
-const MINUTES_PER_PITCH = 12; // same estimate as the Pro renewal note (finding the email, writing, sending)
 
 // Free plan: their plan, paused (Noom / Duolingo framing: it's yours, it's waiting), plus the time Pro saves.
-function PlanStrip({ free, goalCents, onUpgrade }) {
-  const waiting = Number(free.locked) || 0;
-  const left = Number(free.pitches_left) || 0;
-  const hours = Math.max(1, Math.round((waiting * MINUTES_PER_PITCH) / 60));
-  const goal = goalCents ? money(goalCents) : 'your goal';
-  if (!waiting) {
+// Results & conversations: every brand Polly pitched or you're talking to, with its stage and next step.
+function ResultsList({ cards, onOpen }) {
+  if (!cards.length) {
     return (
-      <FreeStrip>
-        <span className="txt"><b>{left} free pitch{left === 1 ? '' : 'es'} left this month.</b> Replies to brands are always free.</span>
-      </FreeStrip>
+      <EmptyBox $inline>
+        <h2>Nothing here yet</h2>
+        <p>Brands Polly pitches, and every conversation you have with them, show up here with their next step.</p>
+      </EmptyBox>
     );
   }
   return (
-    <FreeStrip $paused={!left}>
-      <span className="txt">
-        {left ? (
-          <><b>{left} free pitch{left === 1 ? '' : 'es'} left this month.</b> Pro runs your whole plan: {waiting} more brand{waiting === 1 ? '' : 's'},
-            sent on schedule from your Gmail, with follow-ups.</>
-        ) : (
-          <><b>Your plan is paused.</b> {waiting} brand{waiting === 1 ? ' is' : 's are'} ready to pitch. Pro sends them on
-            schedule from your Gmail and follows up (about {hours} hour{hours === 1 ? '' : 's'} of outreach done for you),
-            so you keep moving toward {goal}.</>
-        )}
-        <small>Replies to brands are always free.</small>
-      </span>
-      <button type="button" onClick={onUpgrade}>{left ? 'Run my plan on Pro' : 'Resume my plan'}</button>
-    </FreeStrip>
+    <Rows>
+      {cards.map((c) => (
+        <li key={c.brand_id}>
+          <button type="button" onClick={() => onOpen(c)}>
+            {c.logo ? <img src={c.logo} alt="" /> : <span className="ph" aria-hidden="true">{String(c.brand_name || '?').slice(0, 1)}</span>}
+            <span className="nm"><b>{c.brand_name}</b><span>{COLUMN_LABELS[c.column] || 'Lined up'} · {typeLabel(c.type)}{Number(c.kit_views) ? ` · opened your portfolio ${c.kit_views}×` : ''}</span></span>
+            {c.next?.label ? <span className={`nx${c.next.your_move ? ' you' : ''}`}>{plainLabel(c.next.label)}</span> : null}
+          </button>
+        </li>
+      ))}
+    </Rows>
   );
 }
 
@@ -343,8 +336,9 @@ export default function Tracker() {
   const { brandId: routeBrandId } = useParams();
   const [searchParams] = useSearchParams();
   const { data, loading, error, reload } = useTracker();
-  const agent = usePollyAgent();
+  const assistant = useAssistant();
   const [filter, setFilter] = useState('all');
+  const [tab, setTab] = useState('results'); // results | schedule | goal
   const [goalOpen, setGoalOpen] = useState(false);
   const [paywall, setPaywall] = useState(false);
 
@@ -379,9 +373,9 @@ export default function Tracker() {
   if (!data) {
     return (
       <Shell>
-        <Title>Tracker</Title>
+        <Title>My assistant</Title>
         <EmptyBox>
-          <h2>{error ? 'Your Tracker didn’t load' : 'No Tracker yet'}</h2>
+          <h2>{error ? 'This page didn’t load' : 'Nothing here yet'}</h2>
           <p>Every brand you pitch, every follow-up and every deal lands here with its next step.</p>
           <button type="button" onClick={reload}>Try again</button>
         </EmptyBox>
@@ -406,40 +400,48 @@ export default function Tracker() {
 
   return (
     <Shell>
-      <TitleRow>
-        <Title>Tracker</Title>
-        {data.hot ? (
-          <HotChip type="button" onClick={() => openCard({ brand_id: data.hot.brand_id })}>
-            <Flame size={14} /> <span><b>Hot today:</b> {data.hot.brand_name}{data.hot.reason ? <span className="r"> · {data.hot.reason}</span> : null}</span>
-          </HotChip>
-        ) : null}
-      </TitleRow>
+      {assistant.data ? (
+        <AssistantPanel data={assistant.data} onUpgrade={() => setPaywall(true)} />
+      ) : (
+        <TitleRow><Title>My assistant</Title></TitleRow>
+      )}
 
       <App>
-        {agent ? <AgentBar agent={agent} onOpen={() => openPolly()} /> : null}
-        {agent ? (
-          <PollyGoal>
-            <GoalPath goal={agent.goal} />
-            <EditGoalLink type="button" onClick={() => setGoalOpen(true)}>{data.goal?.set ? 'Edit my goal' : 'Set my goal'}</EditGoalLink>
-            {free ? <PlanStrip free={free} goalCents={data.goal?.amount_cents} onUpgrade={() => setPaywall(true)} /> : null}
-          </PollyGoal>
-        ) : (
+        <Tabs role="tablist" aria-label="Your outreach">
+          {[['results', 'Results & conversations'], ['schedule', 'Outreach schedule'], ['goal', 'Earnings goal']].map(([id, label]) => (
+            <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)}>{label}</button>
+          ))}
+          {data.hot ? (
+            <HotChip type="button" onClick={() => openCard({ brand_id: data.hot.brand_id })}>
+              <Flame size={14} /> <span><b>Hot today:</b> {data.hot.brand_name}</span>
+            </HotChip>
+          ) : null}
+        </Tabs>
+
+        {tab === 'goal' ? (
           <Top>
             <GoalHeader tracker={data} onEditGoal={() => setGoalOpen(true)} />
             <FunnelStrip funnel={data.funnel} />
-            <KitOpens views={data.recent_views} />
-            {free ? <PlanStrip free={free} goalCents={data.goal?.amount_cents} onUpgrade={() => setPaywall(true)} /> : null}
           </Top>
-        )}
+        ) : null}
 
-        <Toolbar>
-          <Filters role="group" aria-label="Filter">
-            {filters.map((f) => (
-              <button key={f.id} type="button" aria-pressed={filter === f.id} onClick={() => setFilter(f.id)}>{f.label}</button>
-            ))}
-          </Filters>
-        </Toolbar>
+        {tab !== 'goal' ? (
+          <Toolbar>
+            <Filters role="group" aria-label="Filter">
+              {filters.map((f) => (
+                <button key={f.id} type="button" aria-pressed={filter === f.id} onClick={() => setFilter(f.id)}>{f.label}</button>
+              ))}
+            </Filters>
+          </Toolbar>
+        ) : null}
 
+        {tab === 'results' ? (
+          <>
+            <KitOpens views={data.recent_views} />
+            <ResultsList cards={filtered} onOpen={openCard} />
+          </>
+        ) : null}
+        {tab === 'schedule' ? (
         <View>
           {!totalCards && filter === 'all' ? (
             <EmptyBox $inline>
@@ -452,6 +454,7 @@ export default function Tracker() {
               weekly={data?.goal?.weekly_target || Math.round((data?.goal?.math?.pitches || 0) / 4.3)} />
           )}
         </View>
+        ) : null}
       </App>
 
       {drawerId ? (
@@ -654,38 +657,6 @@ const Funnel = styled.div`
     grid-template-columns: repeat(2, minmax(0, 1fr));
     .s:first-child { grid-column: span 2; }
   }
-`;
-
-const FreeStrip = styled.div`
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px 16px;
-  flex-wrap: wrap;
-  font-size: 14px;
-  line-height: 1.5;
-  color: ${t.inkSoft};
-  background: ${(p) => (p.$paused ? '#fff6f2' : t.paper)};
-  border: 1px solid ${(p) => (p.$paused ? '#f6c7b8' : t.line)};
-  border-radius: 14px;
-  padding: 12px 14px;
-
-  .txt { flex: 1 1 320px; min-width: 0; }
-  .txt b { color: ${t.ink}; }
-  .txt small { display: block; margin-top: 4px; font-size: 12.5px; color: ${t.muted}; }
-  button {
-    flex-shrink: 0;
-    border: 0;
-    border-radius: 999px;
-    padding: 10px 18px;
-    background: ${t.ink};
-    color: ${t.white};
-    font: inherit;
-    font-size: 14px;
-    font-weight: 700;
-    cursor: pointer;
-  }
-  @media (max-width: 640px) { button { width: 100%; } }
 `;
 
 const Toolbar = styled.div`
@@ -931,10 +902,26 @@ const Skeleton = styled.div`
   div:last-child { height: 320px; }
 `;
 
-const PollyGoal = styled.div`
-  display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px;
+const Tabs = styled.div`
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 18px 0 4px;
+  button[role='tab'] {
+    border: 1px solid ${t.line}; background: #fff; border-radius: 999px; padding: 8px 14px; font-family: inherit;
+    font-size: 14px; font-weight: 600; color: ${t.muted}; cursor: pointer;
+  }
+  button[aria-selected='true'] { background: ${t.ink}; border-color: ${t.ink}; color: #fff; }
 `;
-const EditGoalLink = styled.button`
-  align-self: flex-end; border: 0; background: none; padding: 2px 0; font: inherit; font-size: 13px; font-weight: 600;
-  color: ${t.accentDeep}; cursor: pointer; text-decoration: underline;
+
+const Rows = styled.ul`
+  list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 8px;
+  button {
+    width: 100%; display: flex; align-items: center; gap: 12px; padding: 12px 14px; border: 1px solid ${t.line};
+    border-radius: 14px; background: #fff; text-align: left; font-family: inherit; cursor: pointer; color: ${t.ink};
+  }
+  img, .ph { width: 36px; height: 36px; border-radius: 10px; object-fit: contain; flex: none; background: #f4f3ef; }
+  .ph { display: grid; place-items: center; font-weight: 800; color: ${t.muted}; }
+  .nm { flex: 1; min-width: 0; display: grid; gap: 2px; font-size: 14px; }
+  .nm span { font-size: 12.5px; color: ${t.muted}; }
+  .nx { font-size: 12.5px; font-weight: 600; color: ${t.muted}; text-align: right; }
+  .nx.you { color: ${t.accentDeep}; }
 `;
+
