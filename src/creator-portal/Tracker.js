@@ -401,7 +401,7 @@ export default function Tracker() {
   return (
     <Shell>
       {assistant.data ? (
-        <AssistantPanel data={assistant.data} onUpgrade={() => setPaywall(true)} />
+        <AssistantPanel data={assistant.data} onUpgrade={() => setPaywall(true)} onReload={assistant.reload} />
       ) : (
         <TitleRow><Title>My assistant</Title></TitleRow>
       )}
@@ -542,17 +542,21 @@ const HotChip = styled.button`
   .r { color: ${t.muted}; }
 `;
 
+// Same panel as the assistant section above (AssistantPanel): padded, rounded, rows inset with their own border.
 const App = styled.div`
+  margin-top: 14px;
   background: ${t.white};
   border: 1px solid ${t.line};
-  border-radius: 16px;
-  box-shadow: ${t.shadowCard};
-  overflow: hidden;
+  border-radius: 20px;
+  padding: 18px 22px 22px;
+  display: grid;
+  gap: 12px;
   min-width: 0;
+  @media (max-width: 640px) { padding: 14px 14px 16px; border-radius: 16px; }
 `;
 
 const Top = styled.div`
-  padding: 18px 20px;
+  padding: 0;
   display: grid;
   gap: 14px;
   border-bottom: 1px solid ${t.line};
@@ -620,7 +624,7 @@ const MathLine = styled.p`
 `;
 
 const Opens = styled.section`
-  margin: 0 0 12px;
+  margin: 0;
   padding: 12px 14px;
   border-radius: 14px;
   background: #f7f2fe;
@@ -665,10 +669,8 @@ const Toolbar = styled.div`
   gap: 10px;
   flex-wrap: wrap;
   align-items: center;
-  padding: 12px 20px;
-  border-bottom: 1px solid ${t.line};
+  padding: 0;
   min-width: 0;
-  @media (max-width: 640px) { padding: 10px 14px; }
 `;
 
 const Filters = styled.div`
@@ -701,9 +703,8 @@ const Filters = styled.div`
 `;
 
 const View = styled.div`
-  padding: 16px 20px 20px;
+  padding: 0;
   min-width: 0;
-  @media (max-width: 640px) { padding: 12px 14px 16px; }
 `;
 
 const MonthGrid = styled.div`
@@ -903,7 +904,7 @@ const Skeleton = styled.div`
 `;
 
 const Tabs = styled.div`
-  display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 18px 0 4px;
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0;
   button[role='tab'] {
     border: 1px solid ${t.line}; background: #fff; border-radius: 999px; padding: 8px 14px; font-family: inherit;
     font-size: 14px; font-weight: 600; color: ${t.muted}; cursor: pointer;
@@ -912,16 +913,27 @@ const Tabs = styled.div`
 `;
 
 const Rows = styled.ul`
-  list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 8px;
+  list-style: none; margin: 0; padding: 0; display: grid; gap: 8px;
   button {
     width: 100%; display: flex; align-items: center; gap: 12px; padding: 12px 14px; border: 1px solid ${t.line};
     border-radius: 14px; background: #fff; text-align: left; font-family: inherit; cursor: pointer; color: ${t.ink};
+    box-shadow: none; transition: border-color .15s ease, background .15s ease;
   }
-  img, .ph { width: 36px; height: 36px; border-radius: 10px; object-fit: contain; flex: none; background: #f4f3ef; }
+  button:hover { border-color: ${t.accent}; background: #fbfbf9; }
+  img, .ph { width: 40px; height: 40px; border-radius: 10px; object-fit: contain; flex: none; background: #f4f3ef; }
   .ph { display: grid; place-items: center; font-weight: 800; color: ${t.muted}; }
-  .nm { flex: 1; min-width: 0; display: grid; gap: 2px; font-size: 14px; }
-  .nm span { font-size: 12.5px; color: ${t.muted}; }
-  .nx { font-size: 12.5px; font-weight: 600; color: ${t.muted}; text-align: right; }
-  .nx.you { color: ${t.accentDeep}; }
+  .nm { flex: 1; min-width: 0; display: grid; gap: 2px; font-size: 14.5px; }
+  .nm b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .nm span { font-size: 13px; color: ${t.muted}; }
+  .nx {
+    flex: none; font-size: 12.5px; font-weight: 600; color: ${t.inkSoft}; background: ${t.subtle || '#f4f3ef'};
+    padding: 4px 10px; border-radius: 999px; white-space: nowrap;
+  }
+  .nx.you { color: ${t.accentDeep}; background: ${t.accentSoft}; }
+  @media (max-width: 640px) {
+    button { flex-wrap: wrap; row-gap: 8px; }
+    .nm { flex: 1 1 calc(100% - 56px); }
+    .nx { margin-left: 52px; }
+  }
 `;
 

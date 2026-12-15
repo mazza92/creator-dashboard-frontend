@@ -131,7 +131,7 @@ test('a to-do replaces "all set": Gmail missing', async () => {
   mockWithAssistant(assistant({ running: false, attention: [{ id: 'gmail', text: 'Connect your Gmail so Polly can send your pitches.', action: 'Connect Gmail', href: '/x' }] }));
   renderAt('/creator/dashboard/tracker');
   expect(await screen.findByText('Needs Gmail')).toBeInTheDocument();
-  expect(screen.getByRole('link', { name: 'Connect Gmail' })).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Connect Gmail' })).toBeInTheDocument();
   expect(screen.queryByText(/You're all set/)).toBeNull();
   snap('assistant_gmail');
 });
@@ -232,4 +232,26 @@ test('kit opens: Follow up only once the follow-up is due, otherwise the day it 
     const css = Array.from(document.querySelectorAll('style')).map((s) => s.outerHTML).join('');
     require('fs').writeFileSync(`${process.env.WF_OUT}/tracker-kit-opens.html`, `<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1">${css}<style>body{margin:0}</style></head><body>${box.outerHTML}</body></html>`);
   }
+});
+
+test('Resume restarts Polly right on the page (no trip to Matches) and the page refreshes', async () => {
+  let paused = true;
+  apiClient.get.mockImplementation((url) => {
+    if (url === '/api/tracker') return Promise.resolve({ data: tracker });
+    if (url === '/api/tracker/assistant') {
+      return Promise.resolve({ data: paused
+        ? assistant({ running: false, attention: [{ id: 'paused', text: 'You paused Polly. Nothing is going out.', action: 'Resume', href: '/x' }] })
+        : assistant() });
+    }
+    return Promise.resolve({ data: {} });
+  });
+  apiClient.post.mockImplementation((url) => {
+    if (url === '/api/polly/autopilot/toggle') { paused = false; return Promise.resolve({ data: { success: true } }); }
+    return Promise.resolve({ data: { success: true } });
+  });
+  renderAt('/creator/dashboard/tracker');
+  fireEvent.click(await screen.findByRole('button', { name: 'Resume' }));
+  await waitFor(() => expect(apiClient.post).toHaveBeenCalledWith('/api/polly/autopilot/toggle', { enabled: true }));
+  expect(await screen.findByText(/You're all set/)).toBeInTheDocument();
+  expect(screen.getByText('Running')).toBeInTheDocument();
 });
