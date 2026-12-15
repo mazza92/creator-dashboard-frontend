@@ -36,6 +36,10 @@ function useAttentionActions(onDone) {
       if (item.id === 'paused') {
         await apiClient.post('/api/polly/autopilot/toggle', { enabled: true });
         onDone();
+      } else if (item.id === 'relay') {
+        // Dec 2026: no Gmail? Polly sends as "you via Newcollab" and brands reply to the creator's own inbox.
+        await apiClient.post('/api/polly/autopilot/settings', { send_via: 'newcollab', enabled: true });
+        onDone();
       } else if (item.id === 'gmail') {
         const res = await apiClient.get('/api/polly/autopilot/gmail/connect');
         if (res.data?.url) { window.location.href = res.data.url; return; }
@@ -125,9 +129,17 @@ export default function AssistantPanel({ data, onUpgrade, onReload = () => {} })
           {attention.map((a) => (
             <div key={a.id} className="row">
               <span>{a.text}</span>
-              <button type="button" disabled={actions.busy === a.id} onClick={() => actions.run(a)}>
-                {actions.busy === a.id ? (a.id === 'paused' ? 'Resuming…' : 'Opening…') : a.action}
-              </button>
+              <span className="btns">
+                <button type="button" disabled={!!actions.busy} onClick={() => actions.run(a)}>
+                  {actions.busy === a.id ? (a.id === 'paused' ? 'Resuming…' : 'Opening…') : a.action}
+                </button>
+                {a.alt ? (
+                  <button type="button" className="alt" disabled={!!actions.busy}
+                    onClick={() => actions.run({ ...a.alt, id: a.alt.id })}>
+                    {actions.busy === a.alt.id ? 'Switching…' : a.alt.action}
+                  </button>
+                ) : null}
+              </span>
             </div>
           ))}
           {actions.error ? <span className="err" role="alert">{actions.error}</span> : null}
@@ -200,6 +212,8 @@ const Attention = styled.div`
     font-size: 13.5px; font-weight: 700; cursor: pointer; white-space: nowrap;
   }
   button:disabled { opacity: .6; cursor: default; }
+  .btns { display: flex; gap: 8px; flex-wrap: wrap; }
+  button.alt { background: #fff; color: ${t.ink}; border: 1px solid #e3d3b6; }
   .err { color: #b42318; font-size: 13px; }
 `;
 const Cta = styled.div`
