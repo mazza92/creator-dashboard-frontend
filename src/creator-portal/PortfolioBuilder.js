@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import styled from 'styled-components';
 import { message } from 'antd';
 import { FaEye, FaLock } from 'react-icons/fa';
+import { Play } from 'lucide-react';
 import { apiClient, getRuntimeApiUrl } from '../config/api';
 import UpgradeModal from './UpgradeModal';
 import KitStudioEditor, { STUDIO_FONT, cleanSocialHandle, primarySocial, seedSocialProfiles } from '../kit-builder/KitStudioEditor';
@@ -404,7 +405,7 @@ const PortfolioBuilder = ({ currentUser }) => {
 
       {introEligible ? (
       <IntroCard>
-        {hasIntro && intro?.thumb_url ? <img src={intro.thumb_url} alt="" /> : <IntroIcon aria-hidden="true">▶</IntroIcon>}
+        {hasIntro && intro?.thumb_url ? <img src={intro.thumb_url} alt="" /> : <IntroIcon aria-hidden="true"><Play size={18} fill="currentColor" /></IntroIcon>}
         <div>
           <b>
             {INTRO_NAME}
@@ -563,9 +564,11 @@ const IntroBadge = styled.em`
   background: ${(p) => (p.$tone === 'live' ? '#ECFDF5' : p.$tone === 'redo' ? '#FEF2F2' : '#FFFBEB')};
   color: ${(p) => (p.$tone === 'live' ? '#065F46' : p.$tone === 'redo' ? '#B91C1C' : '#92400E')};
 `;
-const IntroIcon = styled.span`
-  width: 40px; height: 40px; border-radius: 12px; background: #ECFDF5; color: #0D7A5F; display: grid; place-items: center;
-  font-size: 15px; flex-shrink: 0;
+// Not a span/div: IntroCard styles every span and div inside it (text and layout), which broke this icon.
+const IntroIcon = styled.figure`
+  margin: 0; width: 44px; height: 44px; border-radius: 12px; background: #ECFDF5; color: #0D7A5F;
+  display: grid; place-items: center; flex-shrink: 0;
+  svg { display: block; margin-left: 2px; }
 `;
 
 const DashHeader = styled.div`
