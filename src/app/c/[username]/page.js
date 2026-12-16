@@ -25,7 +25,7 @@ export async function generateMetadata({ params }) {
 
     const title = `@${profile.username} | Creator Profile on Newcollab`;
     const description = profile.bio || `Discover @${profile.username} on Newcollab - Connect with this creator for PR packages and brand partnerships.`;
-    const image = profile.image_profile || 'https://newcollab.co/og-image.png';
+    const image = profile.image_profile || 'https://newcollab.co/og-image-2026.png';
     const url = `https://newcollab.co/c/${profile.username}`;
 
     return {

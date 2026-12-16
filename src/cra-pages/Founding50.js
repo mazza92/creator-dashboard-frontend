@@ -1567,7 +1567,7 @@ const Founding50 = () => {
         <meta property="og:url" content="https://newcollab.co/" />
         <meta property="og:title" content="Get PR Packages & Paid Partnerships from Brands | Free PR Packages for Creators" />
         <meta property="og:description" content="Join 10,000+ creators receiving free PR packages and paid brand partnerships. Get the PR contacts for 3,000+ brands that gift small influencers. Free signup, instant access." />
-        <meta property="og:image" content="https://newcollab.co/og-image.png" />
+        <meta property="og:image" content="https://newcollab.co/og-image-2026.png" />
         <meta property="og:image:width" content="1200" />
         <meta property="og:image:height" content="630" />
         <meta property="og:site_name" content="Newcollab" />
@@ -1578,7 +1578,7 @@ const Founding50 = () => {
         <meta property="twitter:url" content="https://newcollab.co/" />
         <meta property="twitter:title" content="Get PR Packages & Paid Partnerships from Brands | Free PR Packages" />
         <meta property="twitter:description" content="Join 10,000+ creators receiving free PR packages and paid brand partnerships. Get the PR contacts for 3,000+ brands. Free signup." />
-        <meta property="twitter:image" content="https://newcollab.co/og-image.png" />
+        <meta property="twitter:image" content="https://newcollab.co/og-image-2026.png" />
         <meta property="twitter:site" content="@newcollab" />
         <meta property="twitter:creator" content="@newcollab" />
       
@@ -1904,7 +1904,7 @@ const Founding50 = () => {
               "@type": "VideoObject",
               "name": "Newcollab PR Packages & Brand Partnerships Demo",
               "description": "Watch how creators receive free PR packages and paid brand partnerships through Newcollab. See the demo of our platform connecting creators with brands.",
-              "thumbnailUrl": "https://newcollab.co/og-image.png",
+              "thumbnailUrl": "https://newcollab.co/og-image-2026.png",
               "uploadDate": "2025-08-04T00:00:00Z",
               "duration": "PT30S",
               "contentUrl": "https://pub-528caee7e6db4ebc850280fe142043c7.r2.dev/prpack_newcollab%20(1).mp4",

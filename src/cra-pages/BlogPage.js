@@ -210,7 +210,7 @@ const BlogPage = () => {
         <meta property="og:description" content="Discover how to get free link in bio for paid partnerships and sponsorships for influencers. Expert tips on brand deals, micro-influencer strategies, and creator monetization." />
         <meta property="og:type" content="website" />
         <meta property="og:url" content="https://newcollab.co/blog" />
-        <meta property="og:image" content="https://newcollab.co/og-image.jpg" />
+        <meta property="og:image" content="https://newcollab.co/og-image-2026.png" />
         <meta property="og:site_name" content="Newcollab" />
         <meta property="og:locale" content="en_US" />
         
@@ -218,7 +218,7 @@ const BlogPage = () => {
         <meta name="twitter:card" content="summary_large_image" />
         <meta name="twitter:title" content="Free Link in Bio for Paid Partnerships | Sponsorships for Influencers Blog | Newcollab" />
         <meta name="twitter:description" content="Discover how to get free link in bio for paid partnerships and sponsorships for influencers. Expert tips on brand deals, micro-influencer strategies, and creator monetization." />
-        <meta name="twitter:image" content="https://newcollab.co/og-image.jpg" />
+        <meta name="twitter:image" content="https://newcollab.co/og-image-2026.png" />
         <meta name="twitter:creator" content="@newcollab" />
         <meta name="twitter:site" content="@newcollab" />
         
