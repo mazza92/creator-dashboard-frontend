@@ -38,13 +38,13 @@ const AustraliaDirectory = () => {
         <meta property="og:description" content="Access PR application forms for brands sending PR packages to Australia. Requirements, contact info, and Australian influencer resources." />
         <meta property="og:type" content="website" />
         <meta property="og:url" content="https://newcollab.co/directory/australia" />
-        <meta property="og:image" content="https://newcollab.co/og-image.png" />
+        <meta property="og:image" content="https://newcollab.co/og-image-2026.png" />
 
         {/* Twitter */}
         <meta name="twitter:card" content="summary_large_image" />
         <meta name="twitter:title" content="Australian Brand PR Application Forms - PR Packages Australia" />
         <meta name="twitter:description" content="Direct PR application forms for Australian influencers. Find brands sending PR to Australia." />
-        <meta name="twitter:image" content="https://newcollab.co/og-image.png" />
+        <meta name="twitter:image" content="https://newcollab.co/og-image-2026.png" />
 
         <link rel="canonical" href="https://newcollab.co/directory/australia" />
       </Helmet>

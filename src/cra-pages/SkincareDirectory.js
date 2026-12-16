@@ -37,13 +37,13 @@ const SkincareDirectory = () => {
         <meta property="og:description" content="Access direct PR application forms for 75+ skincare brands. Requirements, contact info, and micro-influencer friendly options." />
         <meta property="og:type" content="website" />
         <meta property="og:url" content="https://newcollab.co/directory/skincare" />
-        <meta property="og:image" content="https://newcollab.co/og-image.png" />
+        <meta property="og:image" content="https://newcollab.co/og-image-2026.png" />
 
         {/* Twitter */}
         <meta name="twitter:card" content="summary_large_image" />
         <meta name="twitter:title" content="Skincare Brand PR Application Forms - 75+ Beauty Brands" />
         <meta name="twitter:description" content="Direct skincare PR application forms with requirements and contact info." />
-        <meta name="twitter:image" content="https://newcollab.co/og-image.png" />
+        <meta name="twitter:image" content="https://newcollab.co/og-image-2026.png" />
 
         <link rel="canonical" href="https://newcollab.co/directory/skincare" />
       </Helmet>

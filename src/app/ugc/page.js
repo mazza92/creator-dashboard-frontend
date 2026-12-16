@@ -15,7 +15,7 @@ export const metadata = {
     type: 'website',
     url: 'https://newcollab.co/ugc',
     siteName: 'Newcollab',
-    images: [{ url: 'https://newcollab.co/og-image.png' }],
+    images: [{ url: 'https://newcollab.co/og-image-2026.png' }],
   },
   twitter: {
     card: 'summary_large_image',

@@ -388,7 +388,7 @@ const PublicCreatorProfile = () => {
   // Dynamic SEO & Social Meta Tags
   const metaTitle = `@${profile.username} | Creator Profile on Newcollab`;
   const metaDescription = profile.bio || 'Discover this creator on Newcollab.';
-  const metaImage = profile.image_profile || 'https://newcollab.co/og-image.png';
+  const metaImage = profile.image_profile || 'https://newcollab.co/og-image-2026.png';
   const metaUrl = `https://newcollab.co/c/${profile.username}`;
 
   return (
