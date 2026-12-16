@@ -187,17 +187,55 @@ const Remove = styled.button`
   &:hover { background: ${c.soft}; color: ${c.black}; }
 `;
 
-const PitchCard = styled.div`
-  border: 1px dashed #D6D3CC;
-  background: #FFFDF8;
-  border-radius: 14px;
+const Flow = styled.div`
+  border: 1px solid ${c.border};
+  background: #FCFCFA;
+  border-radius: 16px;
   padding: 14px;
   margin-bottom: 18px;
+`;
+
+const FlowHead = styled.div`
   font-size: 13.5px;
-  line-height: 1.55;
-  color: ${c.text2};
-  b { display: block; color: ${c.black}; font-size: 13.5px; margin-bottom: 6px; }
-  q { font-style: italic; }
+  font-weight: 800;
+  color: ${c.black};
+  margin-bottom: 10px;
+`;
+
+const FlowGrid = styled.div`
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+`;
+
+const FlowTile = styled.div`
+  background: #fff;
+  border: 1px solid ${c.border};
+  border-radius: 12px;
+  padding: 12px;
+  animation: ${fadeIn} 0.3s ease both;
+  animation-delay: ${(p) => p.$i * 120}ms;
+  strong {
+    display: block;
+    font-size: 26px;
+    font-weight: 900;
+    letter-spacing: -0.8px;
+    color: ${c.black};
+    font-variant-numeric: tabular-nums;
+  }
+  span { display: block; font-size: 12.5px; line-height: 1.35; color: ${c.text2}; margin-top: 2px; }
+  @media (max-width: 420px) {
+    padding: 10px;
+    strong { font-size: 22px; }
+    span { font-size: 12px; }
+  }
+`;
+
+const FlowFoot = styled.p`
+  font-size: 12.5px;
+  color: ${c.text3};
+  margin: 10px 2px 0;
+  line-height: 1.45;
 `;
 
 const Skeleton = styled.div`
@@ -233,13 +271,6 @@ const Quiet = styled.button`
   cursor: pointer;
   padding: 8px;
   &:hover { color: ${c.text2}; }
-`;
-
-const Note = styled.p`
-  text-align: center;
-  font-size: 12.5px;
-  color: ${c.text3};
-  margin: 10px 0 0;
 `;
 
 const PaceGrid = styled.div`
@@ -403,36 +434,52 @@ export function LearningScreen({ handle, platform, onDone }) {
 }
 
 /** "Your first brands to pitch": real matches, removable, with the first pitch already written. Nothing is sent. */
+function useCountUp(target, ms = 900) {
+  const [v, setV] = useState(0);
+  useEffect(() => {
+    if (!target) { setV(0); return undefined; }
+    let raf;
+    const t0 = performance.now();
+    const step = (now) => {
+      const k = Math.min(1, (now - t0) / ms);
+      setV(Math.round(target * (1 - (1 - k) ** 3)));
+      if (k < 1) raf = requestAnimationFrame(step);
+    };
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
+  }, [target, ms]);
+  return v;
+}
+
+function FlowStat({ i, value, label }) {
+  const n = useCountUp(value);
+  return (
+    <FlowTile $i={i}>
+      <strong>{n}</strong>
+      <span>{label}</span>
+    </FlowTile>
+  );
+}
+
+/** "Your first brands to pitch": real matches, removable, and the assistant's first week counted from the same
+ * ranking (brands sourced, emails found, pitches and follow-ups). Nothing is sent. */
 export function FirstBrandsStep({ onContinue }) {
   const [brands, setBrands] = useState(null);
-  const [pitch, setPitch] = useState(null);
-  const pitchFor = useRef(null);
+  const [pipeline, setPipeline] = useState(null);
 
   useEffect(() => {
     let live = true;
     apiClient.get('/api/user/onboarding/first-brands', { params: { n: 6 } })
-      .then(({ data }) => { if (live) setBrands(Array.isArray(data?.brands) ? data.brands : []); })
+      .then(({ data }) => {
+        if (!live) return;
+        setBrands(Array.isArray(data?.brands) ? data.brands : []);
+        setPipeline(data?.pipeline || null);
+      })
       .catch(() => { if (live) setBrands([]); });
     return () => { live = false; };
   }, []);
 
   const shown = (brands || []).slice(0, 3);
-  const first = shown[0];
-
-  useEffect(() => {
-    if (!first || pitchFor.current === first.id) return;
-    pitchFor.current = first.id;
-    setPitch(null);
-    let live = true;
-    apiClient.post('/api/polly/pitch/draft', { brand_id: first.id, preview: true, source: 'onboarding' })
-      .then(({ data }) => {
-        if (!live || pitchFor.current !== first.id) return;
-        const body = String(data?.pitch?.body || '').trim();
-        setPitch(body ? { brand: first.name, body } : false);
-      })
-      .catch(() => { if (live) setPitch(false); });
-    return () => { live = false; };
-  }, [first]);
 
   const remove = (id) => {
     setBrands((prev) => (prev || []).filter((b) => b.id !== id));
@@ -444,10 +491,8 @@ export function FirstBrandsStep({ onContinue }) {
     if (brands && brands.length === 0) onContinue();
   }, [brands, onContinue]);
 
-  const opening = pitch && pitch.body
-    ? pitch.body.split(/\n+/).filter((l) => l.trim() && !/^(hi|hello|hey|dear|thanks|thank you|best|cheers|warmly|xo)\b/i.test(l.trim())).slice(0, 2).join(' ')
-    : '';
-  const greeting = pitch && pitch.body ? (pitch.body.split(/\n+/)[0] || '').trim() : '';
+  const p = pipeline || {};
+  const showFlow = (p.sourced || 0) > 0;
 
   return (
     <div>
@@ -474,15 +519,19 @@ export function FirstBrandsStep({ onContinue }) {
           </BrandRow>
         ))}
       </BrandList>
-      {pitch === null && first ? <Skeleton $h={84} style={{ marginBottom: 18 }} /> : null}
-      {pitch && opening ? (
-        <PitchCard>
-          <b>✍️ Your first pitch is already written</b>
-          <q>{greeting ? `${greeting} ` : ''}{opening.length > 220 ? `${opening.slice(0, 220).trim()}…` : opening}</q>
-        </PitchCard>
+      {showFlow ? (
+        <Flow>
+          <FlowHead>⚡ Your assistant's first week, ready to go</FlowHead>
+          <FlowGrid>
+            <FlowStat i={0} value={p.sourced} label="brands sourced for you" />
+            <FlowStat i={1} value={p.emails_found} label="contact emails found" />
+            <FlowStat i={2} value={p.pitches_week} label="pitches scheduled, in your voice" />
+            <FlowStat i={3} value={p.follow_ups} label="follow-ups lined up" />
+          </FlowGrid>
+          <FlowFoot>Starts once you're in. You can pause or change it anytime.</FlowFoot>
+        </Flow>
       ) : null}
       <Primary type="button" onClick={onContinue} disabled={brands === null}>Looks good →</Primary>
-      {brands && brands.length > 3 ? <Note>More brands lined up after these. You can change them anytime.</Note> : null}
     </div>
   );
 }
