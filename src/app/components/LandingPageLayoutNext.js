@@ -103,12 +103,15 @@ const HeaderWrapper = styled.header`
   height: 140px;
   width: 100%;
 
+  /* Phones: one compact app-style bar (60px), always solid with a hairline edge, even 16px gutters. */
   @media (max-width: 768px) {
-    height: 96px;
-    padding-right: 0;
-    backdrop-filter: ${props => props.$isScrolled ? 'blur(10px)' : 'none'};
-    background: ${props => props.$isScrolled ? 'rgba(255, 255, 255, 0.8)' : 'transparent'} !important;
-    box-shadow: ${props => props.$isScrolled ? '0 4px 20px rgba(0, 0, 0, 0.05)' : 'none'};
+    height: 60px;
+    padding: 0 8px 0 16px;
+    -webkit-backdrop-filter: saturate(180%) blur(12px);
+    backdrop-filter: saturate(180%) blur(12px);
+    background: rgba(255, 255, 255, 0.9) !important;
+    border-bottom: 1px solid rgba(15, 23, 42, 0.07);
+    box-shadow: ${props => props.$isScrolled ? '0 6px 20px rgba(15, 23, 42, 0.06)' : 'none'};
   }
 `;
 
@@ -130,6 +133,10 @@ const ContentContainer = styled.div`
   overflow-x: hidden;
   position: relative;
   box-sizing: border-box;
+  /* Pages pad their tops for the old 96px phone header; the bar is 60px now, so pull content up a little. */
+  @media (max-width: 768px) {
+    margin-top: ${props => props.$hideHeader ? '0' : '-20px'};
+  }
 `;
 
 const ContentWrapper = styled.main`
@@ -149,7 +156,7 @@ const LogoContainer = styled.div`
   text-decoration: none;
 
   @media (max-width: 768px) {
-    margin-left: 24px;
+    margin-left: 0;
   }
 `;
 
@@ -159,7 +166,7 @@ const LogoImg = styled.img`
   display: block;
 
   @media (max-width: 768px) {
-    height: 26px;
+    height: 24px;
   }
 `;
 
@@ -316,72 +323,82 @@ const MobileMenuButton = styled(Button)`
   @media (max-width: 1024px) {
     display: block;
   }
+  @media (max-width: 768px) {
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    margin-right: 0;
+    font-size: 20px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 10px;
+  }
 `;
 
+// Full-screen menu on phones: fixed header, links scroll in the middle, Log in / Start free pinned at the bottom
+// so they're always visible (they used to sit under 10+ links, below the fold).
 const MobileMenu = styled.div`
   display: none;
   position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
+  inset: 0;
   background: #fff;
   z-index: 1001;
-  padding: 24px;
   transform: translateX(${props => props.$isOpen ? '0' : '100%'});
-  transition: transform 0.3s ease;
-  overflow-y: auto;
-  -webkit-overflow-scrolling: touch;
+  visibility: ${props => props.$isOpen ? 'visible' : 'hidden'};
+  transition: transform 0.3s ease, visibility 0.3s;
 
   @media (max-width: 1024px) {
     display: flex;
     flex-direction: column;
-    padding: 24px 24px 40px 24px;
-    min-height: 100vh;
     height: 100vh;
-    overflow-y: scroll;
-    justify-content: space-between;
+    height: 100dvh;
   }
 `;
 
 const MobileMenuHeader = styled.div`
+  flex-shrink: 0;
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 32px;
-  background: transparent;
+  height: 60px;
+  padding: 0 8px 0 16px;
+  border-bottom: 1px solid ${tokens.border};
+  background: #fff;
 `;
 
-const MobileNavLinks = styled.div`
+const MobileNavLinks = styled.nav`
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
   display: flex;
   flex-direction: column;
-  gap: 16px;
-  margin-bottom: 32px;
-  background: transparent;
+  padding: 4px 16px 12px;
 `;
 
 const MobileNavLink = styled(Link)`
   color: ${tokens.textPrimary};
-  font-size: 18px;
+  font-size: 16px;
   font-weight: 600;
   text-decoration: none;
   padding: 14px 0;
   border-bottom: 1px solid ${tokens.border};
   background: transparent;
 
+  &:last-child { border-bottom: 0; }
   &:hover {
     color: ${tokens.primary};
   }
 `;
 
 const MobileAuthButtons = styled.div`
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  margin-top: auto;
-  padding-top: 24px;
-  background: transparent;
-  min-height: 120px;
+  flex-shrink: 0;
+  padding: 14px 16px calc(14px + env(safe-area-inset-bottom, 0px));
+  border-top: 1px solid ${tokens.border};
+  background: #fff;
+  box-shadow: 0 -8px 24px rgba(15, 23, 42, 0.06);
 `;
 
 const ScrollToTopButton = styled.button`
@@ -689,7 +706,7 @@ export default function LandingPageLayoutNext({ hideHeader, hideFooter, children
             onClick={closeMobileMenu}
           />
         </MobileMenuHeader>
-        <MobileNavLinks>
+        <MobileNavLinks aria-label="Menu">
           {[...FEATURE_MENU.map(([label, href]) => [label, href]), ...NAV, ...MOBILE_EXTRA].map(([label, href]) => (
             <MobileNavLink key={href} href={href} prefetch={false} onClick={(e) => { onNavClick(href)(e); closeMobileMenu(); }}>{label}</MobileNavLink>
           ))}

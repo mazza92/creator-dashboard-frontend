@@ -16,13 +16,18 @@ export default function AuthNavButtons({ isSignupPage = false, variant = 'deskto
   };
 
   if (variant === 'mobile-cta') {
+    // Phones: "Log in" stays one tap away in the top bar, next to the main CTA (not buried in the menu).
     return (
-      <MobileCta
-        href={signedIn ? dashboard : signupHref()}
-        onClick={handleClick}
-      >
-        {signedIn ? 'Dashboard' : 'Start free'}
-      </MobileCta>
+      <>
+        {!signedIn && <MobileLogin href={loginHref()} onClick={handleClick}>Log in</MobileLogin>}
+        <MobileCta
+          href={signedIn ? dashboard : signupHref()}
+          onClick={handleClick}
+          $alone={signedIn}
+        >
+          {signedIn ? 'Dashboard' : 'Start free'}
+        </MobileCta>
+      </>
     );
   }
 
@@ -47,9 +52,20 @@ const Row = styled.div`
   align-items: center;
   gap: 12px;
   ${p => p.$stack ? `
-    flex-direction: column;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
     width: 100%;
-    a { width: 100%; text-align: center; }
+    a {
+      width: 100%;
+      min-height: 48px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 15px;
+      padding: 12px 16px;
+    }
+    a:only-child { grid-column: 1 / -1; }
   ` : ''}
 `;
 
@@ -91,17 +107,33 @@ const Solid = styled.a`
   }
 `;
 
+const MobileLogin = styled.a`
+  display: none;
+  color: ${tokens.textPrimary};
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+  padding: 8px 10px;
+  margin-left: auto;
+  white-space: nowrap;
+
+  @media (max-width: 768px) {
+    display: block;
+  }
+`;
+
 const MobileCta = styled.a`
   display: none;
   background: ${tokens.action};
   color: #ffffff;
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 600;
+  line-height: 1;
   text-decoration: none;
-  padding: 8px 16px;
-  border-radius: ${tokens.radiusBtn};
-  margin-left: auto;
-  margin-right: 8px;
+  padding: 11px 14px;
+  border-radius: 999px;
+  margin-left: ${p => (p.$alone ? 'auto' : '2px')};
+  margin-right: 4px;
   white-space: nowrap;
 
   &:hover {
