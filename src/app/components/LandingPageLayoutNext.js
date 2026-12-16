@@ -103,12 +103,15 @@ const HeaderWrapper = styled.header`
   height: 140px;
   width: 100%;
 
+  /* Phones: one compact app-style bar (60px), always solid with a hairline edge, even 16px gutters. */
   @media (max-width: 768px) {
-    height: 96px;
-    padding-right: 0;
-    backdrop-filter: ${props => props.$isScrolled ? 'blur(10px)' : 'none'};
-    background: ${props => props.$isScrolled ? 'rgba(255, 255, 255, 0.8)' : 'transparent'} !important;
-    box-shadow: ${props => props.$isScrolled ? '0 4px 20px rgba(0, 0, 0, 0.05)' : 'none'};
+    height: 60px;
+    padding: 0 8px 0 16px;
+    -webkit-backdrop-filter: saturate(180%) blur(12px);
+    backdrop-filter: saturate(180%) blur(12px);
+    background: rgba(255, 255, 255, 0.9) !important;
+    border-bottom: 1px solid rgba(15, 23, 42, 0.07);
+    box-shadow: ${props => props.$isScrolled ? '0 6px 20px rgba(15, 23, 42, 0.06)' : 'none'};
   }
 `;
 
@@ -130,6 +133,10 @@ const ContentContainer = styled.div`
   overflow-x: hidden;
   position: relative;
   box-sizing: border-box;
+  /* Pages pad their tops for the old 96px phone header; the bar is 60px now, so pull content up a little. */
+  @media (max-width: 768px) {
+    margin-top: ${props => props.$hideHeader ? '0' : '-20px'};
+  }
 `;
 
 const ContentWrapper = styled.main`
@@ -149,7 +156,7 @@ const LogoContainer = styled.div`
   text-decoration: none;
 
   @media (max-width: 768px) {
-    margin-left: 24px;
+    margin-left: 0;
   }
 `;
 
@@ -159,7 +166,7 @@ const LogoImg = styled.img`
   display: block;
 
   @media (max-width: 768px) {
-    height: 26px;
+    height: 24px;
   }
 `;
 
@@ -316,6 +323,17 @@ const MobileMenuButton = styled(Button)`
   @media (max-width: 1024px) {
     display: block;
   }
+  @media (max-width: 768px) {
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    margin-right: 0;
+    font-size: 20px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 10px;
+  }
 `;
 
 // Full-screen menu on phones: fixed header, links scroll in the middle, Log in / Start free pinned at the bottom
@@ -343,7 +361,8 @@ const MobileMenuHeader = styled.div`
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 12px 8px 12px 20px;
+  height: 60px;
+  padding: 0 8px 0 16px;
   border-bottom: 1px solid ${tokens.border};
   background: #fff;
 `;
@@ -356,7 +375,7 @@ const MobileNavLinks = styled.nav`
   overscroll-behavior: contain;
   display: flex;
   flex-direction: column;
-  padding: 4px 20px 12px;
+  padding: 4px 16px 12px;
 `;
 
 const MobileNavLink = styled(Link)`
@@ -376,7 +395,7 @@ const MobileNavLink = styled(Link)`
 
 const MobileAuthButtons = styled.div`
   flex-shrink: 0;
-  padding: 14px 20px calc(14px + env(safe-area-inset-bottom, 0px));
+  padding: 14px 16px calc(14px + env(safe-area-inset-bottom, 0px));
   border-top: 1px solid ${tokens.border};
   background: #fff;
   box-shadow: 0 -8px 24px rgba(15, 23, 42, 0.06);

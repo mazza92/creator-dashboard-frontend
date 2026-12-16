@@ -113,7 +113,7 @@ const MobileLogin = styled.a`
   font-size: 14px;
   font-weight: 600;
   text-decoration: none;
-  padding: 10px 6px;
+  padding: 8px 10px;
   margin-left: auto;
   white-space: nowrap;
 
@@ -126,13 +126,14 @@ const MobileCta = styled.a`
   display: none;
   background: ${tokens.action};
   color: #ffffff;
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 600;
+  line-height: 1;
   text-decoration: none;
-  padding: 9px 16px;
-  border-radius: ${tokens.radiusBtn};
-  margin-left: ${p => (p.$alone ? 'auto' : '6px')};
-  margin-right: 8px;
+  padding: 11px 14px;
+  border-radius: 999px;
+  margin-left: ${p => (p.$alone ? 'auto' : '2px')};
+  margin-right: 4px;
   white-space: nowrap;
 
   &:hover {
