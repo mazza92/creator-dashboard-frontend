@@ -11,10 +11,10 @@ import ProfileScrapingLoader from '../ProfileScrapingLoader';
 import { scrapeHelpFromError } from '../../utils/scrapeHelp';
 import { needsWaitlistGate, WAITLIST_PATH } from '../../utils/creatorApproval';
 import CountryCombobox from './CountryCombobox';
-import GoalSetup from '../../creator-portal/tracker/GoalSetup';
+import { LearningScreen, FirstBrandsStep, PaceStep } from './OnboardingAssistantSteps';
 import IntroRecorder from '../../creator-portal/intro/IntroRecorder';
 import IntroOnboardingCard from '../../creator-portal/intro/IntroOnboardingCard';
-import { OTHER_COUNTRY, detectCountry } from '../../utils/countries';
+import { OTHER_COUNTRY, detectCountry, countryName } from '../../utils/countries';
 import {
   OnboardingSurveyStep1,
   OnboardingSurveyStep2,
@@ -305,6 +305,7 @@ const BackBtn = styled.button`
   cursor: pointer;
   font-family: 'Inter', sans-serif;
   flex-shrink: 0;
+  min-height: 48px;
 
   &:hover { background: #f5f5f5; }
   &:active { transform: scale(0.98); }
@@ -312,6 +313,7 @@ const BackBtn = styled.button`
 
 const ContinueBtn = styled.button`
   flex: 1;
+  min-height: 48px;
   padding: 13px 16px;
   border-radius: 12px;
   border: none;
@@ -340,18 +342,6 @@ const SkipLink = styled.span`
 `;
 
 // Step 2 styles
-const Teaser = styled.div`
-  background: #FFF8F9;
-  border: 1px solid #FECDD3;
-  border-radius: 12px;
-  padding: 13px 15px;
-  margin-bottom: 18px;
-  font-size: 13px;
-  color: ${colors.text2};
-  line-height: 1.5;
-  strong { color: ${colors.rose}; font-weight: 800; }
-`;
-
 const NicheGrid = styled.div`
   display: flex;
   flex-wrap: wrap;
@@ -361,9 +351,9 @@ const NicheGrid = styled.div`
 
 const NicheChip = styled.div`
   padding: 8px 13px;
-  border: 1.5px solid ${props => props.$selected ? colors.black : colors.border};
-  background: ${props => props.$selected ? colors.black : '#fff'};
-  color: ${props => props.$selected ? '#fff' : colors.text2};
+  border: 1.5px solid ${props => props.$avoid ? "#E11D48" : props.$selected ? colors.black : colors.border};
+  background: ${props => props.$avoid ? "#FFF1F2" : props.$selected ? colors.black : "#fff"};
+  color: ${props => props.$avoid ? "#BE123C" : props.$selected ? "#fff" : colors.text2};
   border-radius: 20px;
   font-size: 12.5px;
   font-weight: 600;
@@ -377,6 +367,8 @@ const NicheChip = styled.div`
   cursor: ${props => props.$disabled ? 'not-allowed' : 'pointer'};
 
   &:hover { border-color: ${props => props.$selected ? colors.black : '#bbb'}; }
+
+  @media (max-width: 480px) { padding: 9px 13px; font-size: 13px; }
 `;
 
 const NicheCount = styled.p`
@@ -406,25 +398,11 @@ const Textarea = styled.textarea`
   &::placeholder { color: ${colors.text3}; }
 `;
 
-const AgeGrid = styled.div`
-  display: flex;
-  flex-wrap: wrap;
-  gap: 7px;
-  margin-top: 4px;
-`;
-
-const AgeChip = styled.div`
-  padding: 7px 13px;
-  border: 1.5px solid ${props => props.$selected ? colors.black : colors.border};
-  background: ${props => props.$selected ? colors.black : '#fff'};
-  color: ${props => props.$selected ? '#fff' : colors.text2};
-  border-radius: 20px;
-  font-size: 12.5px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: all 0.15s;
-  user-select: none;
-  &:hover { border-color: ${props => props.$selected ? colors.black : '#bbb'}; }
+const LearnedTag = styled.span`
+  font-weight: 500;
+  color: #888;
+  text-transform: none;
+  letter-spacing: 0;
 `;
 
 const CharCount = styled.span`
@@ -669,8 +647,8 @@ const LoadingText = styled.div`
 `;
 
 const PLATFORMS = [
-  { id: 'instagram', icon: <FaInstagram color="#E4405F" />, name: 'Instagram', label: 'Followers' },
   { id: 'tiktok', icon: <FaTiktok color="#000000" />, name: 'TikTok', label: 'Followers' },
+  { id: 'instagram', icon: <FaInstagram color="#E4405F" />, name: 'Instagram', label: 'Followers' },
   { id: 'youtube', icon: <FaYoutube color="#FF0000" />, name: 'YouTube', label: 'Subscribers' },
 ];
 
@@ -698,21 +676,12 @@ const NICHES = [
   { id: 'luxury', label: '✨ Luxury' },
 ];
 
-const AGE_RANGES = [
-  { id: '13-17', label: '13–17' },
-  { id: '18-24', label: '18–24' },
-  { id: '25-34', label: '25–34' },
-  { id: '35-44', label: '35–44' },
-  { id: '45-54', label: '45–54' },
-  { id: '55+',   label: '55+' },
-];
-
 // Platforms that support AI scraping + the brand-ready quality bar
 const SCRAPABLE_PLATFORMS = ['instagram', 'tiktok', 'youtube'];
 
 export default function CreatorOnboarding() {
   const [searchParams] = useSearchParams();
-  const [phase, setPhase] = useState('profile'); // profile | goal | survey | intro
+  const [phase, setPhase] = useState('profile'); // profile | brands | goal | survey | intro
   const [introOpen, setIntroOpen] = useState(false);
   const [surveyStep, setSurveyStep] = useState(1);
   const [profileStep, setProfileStep] = useState(1);
@@ -726,7 +695,7 @@ export default function CreatorOnboarding() {
   const [, setFirstName] = useState(''); // kept for the survey payload shape; no screen shows it now
   const [onboardingCompleteRes, setOnboardingCompleteRes] = useState(null);
   const [username, setUsername] = useState('');
-  const [platform, setPlatform] = useState('');
+  const [platform, setPlatform] = useState('tiktok'); // TikTok Login Kit first: the most reliable data
   const [verificationStatus, setVerificationStatus] = useState(null); // null | 'verifying' | 'verified' | 'failed'
   const [takenInfo, setTakenInfo] = useState(null); // handle already on another Newcollab account
   const [verificationError, setVerificationError] = useState(null);
@@ -741,7 +710,7 @@ export default function CreatorOnboarding() {
   const testCountry = searchParams.get('_test_country');
   // Step 2
   const [bio, setBio] = useState('');
-  const [ageRange, setAgeRange] = useState('');
+  const [ageRange] = useState(''); // audience age moved to Portfolio (optional)
   // Where they're based (ISO code or OTHER). Pre-filled from the browser's language / time zone.
   const [country, setCountry] = useState(() => detectCountry());
   const [countryOther, setCountryOther] = useState('');
@@ -749,6 +718,11 @@ export default function CreatorOnboarding() {
   const [photoPreview, setPhotoPreview] = useState(null);
   // Step 3
   const [niches, setNiches] = useState([]);
+  // What the assistant learned (preview) + brand types never to pitch
+  const [learned, setLearned] = useState(null);
+  const [neverPitch, setNeverPitch] = useState([]);
+  const [nicheEdit, setNicheEdit] = useState(false);
+  const [moreAvoid, setMoreAvoid] = useState(false);
 
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
@@ -961,7 +935,7 @@ export default function CreatorOnboarding() {
           platform: oauthPlatform,
           followers: followerCount,
         });
-        setProfileStep(2);
+        setProfileStep('learning');
       } catch (err) {
         const data = err?.response?.data || {};
         if (err?.response?.status === 409 && data.error === 'handle_taken') {
@@ -1137,7 +1111,7 @@ export default function CreatorOnboarding() {
 
       // Proceed to profile step 2
       setShowScraping(false);
-      setProfileStep(2);
+      setProfileStep('learning');
     } catch (err) {
       setError(err.response?.data?.error || 'Something went wrong saving your profile');
       setShowScraping(false);
@@ -1199,16 +1173,31 @@ export default function CreatorOnboarding() {
     setPhotoPreview(URL.createObjectURL(compressed));
   };
 
+  // The learning screen hands over what it read: prefill the profile check with it.
+  const onLearned = (d) => {
+    setLearned(d || {});
+    if (d?.bio && !bio.trim()) setBio(String(d.bio).slice(0, 200));
+    if (Array.isArray(d?.niches) && d.niches.length && niches.length === 0) {
+      setNiches(d.niches.filter((n) => NICHES.some((x) => x.id === n)).slice(0, MAX_NICHES));
+    }
+    if (!d?.niches?.length) setNicheEdit(true);
+    if (d?.country && !country && countryName(d.country)) setCountry(String(d.country).toUpperCase());
+    setProfileStep(2);
+  };
+
+  const toggleNeverPitch = (id) => {
+    setNeverPitch((prev) => (prev.includes(id) ? prev.filter((v) => v !== id) : [...prev, id]));
+  };
+
+  // One check-and-fix step (was bio/age, then niches): country, niches, never-pitch, bio.
   const handleStep2 = async () => {
     setError('');
-    // Photo upload is optional - profile image is scraped from social during onboarding
-    if (!bio.trim()) { setError('Please write a short bio'); return; }
-    if (!ageRange) { setError('Please select your audience age range'); return; }
     if (!country) { setError('Please choose your country'); return; }
     if (country === OTHER_COUNTRY && !countryOther.trim()) { setError('Please tell us which country you\'re in'); return; }
+    if (niches.length === 0) { setError('Pick at least one niche'); return; }
+    if (!bio.trim()) { setError('Please write a short bio'); return; }
     setLoading(true);
     try {
-      // Upload photo first
       if (photoFile) {
         const formData = new FormData();
         formData.append('image', photoFile);
@@ -1218,43 +1207,29 @@ export default function CreatorOnboarding() {
       }
       await apiClient.post('/api/user/onboarding/step2', {
         bio: bio.trim(),
-        primary_age_range: ageRange,
+        ...(ageRange && { primary_age_range: ageRange }),
         country,
         ...(country === OTHER_COUNTRY && { country_other: countryOther.trim() }),
       });
-      setProfileStep(3);
-    } catch (err) {
-      setError(err.response?.data?.error || 'Something went wrong');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleStep3 = async () => {
-    setError('');
-    if (niches.length === 0) { setError('Select at least one niche'); return; }
-    setLoading(true);
-    try {
       const res = await apiClient.post('/api/user/onboarding/step3', { niches });
+      if (neverPitch.length) {
+        apiClient.post('/api/user/onboarding/never-pitch', { categories: neverPitch }).catch(() => {});
+      }
 
-      // Social verification is now done in step 1 for Instagram/TikTok
-      // Just check if region blocked (for non-verifiable platforms)
       try {
         const verifyRes = await apiClient.get('/api/social/requires-verification');
         if (verifyRes.data?.blocked) {
-          // Region blocked - show error and don't proceed
           setError('newcollab is not available in your region.');
           setLoading(false);
           return;
         }
       } catch (verifyErr) {
-        // If verification check fails, continue without blocking
         console.log('Social verification check failed, continuing:', verifyErr);
       }
 
-      // Profile data is saved. The monthly goal (skippable) comes next, then the skippable survey.
+      // Profile saved. First brands (with a pitch already written), then pace, then the survey.
       setOnboardingCompleteRes(res);
-      setPhase('goal');
+      setPhase('brands');
     } catch (err) {
       setError(err.response?.data?.error || 'Something went wrong');
     } finally {
@@ -1387,26 +1362,33 @@ export default function CreatorOnboarding() {
           </Logo>
         </TopBar>
 
+        {phase === 'brands' && (
+          <Card>
+            <ProgressWrap>
+              <ProgressTop>
+                <span>Step 3 of 4</span>
+                <ProgressPct>Your first brands</ProgressPct>
+              </ProgressTop>
+              <ProgressTrack>
+                <ProgressFill $pct={75} />
+              </ProgressTrack>
+            </ProgressWrap>
+            <FirstBrandsStep onContinue={() => setPhase('goal')} />
+          </Card>
+        )}
+
         {phase === 'goal' && (
           <Card>
             <ProgressWrap>
               <ProgressTop>
-                <span>Your goal</span>
+                <span>Step 4 of 4</span>
                 <ProgressPct>Optional</ProgressPct>
               </ProgressTop>
               <ProgressTrack>
-                <ProgressFill $pct={95} />
+                <ProgressFill $pct={92} />
               </ProgressTrack>
             </ProgressWrap>
-            <Headline>How much do you want to make from brands each month?</Headline>
-            <Subline>Paid videos and free products both count. Polly plans how many brands to pitch to get you there.</Subline>
-            <GoalSetup
-              variant="onboarding"
-              saveLabel="Set my goal →"
-              onSaved={afterGoal}
-              onSkip={afterGoal}
-              onUnavailable={afterGoal}
-            />
+            <PaceStep onDone={afterGoal} />
           </Card>
         )}
 
@@ -1481,11 +1463,11 @@ export default function CreatorOnboarding() {
           <Card>
             <ProgressWrap>
               <ProgressTop>
-                <span>Step 1 of 3</span>
-                <ProgressPct>33%</ProgressPct>
+                <span>Step 1 of 4</span>
+                <ProgressPct>30 seconds</ProgressPct>
               </ProgressTop>
               <ProgressTrack>
-                <ProgressFill $pct={33} />
+                <ProgressFill $pct={20} />
               </ProgressTrack>
             </ProgressWrap>
 
@@ -1503,8 +1485,8 @@ export default function CreatorOnboarding() {
               </>
             ) : (
               <>
-                <Headline>Quick, where do you create?</Headline>
-                <Subline>Instagram, TikTok, or YouTube. We'll verify your public profile so brands get real creators.</Subline>
+                <Headline>Connect your account and your assistant sets everything up</Headline>
+                <Subline>We read your public content to learn your niche, then line up brands that work with creators like you.</Subline>
 
                 <FormGroup>
                   <FormLabel>Main platform</FormLabel>
@@ -1525,7 +1507,7 @@ export default function CreatorOnboarding() {
                         <PlatformIcon>
                           {p.icon}
                         </PlatformIcon>
-                        <PlatformName>{p.name}</PlatformName>
+                        <PlatformName>{p.name}{p.id === 'tiktok' ? ' · Best' : ''}</PlatformName>
                       </PlatformChip>
                     ))}
                   </PlatformGrid>
@@ -1666,9 +1648,9 @@ export default function CreatorOnboarding() {
                     {loading ? (
                       verificationStatus === 'verifying' ? 'Connecting...' : 'Saving...'
                     ) : oauthConnect ? (
-                      `Connect ${platform === 'instagram' ? 'Instagram' : 'TikTok'} →`
+                      `Continue with ${platform === 'instagram' ? 'Instagram' : 'TikTok'} →`
                     ) : (
-                      'Continue →'
+                      'Set up my assistant →'
                     )}
                   </ContinueBtn>
                 </BtnRow>
@@ -1677,20 +1659,91 @@ export default function CreatorOnboarding() {
           </Card>
         )}
 
+        {phase === 'profile' && profileStep === 'learning' && (
+          <Card>
+            <ProgressWrap>
+              <ProgressTop>
+                <span>Step 1 of 4</span>
+                <ProgressPct>Almost there</ProgressPct>
+              </ProgressTop>
+              <ProgressTrack>
+                <ProgressFill $pct={35} />
+              </ProgressTrack>
+            </ProgressWrap>
+            <LearningScreen handle={username} platform={platform} onDone={onLearned} />
+          </Card>
+        )}
+
         {phase === 'profile' && profileStep === 2 && (
           <Card>
             <ProgressWrap>
               <ProgressTop>
-                <span>Step 2 of 3</span>
-                <ProgressPct>66%</ProgressPct>
+                <span>Step 2 of 4</span>
+                <ProgressPct>Check & fix</ProgressPct>
               </ProgressTop>
               <ProgressTrack>
-                <ProgressFill $pct={66} />
+                <ProgressFill $pct={55} />
               </ProgressTrack>
             </ProgressWrap>
+            <Headline>Here's what we learned about you</Headline>
+            <Subline>Fix anything that's off. Your assistant only pitches brands that fit this.</Subline>
 
-            <Headline>Tell brands about yourself</Headline>
-            <Subline>Complete your profile so brands know who they're working with.</Subline>
+            <FormGroup>
+              <FormLabel>
+                Your niches{learned?.detected_niches?.length && !nicheEdit ? <LearnedTag> · from your content</LearnedTag> : null}
+              </FormLabel>
+              {nicheEdit ? (
+                <>
+                  <NicheGrid>
+                    {NICHES.map(n => (
+                      <NicheChip
+                        key={n.id}
+                        $selected={niches.includes(n.id)}
+                        $disabled={!niches.includes(n.id) && niches.length >= MAX_NICHES}
+                        onClick={() => toggleNiche(n.id)}
+                      >
+                        {n.label}
+                      </NicheChip>
+                    ))}
+                  </NicheGrid>
+                  <NicheCount>{niches.length}/{MAX_NICHES} niches selected</NicheCount>
+                </>
+              ) : (
+                <NicheGrid>
+                  {niches.map(id => (
+                    <NicheChip key={id} $selected onClick={() => toggleNiche(id)} aria-label={`Remove ${id}`}>
+                      {(NICHES.find(n => n.id === id) || { label: id }).label} ✕
+                    </NicheChip>
+                  ))}
+                  {niches.length < MAX_NICHES && (
+                    <NicheChip onClick={() => setNicheEdit(true)}>+ Add</NicheChip>
+                  )}
+                </NicheGrid>
+              )}
+            </FormGroup>
+
+            {learned?.never_pitch_options?.length ? (
+              <FormGroup>
+                <FormLabel>Never pitch me <LearnedTag> · optional</LearnedTag></FormLabel>
+                <NicheGrid>
+                  {learned.never_pitch_options
+                    .filter((o, i) => moreAvoid || i < 6 || neverPitch.includes(o.id))
+                    .map(o => (
+                    <NicheChip
+                      key={o.id}
+                      $selected={neverPitch.includes(o.id)}
+                      $avoid={neverPitch.includes(o.id)}
+                      onClick={() => toggleNeverPitch(o.id)}
+                    >
+                      {o.label}{neverPitch.includes(o.id) ? ' ✕' : ''}
+                    </NicheChip>
+                  ))}
+                  {!moreAvoid && learned.never_pitch_options.length > 6 && (
+                    <NicheChip onClick={() => setMoreAvoid(true)}>+ More</NicheChip>
+                  )}
+                </NicheGrid>
+              </FormGroup>
+            ) : null}
 
             <FormGroup>
               <FormLabel htmlFor="onboarding-country">Where are you based?</FormLabel>
@@ -1705,9 +1758,11 @@ export default function CreatorOnboarding() {
             </FormGroup>
 
             <FormGroup>
-              <FormLabel>Your bio</FormLabel>
+              <FormLabel>
+                Your bio for brands{learned?.bio_drafted && bio ? <LearnedTag> · ✨ draft, edit freely</LearnedTag> : null}
+              </FormLabel>
               <Textarea
-                placeholder="e.g. Beauty & skincare creator based in NYC. I help brands connect with women 25–34 who care about clean ingredients."
+                placeholder="e.g. Beauty & skincare creator based in NYC. Honest routines for women 25–34."
                 value={bio}
                 onChange={(e) => setBio(e.target.value.slice(0, 200))}
                 disabled={loading}
@@ -1715,71 +1770,12 @@ export default function CreatorOnboarding() {
               <CharCount>{bio.length}/200</CharCount>
             </FormGroup>
 
-            <FormGroup>
-              <FormLabel>Audience age range</FormLabel>
-              <AgeGrid>
-                {AGE_RANGES.map(a => (
-                  <AgeChip
-                    key={a.id}
-                    $selected={ageRange === a.id}
-                    onClick={() => setAgeRange(prev => prev === a.id ? '' : a.id)}
-                  >
-                    {a.label}
-                  </AgeChip>
-                ))}
-              </AgeGrid>
-            </FormGroup>
-
             {error && <ErrorMsg>{error}</ErrorMsg>}
 
             <BtnRow>
               <BackBtn onClick={() => setProfileStep(1)} disabled={loading}>← Back</BackBtn>
-              <ContinueBtn onClick={handleStep2} disabled={loading || !bio.trim() || !ageRange || !country || (country === OTHER_COUNTRY && !countryOther.trim())}>
-                {loading ? 'Saving...' : 'Continue →'}
-              </ContinueBtn>
-            </BtnRow>
-          </Card>
-        )}
-
-        {phase === 'profile' && profileStep === 3 && (
-          <Card>
-            <ProgressWrap>
-              <ProgressTop>
-                <span>Step 3 of 3</span>
-                <ProgressPct>Almost done</ProgressPct>
-              </ProgressTop>
-              <ProgressTrack>
-                <ProgressFill $pct={90} />
-              </ProgressTrack>
-            </ProgressWrap>
-
-            <Headline>What kind of content do you make?</Headline>
-            <Subline>Pick up to 3 niches and we'll show you brands actively looking for your type of content.</Subline>
-
-            <Teaser>
-              Creators who select a niche see <strong>3× more relevant brands</strong> in their feed — and get replies faster.
-            </Teaser>
-
-            <NicheGrid>
-              {NICHES.map(n => (
-                <NicheChip
-                  key={n.id}
-                  $selected={niches.includes(n.id)}
-                  $disabled={!niches.includes(n.id) && niches.length >= MAX_NICHES}
-                  onClick={() => toggleNiche(n.id)}
-                >
-                  {n.label}
-                </NicheChip>
-              ))}
-            </NicheGrid>
-            <NicheCount>{niches.length}/{MAX_NICHES} niches selected</NicheCount>
-
-            {error && <ErrorMsg>{error}</ErrorMsg>}
-
-            <BtnRow>
-              <BackBtn onClick={() => setProfileStep(2)} disabled={loading}>← Back</BackBtn>
-              <ContinueBtn onClick={handleStep3} disabled={loading || niches.length === 0}>
-                {loading ? 'Finishing...' : 'Show my brand matches →'}
+              <ContinueBtn onClick={handleStep2} disabled={loading || !bio.trim() || niches.length === 0 || !country || (country === OTHER_COUNTRY && !countryOther.trim())}>
+                {loading ? 'Saving...' : 'Looks right →'}
               </ContinueBtn>
             </BtnRow>
           </Card>
