@@ -631,6 +631,13 @@ export function AutopilotCard({
     setState(res.data);
   });
 
+  // "I'll send my pitches myself": Autopilot off and no more "connect Gmail" / "paused" reminders (Dec 2026).
+  const sendMyself = () => run(async () => {
+    const res = await apiClient.post('/api/polly/autopilot/settings', { send_via: 'manual' });
+    setState(res.data);
+    onClose();
+  });
+
   const resume = () => run(async () => {
     const res = await apiClient.post('/api/polly/autopilot/settings', { enabled: true });
     setState(res.data);
@@ -810,7 +817,7 @@ export function AutopilotCard({
           <Btn $primary type="button" onClick={connect} disabled={busy}>
             <GoogleMark /> Try again
           </Btn>
-          <LinkBtn type="button" onClick={onClose}>Not now, I&apos;ll send them myself</LinkBtn>
+          <LinkBtn type="button" onClick={sendMyself} disabled={busy}>I&apos;ll send my pitches myself</LinkBtn>
         </Actions>
       </>
     );
@@ -829,7 +836,7 @@ export function AutopilotCard({
         </NoGmail>
         <Actions>
           <Btn $primary type="button" onClick={useNewcollab} disabled={busy}>Start sending my pitches</Btn>
-          <LinkBtn type="button" onClick={onClose}>Not now, I&apos;ll send them myself</LinkBtn>
+          <LinkBtn type="button" onClick={sendMyself} disabled={busy}>I&apos;ll send my pitches myself</LinkBtn>
         </Actions>
         <p className="muted" style={{ marginTop: 10 }}>
           Have a Gmail address too?{' '}
@@ -851,7 +858,7 @@ export function AutopilotCard({
           <Btn $primary type="button" onClick={connect} disabled={busy}>
             <GoogleMark /> {gmail.needs_reconnect ? 'Reconnect Gmail' : 'Connect Gmail'}
           </Btn>
-          <LinkBtn type="button" onClick={onClose}>Not now, I&apos;ll send them myself</LinkBtn>
+          <LinkBtn type="button" onClick={sendMyself} disabled={busy}>I&apos;ll send my pitches myself</LinkBtn>
         </Actions>
         <p className="muted" style={{ marginTop: 10 }}>
           On Google&apos;s screen, tick <strong>Send email on your behalf</strong>.
