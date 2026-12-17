@@ -79,8 +79,9 @@ test('the whole welcome stays in the flow: matches, pitch, plan, choice; manual 
 
   fireEvent.click(screen.getByRole('button', { name: /preview my first pitch/i }));
   await screen.findByText('UGC collaboration for Wander?', { exact: false });
-  expect(screen.getByText('Your daily outreach assistant')).toBeInTheDocument();
-  expect(screen.getByText(/One polite follow-up, in the same Gmail thread/)).toBeInTheDocument();
+  expect(screen.getByText('Your daily outreach, done for you')).toBeInTheDocument();
+  expect(screen.getByText(/One polite follow-up on day 4/)).toBeInTheDocument();
+  expect(screen.queryByText(/Polly/)).toBeNull();
   expect(screen.getByRole('radio', { name: /Gifted collab/ })).toHaveAttribute('aria-checked', 'true');
   snap('2_pitch');
   fireEvent.click(screen.getByRole('radio', { name: /Paid UGC/ }));
