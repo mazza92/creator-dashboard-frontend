@@ -203,14 +203,15 @@ export default function WelcomeFlow({ data, onTrial, onClose }) {
     const p = !current || current === wrote ? base : (converted[current] || { status: 'writing' });
     body = (
       <>
-        <Eyebrow>Meet Polly</Eyebrow>
-        <H1>Your daily outreach assistant</H1>
-        <Loop aria-label="What Polly does for every brand">
-          <li><span className="d">Day 1</span><span>Sends a pitch written for the brand and its product</span></li>
-          <li><span className="d">Day 4</span><span>One polite follow-up, in the same Gmail thread</span></li>
-          <li><span className="d">Answered</span><span>Follow-ups stop on their own: the brand&apos;s email lands in your inbox</span></li>
+        <Eyebrow>Your creator assistant</Eyebrow>
+        <H1>Your daily outreach, done for you</H1>
+        <Loop aria-label="What your assistant does for every brand">
+          <li><span className="d">Find</span><span>Brands gifting creators or running UGC ads, matched to you</span></li>
+          <li><span className="d">Check</span><span>The right contact at each brand, so nothing bounces</span></li>
+          <li><span className="d">Pitch</span><span>A pitch written for the brand and its product, in your voice</span></li>
+          <li><span className="d">Follow up</span><span>One polite follow-up on day 4. Replies land in your inbox</span></li>
         </Loop>
-        <H2>Her first pitch for you</H2>
+        <H2>Your first pitch, already written</H2>
         <BrandRow brand={lead} index={0} />
         {wrote ? (
           <>
@@ -220,7 +221,7 @@ export default function WelcomeFlow({ data, onTrial, onClose }) {
                   onClick={() => switchOffer(id, base)}>{label}</button>
               ))}
             </Switch>
-            <Muted>Polly adapts every pitch to the deal: product for a gifted collab, or your rate for paid UGC.</Muted>
+            <Muted>Every pitch adapts to the deal: product for a gifted collab, or your rate for paid UGC.</Muted>
           </>
         ) : null}
         <PitchBox pitch={p} brandName={lead?.brand_name} editing={editing}
@@ -547,8 +548,8 @@ const Bullets = styled.ul`
 `;
 const Loop = styled.ol`
   list-style: none; margin: 0; padding: 14px; display: grid; gap: 10px; background: #fff; border: 1px solid ${t.line}; border-radius: 16px;
-  li { display: grid; grid-template-columns: 76px 1fr; gap: 10px; align-items: baseline; font-size: 14px; line-height: 1.4; color: ${t.inkSoft}; }
-  .d { font-size: 12px; font-weight: 800; color: ${t.accentDeep}; background: ${t.accentSoft}; border-radius: 999px; padding: 3px 8px; text-align: center; }
+  li { display: grid; grid-template-columns: 86px 1fr; gap: 10px; align-items: baseline; font-size: 14px; line-height: 1.4; color: ${t.inkSoft}; }
+  .d { font-size: 12px; font-weight: 800; color: ${t.accentDeep}; background: ${t.accentSoft}; border-radius: 999px; padding: 3px 8px; text-align: center; white-space: nowrap; }
 `;
 const Tag = styled.span`
   display: block; width: max-content; margin-top: 3px; font-size: 11px; font-weight: 700; color: ${t.accentDeep}; background: ${t.accentSoft};
