@@ -31,6 +31,19 @@ const SubscriptionSuccess = () => {
   const [retrying, setRetrying] = useState(false);
 
   const openPolly = () => navigate('/creator/dashboard/for-you?autopilot=pro_started');
+  const [manualBusy, setManualBusy] = useState(false);
+
+  // Some creators only want the brands and the written pitches, and send each one from their own inbox. Saying so
+  // here turns Autopilot off and stops every "connect Gmail" reminder (Dec 2026).
+  const sendMyself = async () => {
+    setManualBusy(true);
+    try {
+      await api.post('/api/polly/autopilot/settings', { send_via: 'manual' });
+    } catch (err) {
+      console.error('Manual sending choice failed', err);
+    }
+    navigate('/creator/dashboard/matches?pro=manual');
+  };
 
   const connectGmail = async () => {
     setConnecting(true);
@@ -155,7 +168,14 @@ const SubscriptionSuccess = () => {
                 {connecting ? 'Opening Google…' : <>Connect Gmail <ArrowRight size={18} aria-hidden="true" /></>}
               </Primary>
               <p className="fine">Send-only access. Polly can&apos;t read your inbox.</p>
-              <button type="button" className="later" onClick={openPolly}>I&apos;ll do it later</button>
+              <div className="manual">
+                <b>Rather send your pitches yourself?</b>
+                <span>Your assistant still finds the brands and writes every pitch. You send each one from your own inbox, nothing to connect.</span>
+                <button type="button" onClick={sendMyself} disabled={manualBusy}>
+                  {manualBusy ? 'Saving…' : 'I\u2019ll send my pitches myself'}
+                </button>
+              </div>
+              <button type="button" className="later" onClick={openPolly}>Decide later</button>
             </>
           )}
 
@@ -203,6 +223,17 @@ const Card = styled.div`
   .later {
     display: block; margin: 8px auto 0; border: 0; background: none; cursor: pointer; font: inherit;
     font-size: 14px; color: #c9ced8; text-decoration: underline; padding: 6px;
+  }
+  .manual {
+    margin: 18px 0 0; padding: 14px 16px; border-radius: 14px; background: #1f2229; display: grid; gap: 6px;
+    b { font-size: 14.5px; }
+    span { font-size: 13.5px; line-height: 1.45; color: #c9ced8; }
+    button {
+      margin-top: 6px; justify-self: start; border: 1px solid #3a3f4a; background: transparent; color: #fff;
+      font: inherit; font-size: 14px; font-weight: 700; padding: 10px 14px; border-radius: 12px; cursor: pointer;
+      min-height: 44px;
+    }
+    button:disabled { opacity: 0.6; cursor: default; }
   }
   .note { margin: 18px 0 0; padding-top: 14px; border-top: 1px solid #2a2e37; text-align: center; font-size: 13px; color: #8a909c; }
   @media (max-width: 480px) { .inner { padding: 24px 18px 20px; } h1 { font-size: 26px; } }

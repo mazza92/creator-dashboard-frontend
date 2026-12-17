@@ -61,6 +61,7 @@ const STEP_ICON = { find: Search, contacts: ShieldCheck, write: PenLine, send: S
 function status(data) {
   if (!data.is_pro) return { label: 'Not running', tone: 'idle' };
   if (data.running) return { label: 'Running', tone: 'on' };
+  if (data.manual) return { label: 'You send manually', tone: 'idle' };
   if ((data.attention || []).some((a) => a.id === 'gmail')) return { label: 'Needs Gmail', tone: 'warn' };
   return { label: 'Paused', tone: 'warn' };
 }
