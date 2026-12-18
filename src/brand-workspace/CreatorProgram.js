@@ -1,7 +1,7 @@
 // /for-brands/program?creator=<username>: a brand starts a creator program from a portfolio (Dec 2026, first deploy).
 // Three short steps, then the program is saved as "pending review" for the Newcollab team: this release measures
 // demand, nothing is sent to creators yet. Same look as the portfolio's "Send a brief" page (BrandOffer).
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import styled from 'styled-components';
 import { Check, Clock, Loader2, Mail } from 'lucide-react';
 import api from '../config/api';
@@ -25,7 +25,22 @@ function toggle(list, item) {
   return list.includes(item) ? list.filter((x) => x !== item) : [...list, item];
 }
 
-export default function CreatorProgram({ previewStep, previewDone = false, previewKit = null }) {
+/** Creators like the one the brand came from (services.creator_directory_search via the backend). */
+function useSimilar(handle, enabled, preview) {
+  const [list, setList] = useState(preview || null);
+  useEffect(() => {
+    if (preview || !enabled || !handle) return undefined;
+    let live = true;
+    api.get('/api/brand-workspace/programs/similar', { params: { creator: handle } })
+      .then(({ data }) => { if (live) setList(Array.isArray(data?.creators) ? data.creators : []); })
+      .catch(() => { if (live) setList([]); });
+    return () => { live = false; };
+  }, [handle, enabled, preview]);
+  return list;
+}
+
+export default function CreatorProgram({ previewStep, previewDone = false, previewKit = null, previewSimilar = null,
+  previewPicked = [] }) {
   const params = new URLSearchParams(typeof window !== 'undefined' ? window.location.search : '');
   const handle = String(params.get('creator') || '').replace(/^@/, '');
   const fetched = useCreator(handle);
@@ -46,6 +61,10 @@ export default function CreatorProgram({ previewStep, previewDone = false, previ
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [done, setDone] = useState(previewDone);
+  const [programId, setProgramId] = useState(null);
+  const [picked, setPicked] = useState(previewPicked);
+  const [invited, setInvited] = useState(false);
+  const similar = useSimilar(handle, done, previewSimilar);
 
   const site = useMemo(() => String(website || '').trim().replace(/^https?:\/\//, '').replace(/^www\./, '').split('/')[0], [website]);
   const brandName = site ? site.split('.')[0].replace(/[-_]/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()) : '';
@@ -57,11 +76,24 @@ export default function CreatorProgram({ previewStep, previewDone = false, previ
     if (!domain) { setError('Use your brand’s work email (like you@yourbrand.com).'); return; }
     setBusy(true);
     try {
-      await api.post('/api/brand-workspace/programs', {
+      const { data } = await api.post('/api/brand-workspace/programs', {
         creator: handle, website: site, product, countries, model, rate, brief, must_haves: musts, platforms, email,
         ref: params.get('ref'), cta: params.get('cta'),
       });
+      setProgramId(data?.id || null);
       setDone(true);
+    } catch (err) {
+      setError(err?.response?.data?.error || 'Something went wrong. Please try again.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function inviteMore() {
+    setBusy(true);
+    try {
+      if (programId) await api.post(`/api/brand-workspace/programs/${programId}/invites`, { creators: picked });
+      setInvited(true);
     } catch (err) {
       setError(err?.response?.data?.error || 'Something went wrong. Please try again.');
     } finally {
@@ -77,21 +109,64 @@ export default function CreatorProgram({ previewStep, previewDone = false, previ
       </Top>
       <Main>
         {done ? (
-          <Card>
-            <span className="pending"><Clock size={13} aria-hidden="true" /> In review</span>
-            <h1>Your creator program is in.</h1>
-            <p className="sub center">Our team reviews every new program to keep quality high for brands and creators. You’ll hear from us within 24 hours.</p>
-            <Summary>
-              <b>{brandName || 'Your brand'}{product ? ` · ${product}` : ''}</b>
-              <span>{rate}% of {model === 'sales' ? 'sales' : 'ad spend'} · {platforms.join(', ')} · {countries.join(', ')}</span>
-            </Summary>
-            <Steps>
-              <li className="ok"><i><Check size={12} strokeWidth={3} /></i><div><b>Program submitted</b><span>Just now</span></div></li>
-              <li className="now"><i>2</i><div><b>Newcollab review</b><span>Within 24 hours</span></div></li>
-              <li><i>3</i><div><b>{first} is invited first</b><span>Then creators matched to your product</span></div></li>
-              <li><i>4</i><div><b>Videos arrive for your review</b><span>Approve the ones you like and run them as ads</span></div></li>
-            </Steps>
-          </Card>
+          <>
+            <Card>
+              <span className="pending"><Clock size={13} aria-hidden="true" /> In review</span>
+              <h1>Your creator program is in.</h1>
+              <p className="sub center">We review every new program within 24 hours. {first} is invited as soon as it’s approved.</p>
+              <Summary>
+                <b>{brandName || 'Your brand'}{product ? ` · ${product}` : ''}</b>
+                <span>{rate}% of {model === 'sales' ? 'sales' : 'ad spend'} · {platforms.join(', ')} · {countries.join(', ')}</span>
+              </Summary>
+              <Track aria-label="What happens next">
+                <li className="ok"><i><Check size={11} strokeWidth={3} /></i>Submitted</li>
+                <li className="now"><i>2</i>Review</li>
+                <li><i>3</i>Invites sent</li>
+                <li><i>4</i>Videos arrive</li>
+              </Track>
+            </Card>
+            <Card>
+              <MoreHead>
+                <div><h2>Invite more creators like {first}</h2>
+                  <p className="sub">More creators means more videos to test. They’re invited with {first} once your program is approved.</p></div>
+              </MoreHead>
+              {similar === null ? (
+                <p className="sub center" style={{ padding: '18px 0' }}><Loader2 size={16} className="spin" /> Finding creators…</p>
+              ) : similar.length === 0 ? (
+                <p className="sub center" style={{ padding: '18px 0' }}>We’ll match more creators to your product during review.</p>
+              ) : (
+                <Grid>
+                  {similar.map((c) => {
+                    const on = picked.includes(c.handle);
+                    return (
+                      <Creator key={c.handle} aria-pressed={on} $on={on}>
+                        <Thumbs>{(c.thumbnails || []).slice(0, 3).map((u) => <span key={u} style={{ backgroundImage: `url(${u})` }} />)}</Thumbs>
+                        <div className="who">
+                          {c.avatar_url ? <img src={c.avatar_url} alt="" /> : <span className="ph">{String(c.handle || '?')[1]?.toUpperCase()}</span>}
+                          <div><b>{c.handle}</b><span>{[c.country_flag, (c.niches || []).slice(0, 2).join(' · ')].filter(Boolean).join(' ')}</span></div>
+                        </div>
+                        <div className="meta">{[c.followers && `${c.followers} followers`, c.avg_views && `${c.avg_views} avg views`].filter(Boolean).join(' · ')}</div>
+                        <div className="acts">
+                          <button type="button" className={on ? 'pick on' : 'pick'} onClick={() => setPicked(on ? picked.filter((h) => h !== c.handle) : [...picked, c.handle])}>
+                            {on ? <><Check size={14} strokeWidth={3} /> Added</> : '+ Invite'}
+                          </button>
+                          {c.preview_url ? <a href={c.preview_url} target="_blank" rel="noopener noreferrer">Portfolio</a> : null}
+                        </div>
+                      </Creator>
+                    );
+                  })}
+                </Grid>
+              )}
+              {invited ? (
+                <Example><b>{picked.length} creator{picked.length === 1 ? '' : 's'} added.</b> They’ll be invited with {first} once your program is approved.</Example>
+              ) : (
+                <Primary type="button" className="wide" disabled={!picked.length || busy} onClick={inviteMore}>
+                  {picked.length ? `Add ${picked.length} creator${picked.length === 1 ? '' : 's'} to your program →` : 'Pick creators to invite'}
+                </Primary>
+              )}
+              {error ? <Err role="alert">{error}</Err> : null}
+            </Card>
+          </>
         ) : (
           <Card>
             <Progress aria-label={`Step ${step} of 3`}>{[1, 2, 3].map((n) => <i key={n} className={n <= step ? 'on' : ''} />)}<span>Step {step} of 3</span></Progress>
@@ -168,6 +243,7 @@ const Main = styled.main`max-width: 520px; margin: 0 auto; padding: 0 16px 64px;
 const Card = styled.section`
   background: #fff; border: 1px solid ${line}; border-radius: 24px; padding: 24px;
   box-shadow: 0 1px 3px rgba(17,24,39,.04), 0 8px 24px -6px rgba(17,24,39,.06);
+  .spin { animation: spin 1s linear infinite; vertical-align: -3px; } @keyframes spin { to { transform: rotate(360deg); } }
   h1 { margin: 20px 0 6px; font-size: 25px; line-height: 1.2; letter-spacing: -0.02em; text-align: center; }
   .sub { margin: 0; color: ${muted}; font-size: 14px; line-height: 1.5; }
   .center { text-align: center; }
@@ -217,6 +293,7 @@ const Nav = styled.div`display: flex; flex-direction: column; margin-top: 8px;`;
 const Primary = styled.button`
   margin-top: 10px; min-height: 52px; border-radius: 999px; border: 0; background: ${ink}; color: #fff; font: inherit; font-size: 15px; font-weight: 700; cursor: pointer;
   display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  &.wide { width: 100%; margin-top: 16px; position: sticky; bottom: 12px; box-shadow: 0 10px 24px -8px rgba(17,24,39,.35); }
   &:disabled { opacity: .45; cursor: default; }
   .spin { animation: spin 1s linear infinite; } @keyframes spin { to { transform: rotate(360deg); } }
 `;
@@ -229,13 +306,39 @@ const Summary = styled.div`
   margin-top: 18px; padding: 12px 14px; border: 1px solid ${line}; border-radius: 16px; background: #fafafa;
   b { display: block; font-size: 14px; } span { font-size: 12px; color: ${muted}; }
 `;
-const Steps = styled.ol`
-  list-style: none; margin: 18px 0 0; padding: 0;
-  li { display: flex; gap: 12px; padding-bottom: 14px; position: relative; }
-  li:not(:last-child)::before { content: ''; position: absolute; left: 11px; top: 26px; bottom: 2px; width: 2px; background: ${line}; }
-  i { flex: none; width: 24px; height: 24px; border-radius: 50%; border: 2px solid ${line}; background: #fff; color: ${muted};
-    display: inline-flex; align-items: center; justify-content: center; font-style: normal; font-size: 11px; font-weight: 700; z-index: 1; }
-  li.ok i { background: #059669; border-color: #059669; color: #fff; }
-  li.now i { border-color: #f59e0b; color: #b45309; }
-  b { display: block; font-size: 14px; } span { font-size: 12px; color: ${muted}; }
+const Track = styled.ol`
+  list-style: none; margin: 16px 0 0; padding: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px;
+  li { position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 12px; color: ${muted}; text-align: center; }
+  li:not(:last-child)::after { content: ''; position: absolute; top: 11px; left: calc(50% + 14px); right: calc(-50% + 14px); height: 2px; background: ${line}; }
+  i { width: 24px; height: 24px; border-radius: 50%; border: 2px solid ${line}; background: #fff; display: inline-flex; align-items: center;
+    justify-content: center; font-style: normal; font-size: 11px; font-weight: 700; color: ${muted}; }
+  li.ok { color: ${ink}; } li.ok i { background: #059669; border-color: #059669; color: #fff; }
+  li.now { color: ${ink}; font-weight: 600; } li.now i { border-color: #f59e0b; color: #b45309; }
+`;
+const MoreHead = styled.div`
+  h2 { margin: 0 0 4px; font-size: 19px; line-height: 1.25; letter-spacing: -0.01em; }
+`;
+const Grid = styled.div`
+  display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 16px;
+  @media (max-width: 480px) { grid-template-columns: 1fr; }
+`;
+const Creator = styled.div`
+  border: 1px solid ${(p) => (p.$on ? ink : line)}; border-radius: 18px; padding: 8px 8px 10px; background: #fff;
+  box-shadow: ${(p) => (p.$on ? '0 0 0 3px rgba(17,24,39,.06)' : 'none')};
+  .who { display: flex; align-items: center; gap: 8px; margin: 8px 2px 0; min-width: 0; }
+  .who img, .who .ph { width: 28px; height: 28px; border-radius: 50%; object-fit: cover; flex: none; }
+  .who .ph { background: ${ink}; color: #fff; display: inline-flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; }
+  .who div { min-width: 0; display: flex; flex-direction: column; }
+  .who b { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .who span { font-size: 11.5px; color: ${muted}; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .meta { margin: 6px 2px 0; font-size: 11.5px; color: ${muted}; }
+  .acts { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 8px 2px 0; }
+  .acts a { font-size: 12px; color: ${muted}; text-decoration: none; } .acts a:hover { color: ${ink}; }
+  .pick { min-height: 34px; padding: 0 14px; border-radius: 999px; border: 1px solid ${line}; background: #fff; font: inherit;
+    font-size: 13px; font-weight: 600; color: ${ink}; cursor: pointer; display: inline-flex; align-items: center; gap: 5px; }
+  .pick.on { background: ${ink}; border-color: ${ink}; color: #fff; }
+`;
+const Thumbs = styled.div`
+  display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px;
+  span { aspect-ratio: 9 / 13; border-radius: 10px; background: #f3f4f6 center / cover; }
 `;
