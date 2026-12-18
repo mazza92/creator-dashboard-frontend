@@ -3,7 +3,7 @@
 // demand, nothing is sent to creators yet. Same look as the portfolio's "Send a brief" page (BrandOffer).
 import React, { useEffect, useMemo, useState } from 'react';
 import styled from 'styled-components';
-import { Check, Clock, Loader2, Mail } from 'lucide-react';
+import { Check, Clock, Loader2, Mail, Sparkles } from 'lucide-react';
 import api from '../config/api';
 import { CreatorCard, brandDomain, useCreator } from './BrandOffer';
 
@@ -39,8 +39,17 @@ function useSimilar(handle, enabled, preview) {
   return list;
 }
 
+export const CATEGORIES = ['Beauty', 'Skincare', 'Haircare', 'Fashion', 'Wellness', 'Fitness', 'Food & drink', 'Home',
+  'Baby & kids', 'Pets', 'Tech', 'Other'];
+
+/** Brand details from the website: Atlas when we know the brand, else its Shopify store / page (backend). */
+async function lookupBrand(site) {
+  const { data } = await api.get('/api/brand-workspace/programs/lookup', { params: { website: site } });
+  return data || {};
+}
+
 export default function CreatorProgram({ previewStep, previewDone = false, previewKit = null, previewSimilar = null,
-  previewPicked = [] }) {
+  previewPicked = [], previewScan = null }) {
   const params = new URLSearchParams(typeof window !== 'undefined' ? window.location.search : '');
   const handle = String(params.get('creator') || '').replace(/^@/, '');
   const fetched = useCreator(handle);
@@ -51,6 +60,10 @@ export default function CreatorProgram({ previewStep, previewDone = false, previ
   const [step, setStep] = useState(previewStep || 1);
   const [website, setWebsite] = useState(previewStep ? 'glossypops.com' : '');
   const [product, setProduct] = useState(previewStep ? 'Juicy Gloss Trio' : '');
+  const [scan, setScan] = useState(previewScan ? 'done' : 'idle'); // idle | scanning | done | manual
+  const [brand, setBrand] = useState(previewScan || { name: '', category: '', description: '', instagram: '', tiktok: '', logo_url: '', products: [] });
+  const [features, setFeatures] = useState(previewScan ? [0] : []);
+  const [contactName, setContactName] = useState(previewScan ? 'Maya Chen' : '');
   const [countries, setCountries] = useState(['US']);
   const [model, setModel] = useState('spend');
   const [rate, setRate] = useState(10);
@@ -67,8 +80,26 @@ export default function CreatorProgram({ previewStep, previewDone = false, previ
   const similar = useSimilar(handle, done, previewSimilar);
 
   const site = useMemo(() => String(website || '').trim().replace(/^https?:\/\//, '').replace(/^www\./, '').split('/')[0], [website]);
-  const brandName = site ? site.split('.')[0].replace(/[-_]/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()) : '';
+  const brandName = brand.name || (site ? site.split('.')[0].replace(/[-_]/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()) : '');
   const domain = brandDomain(email);
+  const sameDomain = domain && site && (domain === site || domain.endsWith(`.${site}`) || site.endsWith(`.${domain}`));
+  const featured = features.map((i) => brand.products?.[i]?.title).filter(Boolean);
+
+  async function runScan(e) {
+    if (e) e.preventDefault();
+    if (!site) return;
+    setScan('scanning');
+    try {
+      const found = await lookupBrand(site);
+      setBrand({ name: '', category: '', description: '', instagram: '', tiktok: '', logo_url: '', products: [], ...found });
+      if (found?.country && COUNTRIES.includes(found.country)) setCountries([found.country]);
+      setFeatures(found?.products?.length ? [0] : []);
+      setScan(found?.name ? 'done' : 'manual');
+    } catch {
+      setScan('manual');
+    }
+  }
+  const step1Ready = Boolean(site && brandName && contactName.trim() && domain);
 
   async function submit(e) {
     e.preventDefault();
@@ -77,7 +108,8 @@ export default function CreatorProgram({ previewStep, previewDone = false, previ
     setBusy(true);
     try {
       const { data } = await api.post('/api/brand-workspace/programs', {
-        creator: handle, website: site, product, countries, model, rate, brief, must_haves: musts, platforms, email,
+        creator: handle, website: site, product: featured.join(', ') || product, countries,
+        brand: { ...brand, products: undefined }, featured_products: featured, contact_name: contactName, model, rate, brief, must_haves: musts, platforms, email,
         ref: params.get('ref'), cta: params.get('cta'),
       });
       setProgramId(data?.id || null);
@@ -115,7 +147,7 @@ export default function CreatorProgram({ previewStep, previewDone = false, previ
               <h1>Your creator program is in.</h1>
               <p className="sub center">We review every new program within 24 hours. {first} is invited as soon as it’s approved.</p>
               <Summary>
-                <b>{brandName || 'Your brand'}{product ? ` · ${product}` : ''}</b>
+                <b>{brandName || 'Your brand'}{(featured[0] || product) ? ` · ${featured[0] || product}` : ''}</b>
                 <span>{rate}% of {model === 'sales' ? 'sales' : 'ad spend'} · {platforms.join(', ')} · {countries.join(', ')}</span>
               </Summary>
               <Track aria-label="What happens next">
@@ -175,15 +207,82 @@ export default function CreatorProgram({ previewStep, previewDone = false, previ
               <>
                 <h1>Start a creator program with {first}</h1>
                 <p className="sub center">{first} and creators like {first} make videos for your product. You run the best ones as ads.</p>
-                <Form onSubmit={(e) => { e.preventDefault(); if (site) setStep(2); }}>
+                <Form onSubmit={runScan}>
                   <label className="lbl" htmlFor="p-site">Your website</label>
-                  <input id="p-site" className="field" placeholder="yourbrand.com" value={website} onChange={(e) => setWebsite(e.target.value)} />
-                  <label className="lbl" htmlFor="p-product">Product to feature<span>Optional</span></label>
-                  <input id="p-product" className="field" placeholder="e.g. Juicy Gloss Trio" value={product} onChange={(e) => setProduct(e.target.value)} />
-                  <span className="lbl">Where you sell</span>
-                  <Chips>{COUNTRIES.map((c) => <button type="button" key={c} aria-pressed={countries.includes(c)} onClick={() => setCountries(toggle(countries, c))}>{c}</button>)}</Chips>
-                  <Primary type="submit" disabled={!site}>Continue →</Primary>
+                  <ScanRow>
+                    <input id="p-site" className="field" placeholder="yourbrand.com" value={website}
+                      onChange={(e) => { setWebsite(e.target.value); if (scan !== 'idle') setScan('idle'); }} />
+                    <button type="submit" disabled={!site || scan === 'scanning'}>
+                      {scan === 'scanning' ? <Loader2 size={15} className="spin" /> : <Sparkles size={15} />} {scan === 'done' ? 'Rescan' : 'Scan'}
+                    </button>
+                  </ScanRow>
+                  {scan === 'idle' ? <p className="hint">We read your site and fill in your brand details. You can edit everything.</p> : null}
                 </Form>
+                {scan === 'scanning' ? (
+                  <Skeleton aria-label="Reading your site"><i /><div><b /><span /></div></Skeleton>
+                ) : null}
+                {(scan === 'done' || scan === 'manual') ? (
+                  <>
+                    <BrandBox>
+                      <div className="head">
+                        {brand.logo_url ? <img src={brand.logo_url} alt="" /> : <span className="ph">{(brandName[0] || '?').toUpperCase()}</span>}
+                        <div className="nm">
+                          <input aria-label="Brand name" placeholder="Brand name" value={brand.name} onChange={(e) => setBrand({ ...brand, name: e.target.value })} />
+                          <span>{site}</span>
+                        </div>
+                        {scan === 'done' ? <span className="found"><Check size={12} strokeWidth={3} /> Filled from your site</span> : null}
+                      </div>
+                      {scan === 'manual' ? <p className="manual">We couldn’t read everything from {site}. Add your details below, it takes a minute.</p> : null}
+                      <div className="row">
+                        <label htmlFor="p-cat">Category</label>
+                        <select id="p-cat" value={brand.category} onChange={(e) => setBrand({ ...brand, category: e.target.value })}>
+                          <option value="">Choose…</option>
+                          {CATEGORIES.map((c) => <option key={c}>{c}</option>)}
+                        </select>
+                      </div>
+                      <textarea rows={2} aria-label="What you sell" placeholder="What you sell, in one line" value={brand.description}
+                        onChange={(e) => setBrand({ ...brand, description: e.target.value })} />
+                      <div className="socials">
+                        <label><span>Instagram</span><input placeholder="@handle" value={brand.instagram} onChange={(e) => setBrand({ ...brand, instagram: e.target.value })} /></label>
+                        <label><span>TikTok</span><input placeholder="@handle" value={brand.tiktok} onChange={(e) => setBrand({ ...brand, tiktok: e.target.value })} /></label>
+                      </div>
+                    </BrandBox>
+                    {brand.products?.length ? (
+                      <>
+                        <span className="lbl">Products to feature<span>Pick up to 3</span></span>
+                        <Products>
+                          {brand.products.slice(0, 6).map((pr, i) => {
+                            const on = features.includes(i);
+                            return (
+                              <button type="button" key={pr.title} aria-pressed={on}
+                                onClick={() => setFeatures(on ? features.filter((x) => x !== i) : [...features, i].slice(-3))}>
+                                <span className="img" style={{ backgroundImage: pr.image ? `url(${pr.image})` : undefined }}>{on ? <em><Check size={12} strokeWidth={3} /></em> : null}</span>
+                                <b>{pr.title}</b>{pr.price ? <small>{pr.price}</small> : null}
+                              </button>
+                            );
+                          })}
+                        </Products>
+                      </>
+                    ) : (
+                      <Form as="div">
+                        <label className="lbl" htmlFor="p-product">Product to feature<span>Optional</span></label>
+                        <input id="p-product" className="field" placeholder="e.g. Juicy Gloss Trio" value={product} onChange={(e) => setProduct(e.target.value)} />
+                      </Form>
+                    )}
+                    <span className="lbl">Where you sell</span>
+                    <Chips>{COUNTRIES.map((c) => <button type="button" key={c} aria-pressed={countries.includes(c)} onClick={() => setCountries(toggle(countries, c))}>{c}</button>)}</Chips>
+                    <Form as="div">
+                      <span className="lbl">Your details</span>
+                      <input className="field" aria-label="Your name" autoComplete="name" placeholder="Your name" value={contactName} onChange={(e) => setContactName(e.target.value)} />
+                      <div className="email"><Mail size={16} aria-hidden="true" />
+                        <input type="email" aria-label="Work email" autoComplete="email" placeholder={site ? `you@${site}` : 'you@yourbrand.com'} value={email} onChange={(e) => setEmail(e.target.value)} /></div>
+                      {email && domain ? (
+                        <span className={sameDomain ? 'match ok' : 'match'}>{sameDomain ? <><Check size={12} strokeWidth={3} /> Matches {site}</> : `Different from ${site}. That’s fine if you manage this brand.`}</span>
+                      ) : null}
+                      <Primary type="button" disabled={!step1Ready} onClick={() => setStep(2)}>Continue →</Primary>
+                    </Form>
+                  </>
+                ) : null}
               </>
             )}
             {step === 2 && (
@@ -211,9 +310,6 @@ export default function CreatorProgram({ previewStep, previewDone = false, previ
                   <Chips>{MUST_HAVES.map((m) => <button type="button" key={m} aria-pressed={musts.includes(m)} onClick={() => setMusts(toggle(musts, m))}>{m}</button>)}</Chips>
                   <span className="lbl">Where the ads run</span>
                   <Chips>{PLATFORMS.map((m) => <button type="button" key={m} aria-pressed={platforms.includes(m)} onClick={() => setPlatforms(toggle(platforms, m))}>{m}</button>)}</Chips>
-                  <label className="lbl" htmlFor="p-email">Your work email</label>
-                  <div className="email"><Mail size={16} aria-hidden="true" />
-                    <input id="p-email" type="email" autoComplete="email" placeholder="you@yourbrand.com" value={email} onChange={(e) => setEmail(e.target.value)} /></div>
                   {error ? <Err role="alert">{error}</Err> : null}
                   <Primary type="submit" disabled={busy}>{busy ? <><Loader2 size={16} className="spin" /> Submitting…</> : 'Submit program →'}</Primary>
                   <button type="button" className="back" onClick={() => setStep(2)}>Back</button>
@@ -268,6 +364,52 @@ const Form = styled.form`
   textarea { font: inherit; font-size: 14px; line-height: 1.5; border: 1px solid ${line}; background: #fafafa; border-radius: 16px;
     padding: 12px 14px; resize: vertical; color: ${ink}; }
   textarea:focus, input:focus { outline: none; border-color: ${ink}; background: #fff; }
+  .match { align-self: flex-start; display: inline-flex; align-items: center; gap: 5px; font-size: 12px; color: ${muted}; }
+  .match.ok { font-weight: 600; color: #047857; background: #ecfdf5; border: 1px solid #a7f3d0; padding: 4px 10px; border-radius: 999px; }
+`;
+const ScanRow = styled.div`
+  display: flex; gap: 8px;
+  .field { flex: 1; }
+  button { flex: none; min-height: 48px; padding: 0 18px; border-radius: 999px; border: 0; background: ${ink}; color: #fff; font: inherit;
+    font-size: 14px; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+  button:disabled { opacity: .45; cursor: default; }
+`;
+const Skeleton = styled.div`
+  display: flex; gap: 12px; align-items: center; margin-top: 14px; padding: 14px; border: 1px solid ${line}; border-radius: 18px;
+  i, b, span { display: block; background: linear-gradient(90deg, #f3f4f6, #e5e7eb, #f3f4f6); background-size: 200% 100%;
+    animation: sh 1.2s linear infinite; border-radius: 10px; }
+  i { width: 48px; height: 48px; border-radius: 14px; } div { flex: 1; } b { height: 14px; width: 50%; } span { height: 10px; width: 80%; margin-top: 8px; }
+  @keyframes sh { to { background-position: -200% 0; } }
+`;
+const BrandBox = styled.div`
+  margin-top: 14px; padding: 14px; border: 1px solid ${line}; border-radius: 18px; background: #fafafa; display: flex; flex-direction: column; gap: 10px;
+  .head { display: flex; align-items: center; gap: 12px; }
+  .head img, .head .ph { width: 48px; height: 48px; border-radius: 14px; object-fit: cover; background: #fff; border: 1px solid ${line}; flex: none; }
+  .head .ph { display: inline-flex; align-items: center; justify-content: center; font-weight: 800; background: ${ink}; color: #fff; }
+  .nm { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  .nm input { border: 0; background: transparent; font: inherit; font-size: 16px; font-weight: 700; color: ${ink}; padding: 0; min-width: 0; }
+  .nm input:focus { outline: none; text-decoration: underline; }
+  .nm span { font-size: 12px; color: ${muted}; }
+  .found { flex: none; display: inline-flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 700; color: #047857; background: #ecfdf5;
+    border: 1px solid #a7f3d0; padding: 4px 8px; border-radius: 999px; }
+  .manual { margin: 0; font-size: 12.5px; color: ${muted}; line-height: 1.5; }
+  .row { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 13px; font-weight: 600; }
+  select { min-height: 38px; border: 1px solid ${line}; border-radius: 999px; padding: 0 12px; background: #fff; font: inherit; font-size: 13px; color: ${ink}; }
+  textarea { font: inherit; font-size: 13px; line-height: 1.5; border: 1px solid ${line}; background: #fff; border-radius: 14px; padding: 10px 12px; resize: vertical; color: ${ink}; }
+  .socials { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .socials label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 600; color: ${muted}; }
+  .socials input { min-height: 38px; border: 1px solid ${line}; border-radius: 999px; padding: 0 12px; background: #fff; font: inherit; font-size: 13px; color: ${ink}; min-width: 0; }
+  textarea:focus, select:focus, .socials input:focus { outline: none; border-color: ${ink}; }
+`;
+const Products = styled.div`
+  display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 8px;
+  button { text-align: left; padding: 6px 6px 8px; border: 1px solid ${line}; border-radius: 16px; background: #fff; cursor: pointer; font: inherit; color: ${ink}; min-width: 0; }
+  button[aria-pressed='true'] { border-color: ${ink}; box-shadow: 0 0 0 3px rgba(17,24,39,.06); }
+  .img { position: relative; display: block; aspect-ratio: 1; border-radius: 11px; background: #f3f4f6 center / cover; }
+  .img em { position: absolute; top: 6px; right: 6px; width: 22px; height: 22px; border-radius: 50%; background: ${ink}; color: #fff;
+    display: inline-flex; align-items: center; justify-content: center; }
+  b { display: block; margin: 6px 2px 0; font-size: 12px; line-height: 1.3; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  small { display: block; margin: 1px 2px 0; font-size: 11px; color: ${muted}; }
 `;
 const Chips = styled.div`
   display: flex; flex-wrap: wrap; gap: 6px;
