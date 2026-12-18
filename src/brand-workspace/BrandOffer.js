@@ -51,7 +51,7 @@ function firstName(kit, username) {
   return name && name.toLowerCase() !== String(username).toLowerCase() ? name : '';
 }
 
-function useCreator(username) {
+export function useCreator(username) {
   const [kit, setKit] = useState(null);
   useEffect(() => {
     let live = true;
@@ -79,7 +79,7 @@ function openLabel(o) {
   return o.paid ? 'Open to paid UGC' : 'Open to product sends';
 }
 
-function CreatorCard({ kit, username }) {
+export function CreatorCard({ kit, username, label }) {
   const niches = (Array.isArray(kit?.niches) ? kit.niches : String(kit?.niches || '').split(','))
     .map((n) => String(n).trim()).filter(Boolean).slice(0, 2);
   const regions = (Array.isArray(kit?.regions) ? kit.regions : String(kit?.regions || '').split(','))
@@ -94,7 +94,7 @@ function CreatorCard({ kit, username }) {
           {meta ? <span>{meta}</span> : null}
         </div>
       </div>
-      <span className="open"><i aria-hidden="true" />{openLabel(offers(kit))}</span>
+      <span className="open"><i aria-hidden="true" />{label || openLabel(offers(kit))}</span>
     </Who>
   );
 }
@@ -358,7 +358,7 @@ const Card = styled.section`
   .email svg { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); color: ${muted}; }
   .email input { width: 100%; box-sizing: border-box; min-height: 48px; border: 1px solid ${line}; background: #fafafa; border-radius: 999px; padding: 0 16px 0 40px; font: inherit; font-size: 14px; }
 `;
-const Who = styled.div`
+export const Who = styled.div`
   display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
   padding: 12px; border: 1px solid ${line}; border-radius: 16px; background: #fafafa;
   .me { display: flex; align-items: center; gap: 12px; min-width: 0; }
