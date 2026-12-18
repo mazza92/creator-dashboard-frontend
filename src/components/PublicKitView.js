@@ -11,6 +11,7 @@ import { normalizeKitLayout } from '../kit-builder/templates';
 import KitPostEmbed, { parseSocialUrl } from '../kit-builder/KitPostEmbed';
 import { hasIntro } from './intro/IntroReel';
 import IntroSpot, { IntroWorkTile } from './intro/IntroSpot';
+import { CreatorAdsBlock, InviteCta, kitProgramCta } from './kit/CreatorAds';
 
 const SOCIAL_META = {
   instagram: { Icon: FaInstagram, label: 'Instagram', color: '#E4405F' },
@@ -144,6 +145,7 @@ function PublicKitView({
   onShare,
   onSocialClick: _onSocialClick,
   onContactClick,
+  onProgramClick,
 }) {
   const kit = normalizePublicKit(rawKit);
   useKitFonts(kit?.theme?.font || 'playfair');
@@ -204,7 +206,14 @@ function PublicKitView({
   ) : null;
 
 
+  const adsPoster = workItems.map((item) => posterByKey[mediaKey(item.url)]).find(Boolean)
+    || posts.map((p) => p.thumbnail_url).find(Boolean) || cover;
+  const adsBlock = !preview ? (
+    <CreatorAdsBlock displayName={displayName} username={username || kit.username} poster={adsPoster}
+      onClick={onProgramClick} />
+  ) : null;
   const workSection = (
+    <>
     <Section>
       <Kicker>My work</Kicker>
       <DisplayTitle>Example videos</DisplayTitle>
@@ -230,6 +239,8 @@ function PublicKitView({
         </EmptyWork>
       )}
     </Section>
+    {adsBlock}
+    </>
   );
 
   const packagesSection = (kit.gifted || hasRates) ? (
@@ -389,7 +400,14 @@ function PublicKitView({
                   {!perPlatformFollowers.length && kit.followerCount ? ` · ${formatKitNumber(kit.followerCount)}` : ''}
                 </CoverMeta>
               )}
-              <CoverCta href={brandCta} onClick={onContactClick}>Let’s work together</CoverCta>
+              <CtaRow>
+                <CoverCta href={brandCta} onClick={onContactClick}>Let’s work together</CoverCta>
+                {!preview ? (
+                  <InviteCta $onCover href={kitProgramCta(username || kit.username, 'hero')} onClick={onProgramClick}>
+                    Invite to creator program
+                  </InviteCta>
+                ) : null}
+              </CtaRow>
               {intro && !preview ? <IntroUnderCta>{introReel}</IntroUnderCta> : null}
             </CoverCopy>
             {preview ? introReel : null}
@@ -448,7 +466,14 @@ function PublicKitView({
                 {' '}{displayName} replies straight to your inbox.
               </CTASub>
             </div>
-            <CoverCta href={brandCta} onClick={onContactClick}>Send a brief</CoverCta>
+            <CtaRow $end>
+              {!preview ? (
+                <InviteCta href={kitProgramCta(username || kit.username, 'footer')} onClick={onProgramClick}>
+                  Invite to creator program
+                </InviteCta>
+              ) : null}
+              <CoverCta href={brandCta} onClick={onContactClick}>Send a brief</CoverCta>
+            </CtaRow>
           </CTA>
           {!preview ? <StickyBrief name={displayName} href={brandCta} onClick={onContactClick} /> : null}
           <Footer>
@@ -609,6 +634,13 @@ const CoverCta = styled.a`
   font-family: ${p => p.theme.bodyFont} !important;
 `;
 
+const CtaRow = styled.div`
+  display: flex; flex-wrap: wrap; align-items: center; gap: 10px;
+  margin-top: ${(p) => (p.$end ? '0' : '24px')};
+  justify-content: ${(p) => (p.$end ? 'flex-end' : 'flex-start')};
+  > a { margin-top: 0 !important; }
+  @media (max-width: 640px) { justify-content: flex-start; }
+`;
 const Site = styled.div`
   max-width: 880px; margin: 0 auto; padding: 40px 0 56px;
   @media (max-width: 640px) { padding: 28px 0 40px; }
