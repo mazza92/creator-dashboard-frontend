@@ -265,8 +265,8 @@ export default function CreatorProgram({ previewStep, previewDone = false, previ
                         <div className="nm">
                           <input aria-label="Brand name" placeholder="Brand name" value={brand.name} onChange={(e) => setBrand({ ...brand, name: e.target.value })} />
                           <span>{site}</span>
+                          {scan === 'done' ? <span className="found"><Sparkles size={11} /> Filled from your site</span> : null}
                         </div>
-                        {scan === 'done' ? <span className="found"><Sparkles size={12} /> Filled from your site</span> : null}
                       </div>
                       {scan === 'manual' ? <p className="manual">We couldn’t read everything from {site}. Add your details below, it takes a minute.</p> : null}
                       <div className="row">
@@ -276,7 +276,7 @@ export default function CreatorProgram({ previewStep, previewDone = false, previ
                           {CATEGORIES.map((c) => <option key={c}>{c}</option>)}
                         </select>
                       </div>
-                      <textarea rows={2} aria-label="What you sell" placeholder="What you sell, in one line" value={brand.description}
+                      <textarea rows={3} aria-label="What you sell" placeholder="What you sell, in one line" value={brand.description}
                         onChange={(e) => setBrand({ ...brand, description: e.target.value })} />
                       <div className="socials">
                         <label><span>Instagram</span><input placeholder="@handle" value={brand.instagram} onChange={(e) => setBrand({ ...brand, instagram: e.target.value })} /></label>
@@ -408,6 +408,7 @@ const Form = styled.form`
   textarea { font: inherit; font-size: 14px; line-height: 1.5; border: 1px solid ${line}; background: #fafafa; border-radius: 16px;
     padding: 12px 14px; resize: vertical; color: ${ink}; }
   textarea:focus, input:focus { outline: none; border-color: ${ink}; background: #fff; }
+  @media (max-width: 520px) { .field, .email input, textarea { font-size: 16px; } }
   .match { align-self: flex-start; display: inline-flex; align-items: center; gap: 5px; font-size: 12px; color: ${muted}; }
   .match.ok { font-weight: 600; color: #047857; background: #ecfdf5; border: 1px solid #a7f3d0; padding: 4px 10px; border-radius: 999px; }
 `;
@@ -434,15 +435,22 @@ const BrandBox = styled.div`
   .nm input { border: 0; background: transparent; font: inherit; font-size: 16px; font-weight: 700; color: ${ink}; padding: 0; min-width: 0; }
   .nm input:focus { outline: none; text-decoration: underline; }
   .nm span { font-size: 12px; color: ${muted}; }
-  .found { flex: none; display: inline-flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 700; color: #047857; background: #ecfdf5;
-    border: 1px solid #a7f3d0; padding: 4px 8px; border-radius: 999px; }
+  .nm .found { align-self: flex-start; margin-top: 5px; display: inline-flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 700;
+    color: #047857; background: #ecfdf5; border: 1px solid #a7f3d0; padding: 3px 8px; border-radius: 999px; }
   .manual { margin: 0; font-size: 12.5px; color: ${muted}; line-height: 1.5; }
   .row { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 13px; font-weight: 600; }
   select { min-height: 38px; border: 1px solid ${line}; border-radius: 999px; padding: 0 12px; background: #fff; font: inherit; font-size: 13px; color: ${ink}; }
-  textarea { font: inherit; font-size: 13px; line-height: 1.5; border: 1px solid ${line}; background: #fff; border-radius: 14px; padding: 10px 12px; resize: vertical; color: ${ink}; }
-  .socials { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-  .socials label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 600; color: ${muted}; }
-  .socials input { min-height: 38px; border: 1px solid ${line}; border-radius: 999px; padding: 0 12px; background: #fff; font: inherit; font-size: 13px; color: ${ink}; min-width: 0; }
+  textarea { width: 100%; box-sizing: border-box; min-height: 76px; font: inherit; font-size: 13px; line-height: 1.5; border: 1px solid ${line};
+    background: #fff; border-radius: 14px; padding: 10px 12px; resize: vertical; color: ${ink}; }
+  .socials { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
+  .socials label { min-width: 0; display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 600; color: ${muted}; }
+  .socials input { width: 100%; box-sizing: border-box; min-height: 38px; border: 1px solid ${line}; border-radius: 999px; padding: 0 12px;
+    background: #fff; font: inherit; font-size: 13px; color: ${ink}; min-width: 0; }
+  @media (max-width: 520px) {
+    textarea, select, .socials input, .nm input { font-size: 16px; } /* iOS zooms into inputs under 16px */
+    .socials { grid-template-columns: minmax(0, 1fr); }
+    textarea { min-height: 116px; }
+  }
   textarea:focus, select:focus, .socials input:focus { outline: none; border-color: ${ink}; }
 `;
 const Products = styled.div`
