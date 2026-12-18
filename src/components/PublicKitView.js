@@ -210,7 +210,7 @@ function PublicKitView({
     || posts.map((p) => p.thumbnail_url).find(Boolean) || cover;
   const adsBlock = !preview ? (
     <CreatorAdsBlock displayName={displayName} username={username || kit.username} poster={adsPoster}
-      onClick={onProgramClick} />
+      onClick={() => onProgramClick?.('block')} />
   ) : null;
   const workSection = (
     <>
@@ -403,7 +403,7 @@ function PublicKitView({
               <CtaRow>
                 <CoverCta href={brandCta} onClick={onContactClick}>Let’s work together</CoverCta>
                 {!preview ? (
-                  <InviteCta $onCover href={kitProgramCta(username || kit.username, 'hero')} onClick={onProgramClick}>
+                  <InviteCta $onCover href={kitProgramCta(username || kit.username, 'hero')} onClick={() => onProgramClick?.('hero')}>
                     Invite to creator program
                   </InviteCta>
                 ) : null}
@@ -468,7 +468,7 @@ function PublicKitView({
             </div>
             <CtaRow $end>
               {!preview ? (
-                <InviteCta href={kitProgramCta(username || kit.username, 'footer')} onClick={onProgramClick}>
+                <InviteCta href={kitProgramCta(username || kit.username, 'footer')} onClick={() => onProgramClick?.('footer')}>
                   Invite to creator program
                 </InviteCta>
               ) : null}

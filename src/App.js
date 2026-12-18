@@ -61,6 +61,7 @@ import FirstAdSlot from './creator-portal/FirstAdSlot';
 import PROffers from './creator-portal/PROffers';
 import BrandSignup from './brand-workspace/BrandSignup';
 import BrandOfferConfirm from './brand-workspace/BrandOfferConfirm';
+import CreatorProgram from './brand-workspace/CreatorProgram';
 import WorkspaceSkeleton from './brand-workspace/WorkspaceSkeleton';
 import PRReady from './creator-portal/PRReady';
 import PublicMediaKit from './cra-pages/PublicMediaKit';
@@ -468,6 +469,7 @@ function AppContent() {
             <Route path='/about' element={<AboutPage />} />
             <Route path='/for-brands' element={<BrandSignup />} />
             <Route path='/for-brands/confirm' element={<BrandOfferConfirm />} />
+            <Route path='/for-brands/program' element={<CreatorProgram />} />
             <Route path='/contact' element={<ContactPage />} />
             <Route path='/privacy-policy' element={<LandingPageLayout><PrivacyPolicy /></LandingPageLayout>} />
             <Route path='/terms-of-service' element={<LandingPageLayout><TermsOfService /></LandingPageLayout>} />

@@ -106,6 +106,7 @@ const PublicMediaKit = ({ username }) => {
       onSocialClick={(platform) => trackInteraction('social_click', platform)}
       onPortfolioClick={(postId) => trackInteraction('portfolio_click', String(postId))}
       onContactClick={() => trackInteraction('contact_click')}
+      onProgramClick={(where) => trackInteraction('program_click', where)}
     />
   );
 };

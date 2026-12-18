@@ -43,8 +43,8 @@ export const CATEGORIES = ['Beauty', 'Skincare', 'Haircare', 'Fashion', 'Wellnes
   'Baby & kids', 'Pets', 'Tech', 'Other'];
 
 /** Brand details from the website: Atlas when we know the brand, else its Shopify store / page (backend). */
-async function lookupBrand(site) {
-  const { data } = await api.get('/api/brand-workspace/programs/lookup', { params: { website: site } });
+async function lookupBrand(site, creator, cta) {
+  const { data } = await api.get('/api/brand-workspace/programs/lookup', { params: { website: site, creator, cta } });
   return data || {};
 }
 
@@ -74,7 +74,7 @@ export default function CreatorProgram({ previewStep, previewDone = false, previ
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [done, setDone] = useState(previewDone);
-  const [programId, setProgramId] = useState(null);
+  const [token, setToken] = useState(null);
   const [picked, setPicked] = useState(previewPicked);
   const [invited, setInvited] = useState(false);
   const similar = useSimilar(handle, done, previewSimilar);
@@ -90,7 +90,7 @@ export default function CreatorProgram({ previewStep, previewDone = false, previ
     if (!site) return;
     setScan('scanning');
     try {
-      const found = await lookupBrand(site);
+      const found = await lookupBrand(site, handle, params.get('cta'));
       setBrand({ name: '', category: '', description: '', instagram: '', tiktok: '', logo_url: '', products: [], ...found });
       if (found?.country && COUNTRIES.includes(found.country)) setCountries([found.country]);
       setFeatures(found?.products?.length ? [0] : []);
@@ -101,18 +101,44 @@ export default function CreatorProgram({ previewStep, previewDone = false, previ
   }
   const step1Ready = Boolean(site && brandName && contactName.trim() && domain);
 
+  useEffect(() => {
+    if (previewStep || previewDone || !handle) return;
+    api.post('/api/brand-workspace/programs/event', { creator: handle, event: 'open', cta: params.get('cta') }).catch(() => {});
+  }, [handle]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  function payload(stage) {
+    return {
+      stage, token, creator: handle, website: site, product: featured.join(', ') || product, countries,
+      brand: { ...brand, products: undefined }, featured_products: featured, contact_name: contactName,
+      model, rate, brief, must_haves: musts, platforms, email, ref: params.get('ref'), cta: params.get('cta'),
+    };
+  }
+
+  // Steps 1 and 2 save a draft, so a brand that stops before submitting is still counted (and reachable).
+  async function next(stage, to) {
+    setError('');
+    setBusy(true);
+    try {
+      if (!previewStep) {
+        const { data } = await api.post('/api/brand-workspace/programs', payload(stage));
+        if (data?.token) setToken(data.token);
+      }
+      setStep(to);
+    } catch (err) {
+      setError(err?.response?.data?.error || 'Something went wrong. Please try again.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function submit(e) {
     e.preventDefault();
     setError('');
     if (!domain) { setError('Use your brand’s work email (like you@yourbrand.com).'); return; }
     setBusy(true);
     try {
-      const { data } = await api.post('/api/brand-workspace/programs', {
-        creator: handle, website: site, product: featured.join(', ') || product, countries,
-        brand: { ...brand, products: undefined }, featured_products: featured, contact_name: contactName, model, rate, brief, must_haves: musts, platforms, email,
-        ref: params.get('ref'), cta: params.get('cta'),
-      });
-      setProgramId(data?.id || null);
+      const { data } = await api.post('/api/brand-workspace/programs', payload('submit'));
+      if (data?.token) setToken(data.token);
       setDone(true);
     } catch (err) {
       setError(err?.response?.data?.error || 'Something went wrong. Please try again.');
@@ -124,7 +150,7 @@ export default function CreatorProgram({ previewStep, previewDone = false, previ
   async function inviteMore() {
     setBusy(true);
     try {
-      if (programId) await api.post(`/api/brand-workspace/programs/${programId}/invites`, { creators: picked });
+      if (token) await api.post(`/api/brand-workspace/programs/${encodeURIComponent(token)}/invites`, { creators: picked });
       setInvited(true);
     } catch (err) {
       setError(err?.response?.data?.error || 'Something went wrong. Please try again.');
@@ -276,10 +302,16 @@ export default function CreatorProgram({ previewStep, previewDone = false, previ
                       <input className="field" aria-label="Your name" autoComplete="name" placeholder="Your name" value={contactName} onChange={(e) => setContactName(e.target.value)} />
                       <div className="email"><Mail size={16} aria-hidden="true" />
                         <input type="email" aria-label="Work email" autoComplete="email" placeholder={site ? `you@${site}` : 'you@yourbrand.com'} value={email} onChange={(e) => setEmail(e.target.value)} /></div>
+                      {/@[^@\s]+\.[a-z]{2,}$/i.test(email) && !domain ? (
+                        <span className="match">Use your brand’s work email (like you@{site || 'yourbrand.com'}), not a personal one.</span>
+                      ) : null}
                       {email && domain ? (
                         <span className={sameDomain ? 'match ok' : 'match'}>{sameDomain ? <><Check size={12} strokeWidth={3} /> Matches {site}</> : `Different from ${site}. That’s fine if you manage this brand.`}</span>
                       ) : null}
-                      <Primary type="button" disabled={!step1Ready} onClick={() => setStep(2)}>Continue →</Primary>
+                      {error && step === 1 ? <Err role="alert">{error}</Err> : null}
+                      <Primary type="button" disabled={!step1Ready || busy} onClick={() => next('details', 2)}>
+                        {busy ? <Loader2 size={16} className="spin" /> : null} Continue →
+                      </Primary>
                     </Form>
                   </>
                 ) : null}
@@ -297,7 +329,8 @@ export default function CreatorProgram({ previewStep, previewDone = false, previ
                 <span className="lbl">Commission</span>
                 <Rates>{RATES.map((r) => <button type="button" key={r} aria-pressed={rate === r} onClick={() => setRate(r)}>{r}%</button>)}</Rates>
                 <Example>{earnExample(model, rate, first)} Videos you don’t run cost you nothing.</Example>
-                <Nav><Primary type="button" onClick={() => setStep(3)}>Continue →</Primary><button type="button" className="back" onClick={() => setStep(1)}>Back</button></Nav>
+                {error && step === 2 ? <Err role="alert">{error}</Err> : null}
+                <Nav><Primary type="button" disabled={busy} onClick={() => next('earn', 3)}>Continue →</Primary><button type="button" className="back" onClick={() => setStep(1)}>Back</button></Nav>
               </>
             )}
             {step === 3 && (
