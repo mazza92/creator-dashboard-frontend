@@ -94,6 +94,7 @@ export default function CreatorProgram({ previewStep, previewDone = false, previ
       setBrand({ name: '', category: '', description: '', instagram: '', tiktok: '', logo_url: '', products: [], ...found });
       if (found?.country && COUNTRIES.includes(found.country)) setCountries([found.country]);
       setFeatures(found?.products?.length ? [0] : []);
+      if (!found?.products?.length && found?.hero_product) setProduct(found.hero_product);
       setScan(found?.name ? 'done' : 'manual');
     } catch {
       setScan('manual');
@@ -245,7 +246,10 @@ export default function CreatorProgram({ previewStep, previewDone = false, previ
                   {scan === 'idle' ? <p className="hint">We read your site and fill in your brand details. You can edit everything.</p> : null}
                 </Form>
                 {scan === 'scanning' ? (
-                  <Skeleton aria-label="Reading your site"><i /><div><b /><span /></div></Skeleton>
+                  <>
+                    <Skeleton aria-label="Reading your site"><i /><div><b /><span /></div></Skeleton>
+                    <p className="hint center">Reading {site} and writing your brand card… about 10 seconds.</p>
+                  </>
                 ) : null}
                 {(scan === 'done' || scan === 'manual') ? (
                   <>
@@ -256,7 +260,7 @@ export default function CreatorProgram({ previewStep, previewDone = false, previ
                           <input aria-label="Brand name" placeholder="Brand name" value={brand.name} onChange={(e) => setBrand({ ...brand, name: e.target.value })} />
                           <span>{site}</span>
                         </div>
-                        {scan === 'done' ? <span className="found"><Check size={12} strokeWidth={3} /> Filled from your site</span> : null}
+                        {scan === 'done' ? <span className="found"><Sparkles size={12} /> Filled from your site</span> : null}
                       </div>
                       {scan === 'manual' ? <p className="manual">We couldn’t read everything from {site}. Add your details below, it takes a minute.</p> : null}
                       <div className="row">
