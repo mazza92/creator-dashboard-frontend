@@ -6,6 +6,7 @@ import styled from 'styled-components';
 import { Check, Clock, Loader2, Mail, Sparkles } from 'lucide-react';
 import api from '../config/api';
 import { CreatorCard, brandDomain, useCreator } from './BrandOffer';
+import ProgramPitch from './ProgramPitch';
 
 export const RATES = [5, 8, 10, 12, 15];
 export const MUST_HAVES = ['Product in first 3 sec', 'Talking to camera', 'Voiceover', 'Before / after',
@@ -49,11 +50,12 @@ async function lookupBrand(site, creator, cta) {
 }
 
 export default function CreatorProgram({ previewStep, previewDone = false, previewKit = null, previewSimilar = null,
-  previewPicked = [], previewScan = null }) {
+  previewPicked = [], previewScan = null, previewPitch = 0 }) {
   const params = new URLSearchParams(typeof window !== 'undefined' ? window.location.search : '');
   const handle = String(params.get('creator') || '').replace(/^@/, '');
   const fetched = useCreator(handle);
   const kit = previewKit || fetched;
+  const thumbs = (Array.isArray(kit?.posts) ? kit.posts : []).map((p) => p?.thumbnail_url).filter((u) => /^https:/.test(u || '')).slice(0, 3);
   const first = String(kit?.first_name || kit?.display_name || '').trim().split(/\s+/)[0]
     || (handle ? `@${handle}` : 'this creator');
 
@@ -94,6 +96,7 @@ export default function CreatorProgram({ previewStep, previewDone = false, previ
       setBrand({ name: '', category: '', description: '', instagram: '', tiktok: '', logo_url: '', products: [], ...found });
       if (found?.country && COUNTRIES.includes(found.country)) setCountries([found.country]);
       setFeatures(found?.products?.length ? [0] : []);
+      if (!found?.products?.length && found?.hero_product) setProduct(found.hero_product);
       setScan(found?.name ? 'done' : 'manual');
     } catch {
       setScan('manual');
@@ -231,8 +234,12 @@ export default function CreatorProgram({ previewStep, previewDone = false, previ
             <CreatorCard kit={kit} username={handle} label="Invited first" />
             {step === 1 && (
               <>
-                <h1>Start a creator program with {first}</h1>
-                <p className="sub center">{first} and creators like {first} make videos for your product. You run the best ones as ads.</p>
+                <h1>Turn {first}’s videos into your ads</h1>
+                <p className="sub center">Creators make videos for your product. You run the winners as ads and pay only while they run.</p>
+                {scan === 'idle' || scan === 'scanning' ? (
+                  <ProgramPitch who={first} handle={handle} rate={rate} thumbs={thumbs} autoplay={!previewPitch} initialStep={previewPitch ? previewPitch - 1 : 0} />
+                ) : null}
+                <p className="startline">Start your program in 2 minutes</p>
                 <Form onSubmit={runScan}>
                   <label className="lbl" htmlFor="p-site">Your website</label>
                   <ScanRow>
@@ -245,7 +252,10 @@ export default function CreatorProgram({ previewStep, previewDone = false, previ
                   {scan === 'idle' ? <p className="hint">We read your site and fill in your brand details. You can edit everything.</p> : null}
                 </Form>
                 {scan === 'scanning' ? (
-                  <Skeleton aria-label="Reading your site"><i /><div><b /><span /></div></Skeleton>
+                  <>
+                    <Skeleton aria-label="Reading your site"><i /><div><b /><span /></div></Skeleton>
+                    <p className="hint center">Reading {site} and writing your brand card… about 10 seconds.</p>
+                  </>
                 ) : null}
                 {(scan === 'done' || scan === 'manual') ? (
                   <>
@@ -256,7 +266,7 @@ export default function CreatorProgram({ previewStep, previewDone = false, previ
                           <input aria-label="Brand name" placeholder="Brand name" value={brand.name} onChange={(e) => setBrand({ ...brand, name: e.target.value })} />
                           <span>{site}</span>
                         </div>
-                        {scan === 'done' ? <span className="found"><Check size={12} strokeWidth={3} /> Filled from your site</span> : null}
+                        {scan === 'done' ? <span className="found"><Sparkles size={12} /> Filled from your site</span> : null}
                       </div>
                       {scan === 'manual' ? <p className="manual">We couldn’t read everything from {site}. Add your details below, it takes a minute.</p> : null}
                       <div className="row">
@@ -376,6 +386,7 @@ const Card = styled.section`
   h1 { margin: 20px 0 6px; font-size: 25px; line-height: 1.2; letter-spacing: -0.02em; text-align: center; }
   .sub { margin: 0; color: ${muted}; font-size: 14px; line-height: 1.5; }
   .center { text-align: center; }
+  .startline { margin: 20px 0 0; font-size: 15px; font-weight: 700; text-align: center; }
   .hint { margin: 10px 2px 0; color: ${muted}; font-size: 13px; line-height: 1.5; }
   .lbl { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; font-weight: 600; margin-top: 14px; }
   .lbl span { font-weight: 400; color: ${muted}; font-size: 12px; }
