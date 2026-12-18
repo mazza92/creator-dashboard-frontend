@@ -20,7 +20,7 @@ const Section = styled.section`
   margin-bottom: 40px;
 `;
 
-const LAST_UPDATED = '16 November 2026';
+const LAST_UPDATED = '18 December 2026';
 
 const PrivacyPolicy = () => {
   return (
@@ -65,7 +65,7 @@ const PrivacyPolicy = () => {
             <li>Account data: name, email, password hash or social login ID, role (creator or brand), location you enter.</li>
             <li>Creator profile and kit: bio, niches, handles, rates, portfolio posts, shipping address and phone when you apply for gifted PR.</li>
             <li>Connected social accounts: TikTok Login Kit and Instagram Login Kit (Creator or Business) can give us your handle, user ID, follower counts, and public media used to build your kit and matching.</li>
-            <li>Google Sign-In: name, email, Google user ID, and profile photo if Google provides them (see section 8).</li>
+            <li>Google Sign-In: name, email, Google user ID, and profile photo if Google provides them (see section 9).</li>
             <li>Gmail, if you connect it for Polly Autopilot: your Gmail address and a send-only access token, stored encrypted (see sections 9 and 10).</li>
             <li>Collaboration data: brand applications, gifted-list status, pitches, timeline events, kit views by brands, Polly chat messages.</li>
             <li>Brand data: company name, site, campaign notes, roster picks, shipping CSVs they export from a roster they locked.</li>
@@ -134,7 +134,40 @@ const PrivacyPolicy = () => {
         </Section>
 
         <Section>
-          <Title level={2}>6. Instagram Login</Title>
+          <Title level={2}>6. TikTok Shop (for brands)</Title>
+          <Paragraph>
+            Brands that sell on TikTok Shop can connect their shop to Newcollab
+            to run their creator affiliate program with us. When a seller
+            authorizes our app, we access only what these features need:
+          </Paragraph>
+          <ul>
+            <li>Shop authorization details (which shop is connected).</li>
+            <li>Product information (name, image, price) for the products the seller chooses to offer creators.</li>
+            <li>Affiliate data: open and targeted collaborations, creator sample requests, and affiliate performance (sales and commission per creator and per video).</li>
+          </ul>
+          <Paragraph>
+            We use this data only to run the seller&apos;s creator program on
+            Newcollab: matching creators to their products, sending
+            collaboration invitations, handling samples, and showing which
+            creators and videos drive sales. We do not access or store TikTok
+            Shop buyer personal data (names, addresses, contact details or
+            order details of shoppers). We do not sell TikTok Shop data, share
+            it with third parties, or send it to AI services. It is stored
+            encrypted on our infrastructure in France, and access tokens are
+            additionally encrypted at the application level.
+          </Paragraph>
+          <Paragraph>
+            Sellers can disconnect Newcollab from TikTok Shop at any time. When
+            a seller disconnects or ends their relationship with us, we revoke
+            our access immediately and delete the TikTok Shop data we received
+            within 30 days, unless the law requires us to keep a record. To
+            request access, correction or deletion of this data, email
+            team@newcollab.co.
+          </Paragraph>
+        </Section>
+
+        <Section>
+          <Title level={2}>7. Instagram Login</Title>
           <Paragraph>
             Instagram Login (Creator or Business) is used the same way: handle,
             professional account metrics, and media you authorize for kit and
@@ -144,7 +177,7 @@ const PrivacyPolicy = () => {
         </Section>
 
         <Section>
-          <Title level={2}>7. Polly (AI assistant)</Title>
+          <Title level={2}>8. Polly (AI assistant)</Title>
           <Paragraph>
             Polly is Newcollab’s in-app creator assistant. To answer you she
             may send the current message, recent thread, and a short profile
@@ -156,7 +189,7 @@ const PrivacyPolicy = () => {
         </Section>
 
         <Section>
-          <Title level={2}>8. Google Sign-In and Google user data</Title>
+          <Title level={2}>9. Google Sign-In and Google user data</Title>
           <Paragraph>
             You can create or log into a Newcollab account with Google. That uses
             Firebase Authentication on Google Cloud project auth-app-feed3.
@@ -180,7 +213,7 @@ const PrivacyPolicy = () => {
         </Section>
 
         <Section>
-          <Title level={2}>9. Gmail for Polly Autopilot</Title>
+          <Title level={2}>10. Gmail for Polly Autopilot</Title>
           <Paragraph>
             Creators on Pro can connect Gmail so Polly Autopilot sends the brand
             pitches they approved from their own address. This is optional and
@@ -239,7 +272,7 @@ const PrivacyPolicy = () => {
         </Section>
 
         <Section>
-          <Title level={2}>10. How we protect your data</Title>
+          <Title level={2}>11. How we protect your data</Title>
           <Paragraph>
             We use technical and organizational security procedures to protect
             the confidentiality and integrity of personal data, including Google
@@ -287,7 +320,7 @@ const PrivacyPolicy = () => {
         </Section>
 
         <Section>
-          <Title level={2}>11. Cookies, analytics, and ads</Title>
+          <Title level={2}>12. Cookies, analytics, and ads</Title>
           <Paragraph>
             Strictly necessary cookies keep you logged in and remember this
             cookie choice. They do not require consent. Analytics and marketing
@@ -317,7 +350,7 @@ const PrivacyPolicy = () => {
         </Section>
 
         <Section>
-          <Title level={2}>12. Payments</Title>
+          <Title level={2}>13. Payments</Title>
           <Paragraph>
             Creator Pro and brand seats are billed by Stripe. Stripe’s terms and
             privacy policy apply to card data. We keep subscription state and
@@ -328,7 +361,7 @@ const PrivacyPolicy = () => {
         </Section>
 
         <Section>
-          <Title level={2}>13. International transfers</Title>
+          <Title level={2}>14. International transfers</Title>
           <Paragraph>
             We and our processors (including Google, Meta, TikTok, Stripe, and
             Microsoft) may process data in the United States and other countries.
@@ -338,7 +371,7 @@ const PrivacyPolicy = () => {
         </Section>
 
         <Section>
-          <Title level={2}>14. Retention</Title>
+          <Title level={2}>15. Retention</Title>
           <Paragraph>
             We keep account, kit, application, and billing records while the
             account is open and as long as we need them for disputes, tax, and
@@ -349,7 +382,7 @@ const PrivacyPolicy = () => {
         </Section>
 
         <Section>
-          <Title level={2}>15. Your rights</Title>
+          <Title level={2}>16. Your rights</Title>
           <Paragraph>
             Depending on where you live (including the UK/EEA and California),
             you can ask to access, correct, delete, or export your data, object
@@ -377,7 +410,7 @@ const PrivacyPolicy = () => {
         </Section>
 
         <Section>
-          <Title level={2}>16. Children</Title>
+          <Title level={2}>17. Children</Title>
           <Paragraph>
             Newcollab is not directed at children under 13, and we do not
             knowingly collect their data. Gifted PR, shipping, and paid plans
@@ -387,7 +420,7 @@ const PrivacyPolicy = () => {
         </Section>
 
         <Section>
-          <Title level={2}>17. Changes</Title>
+          <Title level={2}>18. Changes</Title>
           <Paragraph>
             We will update this page when our practices change and revise the
             date above. Material changes that affect Google, TikTok, or
@@ -396,7 +429,7 @@ const PrivacyPolicy = () => {
         </Section>
 
         <Section>
-          <Title level={2}>18. Contact</Title>
+          <Title level={2}>19. Contact</Title>
           <Paragraph>
             Privacy requests: <a href="mailto:team@newcollab.co">team@newcollab.co</a>
             <br />
