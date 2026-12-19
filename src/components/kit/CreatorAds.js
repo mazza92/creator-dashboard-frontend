@@ -50,14 +50,26 @@ export function CreatorAdsBlock({ displayName, username, poster, onClick }) {
 
 /** Secondary pill next to the main "Let's work together" / "Send a brief" buttons. */
 export const InviteCta = styled.a`
-  display: inline-flex; align-items: center; justify-content: center;
-  width: max-content; max-width: 100%; min-height: 44px; padding: 11px 19px; border-radius: 999px;
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+  width: max-content; max-width: 100%; min-height: 44px; padding: 11px 18px; border-radius: 999px;
   font-family: ${(p) => p.theme.bodyFont} !important; font-weight: 600 !important; font-size: 13px;
-  text-decoration: none; white-space: nowrap;
-  color: ${(p) => (p.$onCover ? '#fff' : 'var(--kit-ink)')};
-  border: 1px solid ${(p) => (p.$onCover ? 'rgba(255,255,255,.55)' : 'var(--kit-line)')};
-  background: ${(p) => (p.$onCover ? 'rgba(255,255,255,.08)' : 'transparent')};
-  &:hover { background: ${(p) => (p.$onCover ? 'rgba(255,255,255,.16)' : 'var(--kit-bg)')}; }
+  text-decoration: none; white-space: nowrap; transition: background .18s ease, border-color .18s ease, transform .18s ease;
+  svg { flex: none; }
+  ${(p) => (p.$onCover ? `
+    color: #fff;
+    background: rgba(255,255,255,.18);
+    border: 1px solid rgba(255,255,255,.7);
+    -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+    box-shadow: 0 6px 18px -8px rgba(0,0,0,.45);
+    &:hover { background: rgba(255,255,255,.28); }
+  ` : `
+    color: var(--kit-ink);
+    background: color-mix(in srgb, var(--kit-accent) 12%, var(--kit-surface));
+    border: 1px solid color-mix(in srgb, var(--kit-accent) 45%, transparent);
+    svg { color: var(--kit-accent); }
+    &:hover { background: color-mix(in srgb, var(--kit-accent) 20%, var(--kit-surface)); }
+  `)}
+  &:hover { transform: translateY(-1px); }
 `;
 
 const Block = styled.section`
