@@ -11,6 +11,7 @@ import { normalizeKitLayout } from '../kit-builder/templates';
 import KitPostEmbed, { parseSocialUrl } from '../kit-builder/KitPostEmbed';
 import { hasIntro } from './intro/IntroReel';
 import IntroSpot, { IntroWorkTile } from './intro/IntroSpot';
+import { Sparkles } from 'lucide-react';
 import { CreatorAdsBlock, InviteCta, kitProgramCta } from './kit/CreatorAds';
 
 const SOCIAL_META = {
@@ -117,7 +118,7 @@ function SocialMeta({ profiles = [], location, className }) {
 }
 
 /** Phones only: once the hero is gone, a slim bar keeps "Send a brief" one tap away (hidden near the end CTA). */
-function StickyBrief({ name, href, onClick }) {
+function StickyBrief({ name, href, onClick, programHref, onProgramClick }) {
   const [show, setShow] = React.useState(false);
   React.useEffect(() => {
     const onScroll = () => {
@@ -131,8 +132,15 @@ function StickyBrief({ name, href, onClick }) {
   }, []);
   return (
     <StickyBar $show={show} aria-hidden={!show}>
-      <span>Work with <b>{name}</b></span>
-      <a href={href} onClick={onClick} tabIndex={show ? 0 : -1}>Send a brief</a>
+      <span><i>Work with </i><b>{name}</b></span>
+      <div className="acts">
+        {programHref ? (
+          <a className="program" href={programHref} onClick={onProgramClick} tabIndex={show ? 0 : -1}>
+            <Sparkles size={14} aria-hidden="true" /> Creator program
+          </a>
+        ) : null}
+        <a className="brief" href={href} onClick={onClick} tabIndex={show ? 0 : -1}>Send a brief</a>
+      </div>
     </StickyBar>
   );
 }
@@ -404,7 +412,7 @@ function PublicKitView({
                 <CoverCta href={brandCta} onClick={onContactClick}>Let’s work together</CoverCta>
                 {!preview ? (
                   <InviteCta $onCover href={kitProgramCta(username || kit.username, 'hero')} onClick={() => onProgramClick?.('hero')}>
-                    Invite to creator program
+                    <Sparkles size={15} aria-hidden="true" /> Invite to creator program
                   </InviteCta>
                 ) : null}
               </CtaRow>
@@ -469,13 +477,21 @@ function PublicKitView({
             <CtaRow $end>
               {!preview ? (
                 <InviteCta href={kitProgramCta(username || kit.username, 'footer')} onClick={() => onProgramClick?.('footer')}>
-                  Invite to creator program
+                  <Sparkles size={15} aria-hidden="true" /> Invite to creator program
                 </InviteCta>
               ) : null}
               <CoverCta href={brandCta} onClick={onContactClick}>Send a brief</CoverCta>
             </CtaRow>
           </CTA>
-          {!preview ? <StickyBrief name={displayName} href={brandCta} onClick={onContactClick} /> : null}
+          {!preview ? (
+            <StickyBrief
+              name={displayName}
+              href={brandCta}
+              onClick={onContactClick}
+              programHref={kitProgramCta(username || kit.username, 'sticky')}
+              onProgramClick={() => onProgramClick?.('sticky')}
+            />
+          ) : null}
           <Footer>
             <span>newcollab.co/kit/{kit.username}</span>
             <BrandLink href="https://newcollab.co">Portfolio by <b>Newcollab</b></BrandLink>
@@ -947,7 +963,7 @@ const StickyBar = styled.div`
   @media (max-width: 640px) {
     position: fixed; left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); z-index: 50;
     display: flex; align-items: center; justify-content: space-between; gap: 12px;
-    padding: 8px 8px 8px 16px; border-radius: 999px;
+    padding: 7px 7px 7px 16px; border-radius: 999px;
     background: color-mix(in srgb, var(--kit-surface) 88%, transparent);
     -webkit-backdrop-filter: blur(14px) saturate(140%); backdrop-filter: blur(14px) saturate(140%);
     border: 1px solid var(--kit-line);
@@ -955,14 +971,24 @@ const StickyBar = styled.div`
     transform: translateY(${p => (p.$show ? '0' : '140%')});
     opacity: ${p => (p.$show ? 1 : 0)};
     transition: transform .28s ease, opacity .28s ease;
-    span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; color: var(--kit-muted); font-family: ${p => p.theme.bodyFont} !important; }
+    > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; color: var(--kit-muted); font-family: ${p => p.theme.bodyFont} !important; }
+    i { font-style: normal; }
     b { color: var(--kit-ink); font-weight: 700 !important; }
+    .acts { flex-shrink: 0; display: flex; align-items: center; gap: 6px; }
     a {
-      flex-shrink: 0; display: inline-flex; align-items: center; min-height: 40px; padding: 0 16px; border-radius: 999px;
-      background: ${p => p.theme.accent}; color: ${p => p.theme.accentInk}; text-decoration: none;
-      font: 600 13px/1 ${p => p.theme.bodyFont}; white-space: nowrap;
+      display: inline-flex; align-items: center; gap: 5px; min-height: 40px; padding: 0 14px; border-radius: 999px;
+      text-decoration: none; font: 600 13px/1 ${p => p.theme.bodyFont}; white-space: nowrap;
+    }
+    .brief { background: ${p => p.theme.accent}; color: ${p => p.theme.accentInk}; }
+    .program {
+      color: var(--kit-ink); padding: 0 12px;
+      background: color-mix(in srgb, var(--kit-accent) 12%, var(--kit-surface));
+      border: 1px solid color-mix(in srgb, var(--kit-accent) 40%, transparent);
+      svg { color: var(--kit-accent); flex: none; }
     }
   }
+  @media (max-width: 420px) { i { display: none; } }
+  @media (max-width: 370px) { > span { display: none; } justify-content: center; padding-left: 7px; }
 `;
 const BrandLink = styled.a`
   color: inherit; text-decoration: none;
